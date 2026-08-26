@@ -1,0 +1,49 @@
+# Unity 可再生目录
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# 本地构建产物
+/[Bb]uild/
+/[Bb]uilds/
+/[Ee]xportedObj/
+*.apk
+*.aab
+*.app
+*.exe
+
+# 编辑器与 IDE 生成文件
+/.vs/
+/.idea/
+/.vscode/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# 系统和诊断文件
+.DS_Store
+Thumbs.db
+Desktop.ini
+sysinfo.txt
+
+# 本地凭证与签名材料
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.key

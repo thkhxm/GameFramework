@@ -22,7 +22,7 @@
 |---|---:|---|---|---|---|
 | Unity CLI | `1.0.0-beta.5` | 已验证 | 本机 `unity --version` 返回该版本；官方仍标记为实验性 | 自动化脚本使用本机 `--help` 与结构化输出；升级单独评估 | [Unity CLI 文档](https://docs.unity.com/en-us/unity-cli) |
 | Unity Editor | `6000.5.10f1` | 已验证 | 本机安装路径和版本由 Unity CLI 列表确认 | 创建项目、Editor 编译、三平台基础构建 | [Unity 6000.5.10f1](https://unity.com/releases/editor/whats-new/6000.5.10f1) |
-| Universal 2D 模板 | `6.1.5` | 已验证 | 本机模板状态为 READY，已预配置 URP 2D Renderer | 用模板创建项目并确认首轮导入无错误 | Unity Editor 随附模板 |
+| Universal 2D 模板 | `6.1.5` | 已验证 | 本机模板状态为 READY；已创建项目并完成首次导入 | 仅作为种子；最终版本以项目 manifest/lock 为准 | Unity Editor 随附模板 |
 | Unity Pipeline package | `0.5.0-exp.1` 候选 | 官方确认 | 控制运行中 Editor 时才需要，非创建项目的前置；服务仅监听本机回环地址 | 项目建立且 Git 干净后单独安装、编译并验证连接；不得假设所有写操作都可撤销 | [Unity Pipeline 0.5 手册](https://docs.unity3d.com/Packages/com.unity.pipeline@0.5/manual/index.html) |
 
 ## 本机平台能力
@@ -36,18 +36,18 @@
 
 ## Unity 官方包
 
-下表先记录本机 Universal 2D 模板携带的真实版本。创建项目后，以 `Packages/manifest.json` 和 `Packages/packages-lock.json` 为最终事实源；指南中的建议版本不得在未解析和未编译前直接覆盖。
+下表以当前项目的 `Packages/manifest.json` 和 `Packages/packages-lock.json` 为事实源。模板原始元数据曾给出较旧的 Input System/2D Animation 版本，并错误请求 URP `17.6.0`；首次解析后已按 Unity 6000.5 官方版本修正和锁定。
 
 | 包 | 模板实际版本 | 指南候选版本 | 当前状态 | 风险/动作 |
 |---|---:|---:|---|---|
-| `com.unity.render-pipelines.universal` | `17.6.0` | 随 Unity 6.5 锁定 | 官方确认 | 创建项目后锁定并验证 2D Renderer |
-| `com.unity.inputsystem` | `1.19.0` | `1.20.0` | 待实测 | 存在版本差异；先核验 6000.5 registry 可解析版本 |
-| `com.unity.2d.animation` | `10.1.4` | `15.1.0` | 待核验 | 差异较大，禁止静默升级 |
-| `com.unity.test-framework` | `1.4.5` | 随 Unity 6.5 锁定 | 官方确认 | 创建项目后运行空测试集和首个 EditMode 测试 |
-| `com.unity.ugui` | `2.0.0` | 随 Unity 6.5 锁定 | 官方确认 | 验证 TMP 与 uGUI 编译 |
-| `com.unity.cinemachine` | 模板未包含 | `3.1.7` | 待核验 | 从 Unity registry 确认可用版本后接入 |
-| `com.unity.localization` | 模板未包含 | `1.5.12` | 待核验 | 从 Unity registry 确认可用版本后接入 |
-| `com.unity.burst` | 模板未直接列出 | `1.8.30` | 待核验 | 阶段 7 前固定；不得进入 HotUpdate |
+| `com.unity.render-pipelines.universal` | `17.5.0` | 随 Unity 6.5 锁定 | 已验证 | 6000.5 官方 core package 版本；manifest/lock 已一致，URP 2D 首次编译通过 |
+| `com.unity.inputsystem` | `1.20.0` | `1.20.0` | 已验证 | manifest/lock 均为 depth 0，首次编译通过 |
+| `com.unity.2d.animation` | `15.1.0` | `15.1.0` | 已验证 | manifest/lock 均为 depth 0，首次编译通过 |
+| `com.unity.test-framework` | `1.7.0` | 随 Unity 6.5 锁定 | 已验证 | EditMode runner 退出 0；唯一用例来自 Addressables 文档程序集，当前尚无项目自有测试，不能据此声明业务覆盖 |
+| `com.unity.ugui` | `2.5.0` | 随 Unity 6.5 锁定 | 已验证 | 作为内置包解析，首次编译通过 |
+| `com.unity.cinemachine` | `3.1.7` | `3.1.7` | 已验证 | 已显式加入 manifest，lock 为 depth 0，编译通过 |
+| `com.unity.localization` | `1.5.12` | `1.5.12` | 已验证 | 已显式加入 manifest，lock 为 depth 0，编译通过；Addressables `2.9.1` 仅为间接实现依赖 |
+| `com.unity.burst` | `1.8.30` | `1.8.30` | 已验证 | 已从间接依赖提升为顶层显式锁定并编译通过；不得进入 HotUpdate |
 | `com.unity.entities` | 默认不安装 | 未精确指定 | 待核验 | 只有阶段 8 获得授权后才能选版和接入 |
 
 ## 第三方开源依赖
@@ -55,10 +55,10 @@
 | 组件 | 指南候选版本 | 当前状态 | 必须完成的验证 | 官方来源 |
 |---|---:|---|---|---|
 | HybridCLR | `8.14.1` | 官方确认 | `8.14.0` 首次支持 Unity `6000.5.x`，但存在安装器分支选择问题；`8.14.1` 已修复。必须固定 `v8.14.1`，再验证安装、Generate/All、补充元数据和 Windows IL2CPP 冒烟 | [官方发布记录](https://github.com/focus-creative-games/hybridclr_unity/blob/main/RELEASELOG.md#8141) |
-| YooAsset | `2.3.19` | 待核验 | 官方 tag、UPM 安装、Editor 模拟、Windows/Android/WebGL 资源构建 | [官方仓库](https://github.com/tuyoogame/YooAsset) |
-| UniTask | `2.5.11` | 待核验 | 官方 tag、固定依赖、Unity 6.5 编译和 IL2CPP | [官方仓库](https://github.com/Cysharp/UniTask) |
-| Luban | `4.11.0` | 待核验 | 官方 release、生成器运行时、样例 schema 生成和 CI 可重复性 | [官方仓库](https://github.com/focus-creative-games/luban) |
-| MessagePack-CSharp | `3.1.7` | 待核验 | 官方 release、Unity/IL2CPP 源生成路径、禁止 Typeless/Contractless | [官方仓库](https://github.com/MessagePack-CSharp/MessagePack-CSharp) |
+| YooAsset | `2.3.19` | 待实测 | 官方 release/tag 已确认，最低 Unity 2019.4；2.3.x 支持表未明确覆盖 Unity 6.5，必须验证 Built-in/SBP、URP 2D 与三平台资源构建 | [官方 2.3.19 发布](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19) |
+| UniTask | `2.5.11` | 官方确认 | 官方 release/tag 和固定 UPM URL 已确认；仍需当前项目编译、WebGL 约束和 IL2CPP 冒烟 | [官方 2.5.11 发布](https://github.com/Cysharp/UniTask/releases/tag/2.5.11) |
+| Luban | `4.11.0` | 官方确认 | 官方 release 与 SHA-256 已确认；要求 .NET SDK 8.0+，生成器不进入 Player；Unity Runtime `1.2.0` 配对仍需实测 | [官方 v4.11.0 发布](https://github.com/focus-creative-games/luban/releases/tag/v4.11.0) |
+| MessagePack-CSharp | `3.1.7` | 官方确认 | 官方 release/tag 已确认；Unity 需 NuGetForUnity 与 UnityClient UPM 两步固定，IL2CPP 必须验证 Source Generator/Resolver，继续禁止 Typeless | [官方 v3.1.7 发布](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v3.1.7) |
 
 ## 授权资产
 
@@ -76,6 +76,8 @@
 5. HybridCLR、YooAsset、Luban 和序列化组合必须经过真实 IL2CPP 构建；仅在 Editor 编译成功不构成兼容性通过。
 6. HybridCLR 只对 Unity `6000.5.x` 系列给出支持声明，未单独认证当前完整补丁号；`8.14.1 + 6000.5.10f1` 在本机 Player 冒烟前只能标记为“官方系列支持”。
 7. HybridCLR 官方未给出 Unity 6.5 对应 Entities core package 的精确共存认证；Entities 必须保持关闭，不能从 Unity 系列支持推导 DOTS 组合已通过。
+8. Localization `1.5.12` 会解析 Addressables `2.9.1` 作为间接实现依赖；允许该依赖存在，但业务资源、热更新内容和版本管线不得直接使用 Addressables，YooAsset 仍是唯一主资源系统。
+9. YooAsset `2.3.19` 官方支持表未明确列出 Unity 6.5；版本存在不等于组合兼容，必须以当前项目的资源构建和 Player 冒烟为准。
 
 ## 阶段 0 验证记录
 
@@ -85,9 +87,11 @@
 | 0-02 | Unity Editor 精确版本 | 通过 | `unity editors --installed --format json` → `6000.5.10f1` |
 | 0-03 | Universal 2D 模板可用 | 通过 | `unity templates list --editor 6000.5.10f1 --installed --format json` → `com.unity.template.universal-2d` `6.1.5`，状态 READY |
 | 0-04 | Windows/Android/WebGL 模块存在 | 通过 | Unity CLI 已安装 Editor 列表返回对应模块 |
-| 0-05 | 创建最小项目并完成首次导入 | 未执行 | 下一步执行 |
-| 0-06 | 包清单与锁文件固定 | 未执行 | 项目创建后执行 |
-| 0-07 | Editor 首次编译 | 未执行 | 项目创建后执行 |
-| 0-08 | 开源依赖兼容性 | 未执行 | 官方核验完成后逐项接入 |
+| 0-05 | 创建最小项目并完成首次导入 | 通过 | Universal 2D 种子由 CLI 创建并安全迁入当前仓库 |
+| 0-06 | 包清单与锁文件固定 | 通过 | `Packages/manifest.json` 与 `Packages/packages-lock.json` 已生成；所有顶层直接依赖版本一致 |
+| 0-07 | Editor 首次编译 | 通过 | `unity run` 无界面执行退出 0；未发现 C# 编译失败或致命错误 |
+| 0-08 | 开源依赖兼容性 | 部分完成 | 版本、官方来源和关键限制已核验；项目接入与 IL2CPP 冒烟尚未执行 |
 | 0-09 | 授权资产编译 | 阻塞 | 尚未确认本地合法资产 |
 | 0-10 | 多平台基础构建 | 未执行 | 先 Windows，随后 Android、WebGL；iOS 需 macOS |
+| 0-11 | Unity 官方包解析与编译 | 通过 | URP `17.5.0`、Input `1.20.0`、2D Animation `15.1.0`、Cinemachine `3.1.7`、Localization `1.5.12`、Burst `1.8.30` 均已锁定并编译 |
+| 0-12 | EditMode 测试运行器 | 通过但无项目覆盖 | 命令退出 0，报告 1 个 Addressables 文档用例通过；阶段 1 必须加入项目自有测试后重新验证 |
