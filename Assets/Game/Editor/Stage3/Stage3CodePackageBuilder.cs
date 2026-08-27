@@ -152,10 +152,85 @@ namespace TGF.Game.Editor.Stage3
                 ToAbsoluteAssetPath(DescriptorAssetPath),
                 json,
                 new UTF8Encoding(false));
+            ValidateGeneratedClosure(CodePackageDescriptorSerializer.Deserialize(
+                File.ReadAllText(ToAbsoluteAssetPath(DescriptorAssetPath))));
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log(
                 $"[STAGE3_CODE_PACKAGE_READY] 代码版本 {codeVersion}：{descriptor.assemblies.Length} 个热更新程序集、{descriptor.metadataAddresses.Length} 个 AOT 补充元数据、{descriptor.files.Length} 个 SHA-256 文件描述。");
             return descriptor;
+        }
+
+        /// <summary>
+        /// 校验代码包描述与磁盘有效载荷严格闭合，拒绝遗漏、残留或内容漂移。
+        /// </summary>
+        public static void ValidateGeneratedClosure(CodePackageDescriptor descriptor)
+        {
+            CodePackageValidator.ValidateShape(descriptor);
+            var root = ToAbsoluteAssetPath(CodePackageRoot);
+            var describedPaths = descriptor.files
+                .Select(file => file.relativePath.Replace('\\', '/'))
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            if (describedPaths.Distinct(StringComparer.Ordinal).Count() != describedPaths.Length)
+            {
+                throw new InvalidDataException("代码包描述包含重复的相对路径。");
+            }
+
+            var actualPaths = Directory.GetFiles(root, "*.bytes", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            if (!describedPaths.SequenceEqual(actualPaths, StringComparer.Ordinal))
+            {
+                var missing = describedPaths.Except(actualPaths, StringComparer.Ordinal);
+                var unexpected = actualPaths.Except(describedPaths, StringComparer.Ordinal);
+                throw new InvalidDataException(
+                    $"代码包描述与磁盘有效载荷不闭合；缺失：{string.Join(", ", missing)}；残留：{string.Join(", ", unexpected)}。");
+            }
+
+            foreach (var file in descriptor.files)
+            {
+                var absolutePath = Path.GetFullPath(Path.Combine(
+                    root,
+                    file.relativePath.Replace('/', Path.DirectorySeparatorChar)));
+                var info = new FileInfo(absolutePath);
+                if (info.Length != file.size)
+                {
+                    throw new InvalidDataException(
+                        $"代码包文件大小与描述不一致：{file.relativePath}。");
+                }
+
+                var sha256 = Sha256Utility.ComputeFile(absolutePath);
+                if (!string.Equals(sha256, file.sha256, StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException(
+                        $"代码包文件 SHA-256 与描述不一致：{file.relativePath}。");
+                }
+
+                var expectedAddress = file.relativePath.EndsWith(".bytes", StringComparison.Ordinal)
+                    ? file.relativePath.Substring(0, file.relativePath.Length - ".bytes".Length)
+                    : string.Empty;
+                if (!string.Equals(expectedAddress, file.address, StringComparison.Ordinal))
+                {
+                    throw new InvalidDataException(
+                        $"代码包文件地址与相对路径不一致：{file.relativePath}。");
+                }
+            }
+
+            var describedMetadataAddresses = descriptor.files
+                .Where(file => file.kind == CodePackageFileKind.AotMetadata)
+                .Select(file => file.address)
+                .OrderBy(address => address, StringComparer.Ordinal)
+                .ToArray();
+            var loadingMetadataAddresses = descriptor.metadataAddresses
+                .OrderBy(address => address, StringComparer.Ordinal)
+                .ToArray();
+            if (!describedMetadataAddresses.SequenceEqual(
+                    loadingMetadataAddresses,
+                    StringComparer.Ordinal))
+            {
+                throw new InvalidDataException("代码包 AOT 元数据文件与装载地址集合不一致。");
+            }
         }
 
         private static string[] PrepareMetadata(

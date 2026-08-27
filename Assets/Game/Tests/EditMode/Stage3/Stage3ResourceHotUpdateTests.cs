@@ -881,6 +881,22 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
+        public void 已生成代码包清单与磁盘有效载荷严格闭合()
+        {
+            var descriptorPath = Path.GetFullPath(Path.Combine(
+                Application.dataPath,
+                "..",
+                Stage3CodePackageBuilder.CodePackageRoot,
+                "manifest",
+                "code-package.json"));
+            var descriptor = CodePackageDescriptorSerializer.Deserialize(
+                File.ReadAllText(descriptorPath));
+
+            Assert.DoesNotThrow(() =>
+                Stage3CodePackageBuilder.ValidateGeneratedClosure(descriptor));
+        }
+
+        [Test]
         public void HybridClrInstallationAndAotExclusionGatePasses()
         {
             Assert.DoesNotThrow(Stage3HybridClrGate.ValidateInstallation);
