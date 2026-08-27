@@ -2,14 +2,18 @@
   "name": "TGF.Game.Network.Transport.AOT",
   "rootNamespace": "TGF.Game.Network.Transport",
   "references": [
+    "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
-    "TGF.Game.Network.Contracts.AOT"
+    "TGF.Game.Network.Contracts.AOT",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Google.Protobuf.dll"
+  ],
   "autoReferenced": false,
   "defineConstraints": [],
   "versionDefines": [],

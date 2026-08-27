@@ -36,6 +36,48 @@ namespace TGF.Game.Tests.EditMode.Stage2
         }
 
         [Test]
+        public void 构建身份提供器应原子切换版本且保留固定发布字段()
+        {
+            var initial = new BuildIdentity("build-1", "resource-1", "code-1", "channel-1");
+            var provider = new AtomicBuildIdentityProvider(initial);
+            BuildIdentity observed = null;
+            provider.Changed += value => observed = value;
+
+            var updated = provider.UpdateVersions(
+                resourceVersion: "resource-2",
+                codeVersion: "code-2",
+                configVersion: "config-2");
+
+            Assert.That(provider.Current, Is.SameAs(updated));
+            Assert.That(observed, Is.SameAs(updated));
+            Assert.That(updated.Build, Is.EqualTo(initial.Build));
+            Assert.That(updated.Channel, Is.EqualTo(initial.Channel));
+            Assert.That(updated.ResourceVersion, Is.EqualTo("resource-2"));
+            Assert.That(updated.CodeVersion, Is.EqualTo("code-2"));
+            Assert.That(updated.ConfigVersion, Is.EqualTo("config-2"));
+            Assert.That(initial.ResourceVersion, Is.EqualTo("resource-1"));
+        }
+
+        [Test]
+        public void 构建身份观察者失败不得回滚提交或阻断后续观察者()
+        {
+            var provider = new AtomicBuildIdentityProvider(
+                new BuildIdentity("build", "resource-1", "code-1", "channel"));
+            BuildIdentity observed = null;
+            provider.Changed += _ => throw new InvalidOperationException("观察者测试失败");
+            provider.Changed += value => observed = value;
+
+            BuildIdentity updated = null;
+            Assert.DoesNotThrow(() =>
+                updated = provider.UpdateVersions(
+                    resourceVersion: "resource-2",
+                    codeVersion: "code-2"));
+
+            Assert.That(provider.Current, Is.SameAs(updated));
+            Assert.That(observed, Is.SameAs(updated));
+        }
+
+        [Test]
         public async Task AsyncStateMachineExecutesEnterTransitionAndExitInOrder()
         {
             var events = new List<string>();

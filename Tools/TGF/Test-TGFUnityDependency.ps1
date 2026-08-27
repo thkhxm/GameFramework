@@ -39,8 +39,28 @@ try {
     if (-not $targetEntry) {
         throw 'Google.Protobuf 3.36.0 缺少 netstandard2.0 运行库。'
     }
+    $entryStream = $targetEntry.Open()
+    try {
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $assetSHA256 = ([System.BitConverter]::ToString($sha256.ComputeHash($entryStream))).Replace('-', '').ToLowerInvariant()
+        } finally {
+            $sha256.Dispose()
+        }
+    } finally {
+        $entryStream.Dispose()
+    }
 } finally {
     $archive.Dispose()
 }
 
-Write-Output "[TGF_UNITY_DEPENDENCY_READY] Google.Protobuf=$($package.version) target=$($package.requiredTarget) sha256=$actualSHA256"
+$installedDll = Join-Path $repositoryRoot 'Assets\Packages\Google.Protobuf.3.36.0\lib\netstandard2.0\Google.Protobuf.dll'
+if (-not (Test-Path -LiteralPath $installedDll -PathType Leaf)) {
+    throw "Unity NuGet 还原目录缺少锁定运行库：$installedDll"
+}
+$installedAssetSHA256 = (Get-FileHash -LiteralPath $installedDll -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($installedAssetSHA256 -ne $assetSHA256) {
+    throw "Unity 已还原 Google.Protobuf.dll 与官方包资产不一致，要求 $assetSHA256，实际 $installedAssetSHA256"
+}
+
+Write-Output "[TGF_UNITY_DEPENDENCY_READY] Google.Protobuf=$($package.version) target=$($package.requiredTarget) packageSha256=$actualSHA256 assetSha256=$assetSHA256"

@@ -1,0 +1,25 @@
+{
+  "name": "TGF.Game.Tests.PlayMode.Stage6",
+  "rootNamespace": "TGF.Game.Tests.PlayMode.Stage6",
+  "references": [
+    "TGF.Game.Network.Contracts.AOT",
+    "TGF.Game.Network.Transport.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Google.Protobuf.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

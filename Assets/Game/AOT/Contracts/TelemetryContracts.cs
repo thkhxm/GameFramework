@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace TGF.Game.Contracts
 {
@@ -14,18 +15,263 @@ namespace TGF.Game.Contracts
             string channel)
         {
             Build = build ?? string.Empty;
+            AppVersion = build ?? string.Empty;
+            BuildNumber = string.Empty;
+            UnityVersion = string.Empty;
+            ProfileId = string.Empty;
+            Target = string.Empty;
+            ResourceMode = "OfflinePlayMode";
+            PrimaryResourceUrl = string.Empty;
+            FallbackResourceUrl = string.Empty;
+            ServerEnvironment = "Development";
+            ServerEndpoint = string.Empty;
+            LogLevel = "Trace";
             ResourceVersion = resourceVersion ?? string.Empty;
             CodeVersion = codeVersion ?? string.Empty;
+            ConfigVersion = string.Empty;
+            ConfigContentSha256 = string.Empty;
+            ProtocolVersion = 0;
+            SourceRevision = string.Empty;
+            ManifestSha256 = string.Empty;
             Channel = channel ?? string.Empty;
         }
 
+        public BuildIdentity(
+            string build,
+            string channel,
+            BuildManifestDocument manifest)
+        {
+            if (manifest == null)
+            {
+                throw new ArgumentNullException(nameof(manifest));
+            }
+
+            Build = build ?? string.Empty;
+            AppVersion = manifest.appVersion ?? string.Empty;
+            BuildNumber = manifest.buildNumber ?? string.Empty;
+            UnityVersion = manifest.unityVersion ?? string.Empty;
+            ProfileId = manifest.profileId ?? string.Empty;
+            Target = manifest.target ?? string.Empty;
+            ResourceMode = manifest.resourceMode ?? string.Empty;
+            PrimaryResourceUrl = manifest.primaryResourceUrl ?? string.Empty;
+            FallbackResourceUrl = manifest.fallbackResourceUrl ?? string.Empty;
+            ServerEnvironment = manifest.serverEnvironment ?? string.Empty;
+            ServerEndpoint = manifest.serverEndpoint ?? string.Empty;
+            LogLevel = manifest.logLevel ?? string.Empty;
+            ResourceVersion = manifest.resourceVersion ?? string.Empty;
+            CodeVersion = manifest.codeVersion ?? string.Empty;
+            ConfigVersion = manifest.configVersion ?? string.Empty;
+            ConfigContentSha256 = manifest.configContentSha256 ?? string.Empty;
+            ProtocolVersion = manifest.protocolVersion;
+            SourceRevision = manifest.sourceRevision ?? string.Empty;
+            ManifestSha256 = manifest.manifestSha256 ?? string.Empty;
+            Channel = channel ?? string.Empty;
+        }
+
+        private BuildIdentity(
+            BuildIdentity source,
+            string resourceVersion,
+            string codeVersion,
+            string configVersion)
+        {
+            Build = source.Build;
+            AppVersion = source.AppVersion;
+            BuildNumber = source.BuildNumber;
+            UnityVersion = source.UnityVersion;
+            ProfileId = source.ProfileId;
+            Target = source.Target;
+            ResourceMode = source.ResourceMode;
+            PrimaryResourceUrl = source.PrimaryResourceUrl;
+            FallbackResourceUrl = source.FallbackResourceUrl;
+            ServerEnvironment = source.ServerEnvironment;
+            ServerEndpoint = source.ServerEndpoint;
+            LogLevel = source.LogLevel;
+            ResourceVersion = resourceVersion;
+            CodeVersion = codeVersion;
+            ConfigVersion = configVersion;
+            ConfigContentSha256 = source.ConfigContentSha256;
+            ProtocolVersion = source.ProtocolVersion;
+            SourceRevision = source.SourceRevision;
+            ManifestSha256 = source.ManifestSha256;
+            Channel = source.Channel;
+        }
+
         public string Build { get; }
+
+        public string AppVersion { get; }
+
+        public string BuildNumber { get; }
+
+        public string UnityVersion { get; }
+
+        public string ProfileId { get; }
+
+        public string Target { get; }
+
+        public string ResourceMode { get; }
+
+        public string PrimaryResourceUrl { get; }
+
+        public string FallbackResourceUrl { get; }
+
+        public string ServerEnvironment { get; }
+
+        public string ServerEndpoint { get; }
+
+        public string LogLevel { get; }
 
         public string ResourceVersion { get; }
 
         public string CodeVersion { get; }
 
+        public string ConfigVersion { get; }
+
+        public string ConfigContentSha256 { get; }
+
+        public int ProtocolVersion { get; }
+
+        public string SourceRevision { get; }
+
+        public string ManifestSha256 { get; }
+
         public string Channel { get; }
+
+        public BuildIdentity WithVersions(
+            string resourceVersion = null,
+            string codeVersion = null,
+            string configVersion = null)
+        {
+            return new BuildIdentity(
+                this,
+                NormalizeUpdatedVersion(resourceVersion, ResourceVersion, nameof(resourceVersion)),
+                NormalizeUpdatedVersion(codeVersion, CodeVersion, nameof(codeVersion)),
+                NormalizeUpdatedVersion(configVersion, ConfigVersion, nameof(configVersion)));
+        }
+
+        private static string NormalizeUpdatedVersion(
+            string value,
+            string current,
+            string parameterName)
+        {
+            if (value == null)
+            {
+                return current;
+            }
+
+            value = value.Trim();
+            if (value.Length == 0 || value.Length > 128
+                || value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+            {
+                throw new ArgumentException("更新后的版本标识不合法。", parameterName);
+            }
+
+            return value;
+        }
+    }
+
+    public interface IBuildIdentityProvider
+    {
+        BuildIdentity Current { get; }
+
+        event Action<BuildIdentity> Changed;
+
+        BuildIdentity UpdateVersions(
+            string resourceVersion = null,
+            string codeVersion = null,
+            string configVersion = null);
+    }
+
+    /// <summary>
+    /// 资源、代码和配置切换共用的不可变快照提供器；读者不会观察到半更新状态。
+    /// </summary>
+    public sealed class AtomicBuildIdentityProvider : IBuildIdentityProvider
+    {
+        private BuildIdentity current;
+        private readonly object sync = new object();
+        private readonly Queue<BuildIdentity> pendingNotifications =
+            new Queue<BuildIdentity>();
+        private bool dispatchingNotifications;
+
+        public AtomicBuildIdentityProvider(BuildIdentity initial)
+        {
+            current = initial ?? throw new ArgumentNullException(nameof(initial));
+        }
+
+        public BuildIdentity Current
+        {
+            get
+            {
+                lock (sync)
+                {
+                    return current;
+                }
+            }
+        }
+
+        public event Action<BuildIdentity> Changed;
+
+        public BuildIdentity UpdateVersions(
+            string resourceVersion = null,
+            string codeVersion = null,
+            string configVersion = null)
+        {
+            BuildIdentity updated;
+            lock (sync)
+            {
+                updated = current.WithVersions(
+                    resourceVersion,
+                    codeVersion,
+                    configVersion);
+                current = updated;
+                pendingNotifications.Enqueue(updated);
+                if (dispatchingNotifications)
+                {
+                    return updated;
+                }
+
+                dispatchingNotifications = true;
+            }
+
+            DispatchPendingNotifications();
+            return updated;
+        }
+
+        private void DispatchPendingNotifications()
+        {
+            while (true)
+            {
+                BuildIdentity identity;
+                Action<BuildIdentity> handlers;
+                lock (sync)
+                {
+                    if (pendingNotifications.Count == 0)
+                    {
+                        dispatchingNotifications = false;
+                        return;
+                    }
+
+                    identity = pendingNotifications.Dequeue();
+                    handlers = Changed;
+                }
+
+                if (handlers == null)
+                {
+                    continue;
+                }
+
+                foreach (Action<BuildIdentity> handler in handlers.GetInvocationList())
+                {
+                    try
+                    {
+                        handler(identity);
+                    }
+                    catch
+                    {
+                        // 身份已经原子提交；观察者失败不得回滚或破坏后续通知顺序。
+                    }
+                }
+            }
+        }
     }
 
     public readonly struct TelemetryField

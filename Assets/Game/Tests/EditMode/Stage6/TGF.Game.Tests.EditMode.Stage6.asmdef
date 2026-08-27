@@ -1,0 +1,29 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage6",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage6",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Network.Contracts.AOT",
+    "TGF.Game.Network.Transport.AOT",
+    "TGF.Game.HotUpdate.NetworkHandlers"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Google.Protobuf.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

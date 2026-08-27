@@ -1,0 +1,36 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Unity 未重新生成工程文件时，也按 asmref 的真实归属编译指南规定的网络生成目录。 -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'TGF.Game.Network.Contracts.AOT'">
+    <Compile Remove="Assets\Game\AOT\Infrastructure\Network\Contracts\Generated\*.cs" />
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Generated\Network\Contracts\FrameworkProtocol.cs" />
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Generated\Network\MessageIds\TgfProtocolCatalog.Generated.cs" />
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Generated\Network\ErrorCodes\TgfProtocolErrorCodes.Generated.cs" />
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Generated\Network\Codec\TgfProtocolFacts.Generated.cs" />
+  </ItemGroup>
+
+  <!-- 借用已生成的 Unity 测试工程执行阶段六源文件静态编译，不替代 Unity Test Runner。 -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'TGF.Game.Tests.EditMode.Stage5'">
+    <!-- Unity 的测试框架程序集以 net472 生成，而 Unity 工程仍声明 v4.7.1；静态编译需复现编辑器的兼容解析。 -->
+    <ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>true</ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'TGF.Game.Tests.EditMode.Stage5'">
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Tests\EditMode\Stage6\Stage6TgfNetworkTests.cs" />
+    <Compile Include="$(MSBuildProjectDirectory)\Assets\Game\Tests\PlayMode\Stage6\Stage6TgfIntegrationTests.cs" />
+    <Reference Include="Google.Protobuf">
+      <HintPath>$(MSBuildProjectDirectory)\Assets\Packages\Google.Protobuf.3.36.0\lib\netstandard2.0\Google.Protobuf.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TGF.Game.Network.Contracts.AOT">
+      <HintPath>$(MSBuildProjectDirectory)\Temp\bin\Debug\TGF.Game.Network.Contracts.AOT.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TGF.Game.Network.Transport.AOT">
+      <HintPath>$(MSBuildProjectDirectory)\Temp\bin\Debug\TGF.Game.Network.Transport.AOT.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="TGF.Game.HotUpdate.NetworkHandlers">
+      <HintPath>$(MSBuildProjectDirectory)\Temp\bin\Debug\TGF.Game.HotUpdate.NetworkHandlers.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

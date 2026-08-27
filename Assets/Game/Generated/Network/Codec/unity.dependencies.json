@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "id": "Google.Protobuf",
+      "version": "3.36.0",
+      "source": "https://api.nuget.org/v3/index.json",
+      "packageSHA256": "45fbc1de83dd1915ecb7e90b3b3236d52806cedf2bd1a4f1f3647ddbee127440",
+      "requiredTarget": "netstandard2.0"
+    }
+  ]
+}

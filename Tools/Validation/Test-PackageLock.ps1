@@ -8,6 +8,7 @@ $projectRoot = (Resolve-Path -LiteralPath $ProjectPath).Path
 $manifestPath = Join-Path $projectRoot "Packages\manifest.json"
 $lockPath = Join-Path $projectRoot "Packages\packages-lock.json"
 $nugetPackagesPath = Join-Path $projectRoot "Assets\packages.config"
+$webGlSmokeLockPath = Join-Path $projectRoot "Tools\Build\WebGLSmoke\package-lock.json"
 
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 $lock = Get-Content -Raw -LiteralPath $lockPath | ConvertFrom-Json
@@ -68,6 +69,8 @@ $unityDependencies = [ordered]@{
     "com.unity.cinemachine" = "3.1.7"
     "com.unity.localization" = "1.5.12"
     "com.unity.burst" = "1.8.30"
+    "com.unity.memoryprofiler" = "1.1.12"
+    "com.unity.performance.profile-analyzer" = "1.4.0"
     "com.unity.test-framework" = "1.7.0"
 }
 
@@ -108,6 +111,19 @@ foreach ($packageName in $expectedNugetPackages.Keys)
     {
         throw "NuGet 锁定配置缺少 $packageName $($expectedNugetPackages[$packageName])。"
     }
+}
+
+$webGlSmokeLock = Get-Content -Raw -LiteralPath $webGlSmokeLockPath |
+    ConvertFrom-Json -AsHashtable
+$playwrightPackage = $webGlSmokeLock['packages']['node_modules/playwright']
+$playwrightCorePackage = $webGlSmokeLock['packages']['node_modules/playwright-core']
+if ($webGlSmokeLock['lockfileVersion'] -ne 3 `
+    -or $playwrightPackage['version'] -ne '1.62.1' `
+    -or $playwrightCorePackage['version'] -ne '1.62.1' `
+    -or $playwrightPackage['integrity'] -ne 'sha512-0M+L3LAD8/nm554LOla9Ayx0j0tmFZ0FBcoQ7F1VuVHpM/XpiC8RcDzBQB8W5+hA8L22THxELzeF+2WcUzvcLg==' `
+    -or $playwrightCorePackage['integrity'] -ne 'sha512-wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw==')
+{
+    throw 'WebGL 冒烟工具必须锁定 Playwright/Playwright Core 1.62.1 及其官方 npm 完整性摘要。'
 }
 
 Write-Output "[FRAMEWORK_PACKAGE_LOCK_READY] 包清单、锁文件与 NuGet 配置验证通过。"

@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "minimumCompatibleProtocolVersion": 1,
+  "tgfVersion": "v2.2.0",
+  "transport": {
+    "kind": "websocket",
+    "port": 8082,
+    "path": "/ws",
+    "requestEnvelope": "WSMessage",
+    "responseEnvelope": "WSResponse",
+    "heartbeatMode": "websocket-ping-pong",
+    "heartbeatIntervalMs": 5000,
+    "heartbeatTimeoutMs": 15000
+  },
+  "schema": {
+    "files": [
+      "schema/framework_protocol.proto"
+    ],
+    "sourceSha256": "66af892ebadb8c1179fdae801e2d1bb2147620c3c8255e974689451e002a964b",
+    "descriptorSha256": "7ecd86a418d3431564965d8797c1dbcf5a5d3143d9190ee9d737b73168374062",
+    "errorEnum": "framework.protocol.v1.ErrorCode",
+    "goPackage": "example.com/tgf/framework-server/internal/api/protocolpb",
+    "csharpNamespace": "Framework.Network.Protocol.Generated"
+  },
+  "errorCodes": [
+    {
+      "name": "ERROR_CODE_OK",
+      "value": 0
+    },
+    {
+      "name": "ERROR_CODE_PROTOCOL_VERSION_UNSUPPORTED",
+      "value": 1001
+    },
+    {
+      "name": "ERROR_CODE_MANIFEST_MISMATCH",
+      "value": 1002
+    },
+    {
+      "name": "ERROR_CODE_INVALID_ARGUMENT",
+      "value": 1003
+    },
+    {
+      "name": "ERROR_CODE_AUTHENTICATION_FAILED",
+      "value": 1101
+    },
+    {
+      "name": "ERROR_CODE_UNAUTHENTICATED",
+      "value": 1102
+    },
+    {
+      "name": "ERROR_CODE_NOT_FOUND",
+      "value": 1404
+    },
+    {
+      "name": "ERROR_CODE_INTERNAL",
+      "value": 1500
+    }
+  ],
+  "frameworkErrorCodes": [
+    {
+      "name": "TGF_GATE_BUSY",
+      "value": -429,
+      "source": "github.com/thkhxm/tgf/v2/rpc.CodeGateBusy"
+    }
+  ],
+  "routes": [
+    {
+      "symbol": "SessionHandshake",
+      "route": "session.Handshake",
+      "direction": "request_response",
+      "requestMessageId": 1001,
+      "responseMessageId": 1002,
+      "requestType": "framework.protocol.v1.HandshakeRequest",
+      "responseType": "framework.protocol.v1.HandshakeResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "SessionAuthenticate",
+      "route": "session.Authenticate",
+      "direction": "request_response",
+      "requestMessageId": 1011,
+      "responseMessageId": 1012,
+      "requestType": "framework.protocol.v1.AuthenticateRequest",
+      "responseType": "framework.protocol.v1.AuthenticateResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "SessionHeartbeat",
+      "route": "session.Heartbeat",
+      "direction": "request_response",
+      "requestMessageId": 1021,
+      "responseMessageId": 1022,
+      "requestType": "framework.protocol.v1.HeartbeatRequest",
+      "responseType": "framework.protocol.v1.HeartbeatResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "GameEcho",
+      "route": "game.Echo",
+      "direction": "request_response",
+      "requestMessageId": 2001,
+      "responseMessageId": 2002,
+      "requestType": "framework.protocol.v1.EchoRequest",
+      "responseType": "framework.protocol.v1.EchoResponse",
+      "requiresAuthentication": true
+    },
+    {
+      "symbol": "GameRequestPush",
+      "route": "game.RequestPush",
+      "direction": "request_response",
+      "requestMessageId": 2011,
+      "responseMessageId": 2012,
+      "requestType": "framework.protocol.v1.RequestPushRequest",
+      "responseType": "framework.protocol.v1.RequestPushResponse",
+      "requiresAuthentication": true
+    },
+    {
+      "symbol": "GameNotificationPush",
+      "route": "game.NotificationPush",
+      "direction": "push",
+      "messageId": 3001,
+      "messageType": "framework.protocol.v1.NotificationPush",
+      "requiresAuthentication": true
+    }
+  ]
+}
