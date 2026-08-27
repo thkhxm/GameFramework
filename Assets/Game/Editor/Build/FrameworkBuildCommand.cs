@@ -40,11 +40,29 @@ namespace TGF.Game.Editor.Build
                     locationPathName = outputPath,
                     options = CreateBuildOptions(definition),
                 });
-                WriteBuildReport(report, definition, outputPath, scope.UnitySigningConfigured);
+                var reportDocument = WriteBuildReport(
+                    report,
+                    definition,
+                    outputPath,
+                    preparedManifest,
+                    scope.UnitySigningConfigured);
                 if (report.summary.result != BuildResult.Succeeded)
                 {
                     throw new InvalidOperationException(
                         $"{definition.DisplayName} 构建失败：errors={report.summary.totalErrors} warnings={report.summary.totalWarnings}。");
+                }
+
+                if (!reportDocument.platformMatches
+                    || !reportDocument.outputPathMatches
+                    || reportDocument.connectWithProfiler !=
+                       reportDocument.connectWithProfilerRequested)
+                {
+                    throw new InvalidOperationException(
+                        $"{definition.DisplayName} 的 BuildReport 与请求不一致：" +
+                        $"platform={reportDocument.actualPlatform}/{reportDocument.expectedPlatform}，" +
+                        $"output={reportDocument.actualOutputPath}/{reportDocument.requestedOutputPath}，" +
+                        $"connectWithProfiler={reportDocument.connectWithProfiler}/" +
+                        $"{reportDocument.connectWithProfilerRequested}。");
                 }
 
                 Debug.Log(
@@ -123,10 +141,11 @@ namespace TGF.Game.Editor.Build
             return output;
         }
 
-        private static void WriteBuildReport(
+        private static FrameworkBuildReportDocument WriteBuildReport(
             BuildReport report,
             FrameworkBuildDefinition definition,
             string outputPath,
+            TGF.Game.Contracts.BuildManifestDocument preparedManifest,
             bool unitySigningConfigured)
         {
             if (report == null)
@@ -135,15 +154,36 @@ namespace TGF.Game.Editor.Build
             }
 
             var summary = report.summary;
+            var expectedPlatform = FrameworkBuildStaticValidator.GetBuildTarget(definition.Target);
+            var requestedOutputPath = NormalizeOutputPath(outputPath);
+            var actualOutputPath = NormalizeOutputPath(summary.outputPath);
+            var connectWithProfiler =
+                (summary.options & BuildOptions.ConnectWithProfiler) != BuildOptions.None;
             var document = new FrameworkBuildReportDocument
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 profileId = definition.ProfileId,
                 displayName = definition.DisplayName,
                 target = definition.Target.ToString(),
+                expectedPlatform = expectedPlatform.ToString(),
+                actualPlatform = summary.platform.ToString(),
+                actualPlatformGroup = summary.platformGroup.ToString(),
+                platformMatches = summary.platform == expectedPlatform,
                 unityVersion = Application.unityVersion,
+                sourceRevision = preparedManifest.sourceRevision,
+                buildNumber = preparedManifest.buildNumber,
+                manifestSha256 = preparedManifest.manifestSha256,
                 result = summary.result.ToString(),
-                outputPath = outputPath,
+                outputPath = actualOutputPath,
+                requestedOutputPath = requestedOutputPath,
+                actualOutputPath = actualOutputPath,
+                outputPathMatches = PathsEqual(requestedOutputPath, actualOutputPath),
+                connectWithProfiler = connectWithProfiler,
+                connectWithProfilerRequested = string.Equals(
+                    Environment.GetEnvironmentVariable("TGF_CONNECT_PROFILER"),
+                    "1",
+                    StringComparison.Ordinal),
+                buildOptions = summary.options.ToString(),
                 totalBytes = summary.totalSize.ToString(),
                 totalSeconds = summary.totalTime.TotalSeconds,
                 totalErrors = summary.totalErrors,
@@ -158,6 +198,32 @@ namespace TGF.Game.Editor.Build
             File.WriteAllText(
                 reportPath,
                 JsonUtility.ToJson(document, true).Replace("\r\n", "\n") + "\n");
+            return document;
+        }
+
+        private static string NormalizeOutputPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return string.Empty;
+            }
+
+            return Path.GetFullPath(path).TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar);
+        }
+
+        private static bool PathsEqual(string left, string right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            {
+                return false;
+            }
+
+            var comparison = Application.platform == RuntimePlatform.WindowsEditor
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return string.Equals(left, right, comparison);
         }
 
         private static string ReadCommandLineValue(string name, string fallback)
@@ -320,9 +386,22 @@ namespace TGF.Game.Editor.Build
         public string profileId = string.Empty;
         public string displayName = string.Empty;
         public string target = string.Empty;
+        public string expectedPlatform = string.Empty;
+        public string actualPlatform = string.Empty;
+        public string actualPlatformGroup = string.Empty;
+        public bool platformMatches;
         public string unityVersion = string.Empty;
+        public string sourceRevision = string.Empty;
+        public string buildNumber = string.Empty;
+        public string manifestSha256 = string.Empty;
         public string result = string.Empty;
         public string outputPath = string.Empty;
+        public string requestedOutputPath = string.Empty;
+        public string actualOutputPath = string.Empty;
+        public bool outputPathMatches;
+        public bool connectWithProfiler;
+        public bool connectWithProfilerRequested;
+        public string buildOptions = string.Empty;
         public string totalBytes = string.Empty;
         public double totalSeconds;
         public int totalErrors;

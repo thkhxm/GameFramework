@@ -1,0 +1,772 @@
+name: Unity 6.5 框架完整平台门禁
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-framework-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-development:
+    name: Windows 开发版 IL2CPP、完整联调、Player 冒烟与同 Player 热更
+    environment: framework-development-windows
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - unity-6000.5.10f1
+      - tgf-integration
+    timeout-minutes: 240
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_DEVELOPMENT_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_DEVELOPMENT_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_DEVELOPMENT_SERVER_ENDPOINT }}
+      TGF_CONNECT_PROFILER: '1'
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 执行开发版全量门禁
+        shell: pwsh
+        run: |
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId development-windows `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -RunNuGetCleanRestore `
+            -RunNetworkIntegration `
+            -RunStage7WindowsPlayerCapture `
+            -RunStage3SamePlayerDemo `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "Windows 开发版全量门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志与测试证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-development-windows-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/development-windows.log
+            Logs/Build/compatibility-development-windows.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-Windows.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-Windows.log
+            Logs/Stage3Validation/yooasset-SBP-Windows.log
+            Logs/Stage3Validation/HotUpdateDemo
+            Builds/Stage3HotUpdateDemo
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/TestResults/stage6-tgf-unity-integration.xml
+            Artifacts/BuildReports/development-windows.json
+            Artifacts/BuildReports/release-compatibility-development-windows.json
+            Artifacts/BuildReports/tracked-file-transaction-development-windows.json
+            Artifacts/Stage7/Editor
+            Artifacts/Stage7/Windows
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-development-windows-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/development-windows.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-release:
+    name: Windows 正式版 IL2CPP 与完整 Player 冒烟
+    environment: framework-release-windows
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - unity-6000.5.10f1
+      - windows-release-signing
+      - production-fixture
+    timeout-minutes: 240
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_PRODUCTION_SERVER_ENDPOINT }}
+      TGF_WINDOWS_SIGN_HOOK_PATH: ${{ vars.TGF_WINDOWS_SIGN_HOOK_PATH }}
+      TGF_WINDOWS_CERTIFICATE_SHA256: ${{ vars.TGF_WINDOWS_CERTIFICATE_SHA256 }}
+      TGF_WINDOWS_TIMESTAMP_URL: ${{ vars.TGF_WINDOWS_TIMESTAMP_URL }}
+      TGF_REQUIRE_RELEASE_SIGNING: '1'
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 执行正式版全量门禁
+        shell: pwsh
+        run: |
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId release-windows `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "Windows 正式版全量门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志与测试证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-release-windows-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/release-windows.log
+            Logs/Build/compatibility-release-windows.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-Windows.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-Windows.log
+            Logs/Stage3Validation/yooasset-SBP-Windows.log
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/BuildReports/release-windows.json
+            Artifacts/BuildReports/release-compatibility-release-windows.json
+            Artifacts/BuildReports/release-windows-authenticode.json
+            Artifacts/BuildReports/tracked-file-transaction-release-windows.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-release-windows-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/release-windows.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  android-development-device:
+    name: Android 开发 APK 物理设备完整冒烟
+    environment: framework-development-android-device
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - unity-6000.5.10f1
+      - android-device
+    timeout-minutes: 240
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_DEVELOPMENT_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_DEVELOPMENT_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_DEVELOPMENT_SERVER_ENDPOINT }}
+      TGF_ANDROID_DEVICE_SERIAL: ${{ vars.TGF_ANDROID_DEVICE_SERIAL }}
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 执行 APK 构建与物理设备门禁
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TGF_ANDROID_DEVICE_SERIAL)) {
+            throw 'Android 物理设备门禁缺少 TGF_ANDROID_DEVICE_SERIAL。'
+          }
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId development-android `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -CleanAndroidInstall `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "Android 开发 APK 物理设备门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志与测试证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-development-android-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/development-android.log
+            Logs/Build/compatibility-development-android.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-Android.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-Android.log
+            Logs/Stage3Validation/yooasset-SBP-Android.log
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/BuildReports/development-android.json
+            Artifacts/BuildReports/release-compatibility-development-android.json
+            Artifacts/BuildReports/tracked-file-transaction-development-android.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-development-android-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/development-android.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  android-release-aab-device:
+    name: Android 正式 AAB 签名、APKS 安装与物理设备完整冒烟
+    environment: framework-release-android-device
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - unity-6000.5.10f1
+      - android-device
+      - android-release-signing
+      - production-fixture
+    timeout-minutes: 300
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_PRODUCTION_SERVER_ENDPOINT }}
+      TGF_ANDROID_DEVICE_SERIAL: ${{ vars.TGF_ANDROID_DEVICE_SERIAL }}
+      TGF_ANDROID_KEYSTORE_PATH: ${{ vars.TGF_ANDROID_KEYSTORE_PATH }}
+      TGF_ANDROID_KEYSTORE_PASS: ${{ secrets.TGF_ANDROID_KEYSTORE_PASS }}
+      TGF_ANDROID_KEYALIAS_NAME: ${{ vars.TGF_ANDROID_KEYALIAS_NAME }}
+      TGF_ANDROID_KEYALIAS_PASS: ${{ secrets.TGF_ANDROID_KEYALIAS_PASS }}
+      TGF_ANDROID_CERTIFICATE_SHA256: ${{ vars.TGF_ANDROID_CERTIFICATE_SHA256 }}
+      TGF_ADB_PATH: ${{ vars.TGF_ADB_PATH }}
+      TGF_APKSIGNER_PATH: ${{ vars.TGF_APKSIGNER_PATH }}
+      TGF_JAVA_PATH: ${{ vars.TGF_JAVA_PATH }}
+      TGF_REQUIRE_RELEASE_SIGNING: '1'
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 构建并核验正式 AAB
+        shell: pwsh
+        run: |
+          $requiredValues = @{
+            TGF_ANDROID_DEVICE_SERIAL = $env:TGF_ANDROID_DEVICE_SERIAL
+            TGF_ANDROID_KEYSTORE_PATH = $env:TGF_ANDROID_KEYSTORE_PATH
+            TGF_ANDROID_KEYSTORE_PASS = $env:TGF_ANDROID_KEYSTORE_PASS
+            TGF_ANDROID_KEYALIAS_NAME = $env:TGF_ANDROID_KEYALIAS_NAME
+            TGF_ANDROID_KEYALIAS_PASS = $env:TGF_ANDROID_KEYALIAS_PASS
+            TGF_ANDROID_CERTIFICATE_SHA256 = $env:TGF_ANDROID_CERTIFICATE_SHA256
+            TGF_ADB_PATH = $env:TGF_ADB_PATH
+            TGF_APKSIGNER_PATH = $env:TGF_APKSIGNER_PATH
+            TGF_JAVA_PATH = $env:TGF_JAVA_PATH
+          }
+          foreach ($entry in $requiredValues.GetEnumerator()) {
+            if ([string]::IsNullOrWhiteSpace([string]$entry.Value)) {
+              throw "Android 正式设备门禁缺少 $($entry.Key)。"
+            }
+          }
+
+          foreach ($requiredPath in @(
+              $env:TGF_ANDROID_KEYSTORE_PATH,
+              $env:TGF_ADB_PATH,
+              $env:TGF_APKSIGNER_PATH,
+              $env:TGF_JAVA_PATH)) {
+            if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+              throw "Android 正式设备门禁路径不存在：$requiredPath。"
+            }
+          }
+          $normalizedCertificate = $env:TGF_ANDROID_CERTIFICATE_SHA256 -replace '[^0-9A-Fa-f]', ''
+          if ($normalizedCertificate -notmatch '^[0-9A-Fa-f]{64}$') {
+            throw 'TGF_ANDROID_CERTIFICATE_SHA256 必须是完整的 SHA-256 证书摘要。'
+          }
+
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId release-android `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -SkipArchive |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          $ciText = $ciOutput -join [Environment]::NewLine
+          if ($ciExitCode -ne 0 -or
+              $ciText -notmatch '\[FRAMEWORK_CI_PARTIAL_READY\]' -or
+              $ciText -match '\[FRAMEWORK_CI_READY\]') {
+            throw "Android 正式 AAB 首轮必须且只能返回部分成功标记，退出码：$ciExitCode。"
+          }
+
+          & pwsh -NoProfile -File Tools/Build/Test-AndroidAppBundle.ps1 `
+            -AabPath Builds/Release/Android/TGFFramework.aab `
+            -ExpectedManifestPath "Artifacts/PreparedContent/$env:TGF_BUILD_NUMBER/release-android/Manifests/StreamingAssets/BuildManifest.json" `
+            -ExpectedCertificateSha256 $env:TGF_ANDROID_CERTIFICATE_SHA256 `
+            -RequireTrustedCertificate
+          if ($LASTEXITCODE -ne 0) {
+            throw "Android 正式 AAB 受信签名门禁失败，退出码：$LASTEXITCODE。"
+          }
+
+      - name: 从 AAB 生成 APKS 并执行物理设备完整冒烟
+        shell: pwsh
+        run: |
+          $bundletoolVersion = '1.18.3'
+          $bundletoolSha256 = 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29'
+          $bundletoolUri = "https://github.com/google/bundletool/releases/download/$bundletoolVersion/bundletool-all-$bundletoolVersion.jar"
+          $runnerTempRoot = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\', '/')
+          $temporaryRoot = [IO.Path]::GetFullPath((Join-Path $runnerTempRoot "tgf-bundletool-$([Guid]::NewGuid().ToString('N'))"))
+          $preparedManifestPath = "Artifacts/PreparedContent/$env:TGF_BUILD_NUMBER/release-android/Manifests/StreamingAssets/BuildManifest.json"
+          $requiredPrefix = $runnerTempRoot + [IO.Path]::DirectorySeparatorChar
+          if (-not $temporaryRoot.StartsWith($requiredPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "bundletool 临时目录越出 RUNNER_TEMP：$temporaryRoot。"
+          }
+
+          New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
+          try {
+            $bundletoolPath = Join-Path $temporaryRoot "bundletool-all-$bundletoolVersion.jar"
+            Invoke-WebRequest -Uri $bundletoolUri -OutFile $bundletoolPath -UseBasicParsing
+            $actualBundletoolSha256 = (Get-FileHash -LiteralPath $bundletoolPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualBundletoolSha256 -ne $bundletoolSha256) {
+              throw "bundletool $bundletoolVersion 的 SHA-256 不匹配。"
+            }
+
+            $versionLines = @(& $env:TGF_JAVA_PATH -jar $bundletoolPath version 2>&1 |
+                ForEach-Object { $_.ToString().Trim() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            if ($LASTEXITCODE -ne 0 -or $versionLines.Count -ne 1 -or $versionLines[0] -ne $bundletoolVersion) {
+              throw "bundletool 版本门禁失败，预期 $bundletoolVersion，实际输出：$($versionLines -join ' | ')。"
+            }
+
+            $aabPath = (Resolve-Path -LiteralPath 'Builds/Release/Android/TGFFramework.aab').Path
+            & $env:TGF_JAVA_PATH -jar $bundletoolPath validate "--bundle=$aabPath"
+            if ($LASTEXITCODE -ne 0) {
+              throw "bundletool validate 失败，退出码：$LASTEXITCODE。"
+            }
+
+            $passwordEncoding = [Text.UTF8Encoding]::new($false)
+            $keystorePasswordPath = Join-Path $temporaryRoot 'keystore-password.txt'
+            $keyAliasPasswordPath = Join-Path $temporaryRoot 'key-alias-password.txt'
+            [IO.File]::WriteAllText($keystorePasswordPath, $env:TGF_ANDROID_KEYSTORE_PASS, $passwordEncoding)
+            [IO.File]::WriteAllText($keyAliasPasswordPath, $env:TGF_ANDROID_KEYALIAS_PASS, $passwordEncoding)
+
+            $deviceArtifactRoot = Join-Path $PWD 'Artifacts/AndroidDevice/release-android'
+            if ((Test-Path -LiteralPath $deviceArtifactRoot -PathType Container) -and
+                @(Get-ChildItem -LiteralPath $deviceArtifactRoot -Force).Count -gt 0) {
+              throw "Android 正式设备证据目录必须为空，拒绝混入旧证据：$deviceArtifactRoot。"
+            }
+            New-Item -ItemType Directory -Path $deviceArtifactRoot -Force | Out-Null
+            $apksPath = Join-Path $deviceArtifactRoot 'TGFFramework-universal.apks'
+            $universalApkPath = Join-Path $deviceArtifactRoot 'TGFFramework-universal.apk'
+            foreach ($candidate in @($apksPath, $universalApkPath)) {
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                Remove-Item -LiteralPath $candidate -Force
+              }
+            }
+
+            $keystorePasswordUri = 'file:' + $keystorePasswordPath.Replace('\', '/')
+            $keyAliasPasswordUri = 'file:' + $keyAliasPasswordPath.Replace('\', '/')
+            $buildApksArguments = @(
+              '-jar',
+              $bundletoolPath,
+              'build-apks',
+              "--bundle=$aabPath",
+              "--output=$apksPath",
+              '--mode=universal',
+              "--ks=$($env:TGF_ANDROID_KEYSTORE_PATH)",
+              "--ks-pass=$keystorePasswordUri",
+              "--ks-key-alias=$($env:TGF_ANDROID_KEYALIAS_NAME)",
+              "--key-pass=$keyAliasPasswordUri")
+            & $env:TGF_JAVA_PATH @buildApksArguments
+            if ($LASTEXITCODE -ne 0) {
+              throw "bundletool build-apks 失败，退出码：$LASTEXITCODE。"
+            }
+
+            & $env:TGF_JAVA_PATH -jar $bundletoolPath install-apks `
+              "--apks=$apksPath" `
+              "--device-id=$($env:TGF_ANDROID_DEVICE_SERIAL)" `
+              "--adb=$($env:TGF_ADB_PATH)"
+            if ($LASTEXITCODE -ne 0) {
+              throw "bundletool install-apks 失败，退出码：$LASTEXITCODE。"
+            }
+
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $apksArchive = [IO.Compression.ZipFile]::OpenRead($apksPath)
+            try {
+              $universalEntries = @($apksArchive.Entries | Where-Object {
+                  $_.FullName.Replace('\', '/') -eq 'universal.apk' -and $_.Length -gt 0
+                })
+              if ($universalEntries.Count -ne 1) {
+                throw "APKS 必须包含唯一非空 universal.apk，实际数量：$($universalEntries.Count)。"
+              }
+              [IO.Compression.ZipFileExtensions]::ExtractToFile(
+                $universalEntries[0],
+                $universalApkPath,
+                $true)
+            }
+            finally {
+              $apksArchive.Dispose()
+            }
+
+            $apksignerOutput = @(& $env:TGF_APKSIGNER_PATH verify --verbose --print-certs $universalApkPath 2>&1 |
+                ForEach-Object { $_.ToString() })
+            if ($LASTEXITCODE -ne 0) {
+              throw "apksigner 校验 APKS 内 universal.apk 失败。输出：$($apksignerOutput -join [Environment]::NewLine)"
+            }
+            $certificateMatches = [Regex]::Matches(
+              ($apksignerOutput -join [Environment]::NewLine),
+              '(?im)^Signer #(?<signer>\d+) certificate SHA-256 digest:\s*(?<digest>[0-9a-f:]+)\s*$')
+            if ($certificateMatches.Count -ne 1) {
+              throw "apksigner 必须返回唯一签名者的 SHA-256 证书摘要，实际数量：$($certificateMatches.Count)。"
+            }
+            $actualCertificate = ($certificateMatches[0].Groups['digest'].Value -replace '[^0-9A-Fa-f]', '').ToLowerInvariant()
+            $expectedCertificate = ($env:TGF_ANDROID_CERTIFICATE_SHA256 -replace '[^0-9A-Fa-f]', '').ToLowerInvariant()
+            if ($actualCertificate -ne $expectedCertificate) {
+              throw 'APKS 内 universal.apk 的签名证书与发布证书摘要不一致。'
+            }
+            $apksignerLogPath = Join-Path $deviceArtifactRoot 'apksigner.log'
+            $apksignerOutput | Set-Content -LiteralPath $apksignerLogPath -Encoding utf8NoBOM
+
+            $smokeStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
+            & pwsh -NoProfile -File Tools/Build/Invoke-AndroidPlayerSmoke.ps1 `
+              -ApkPath $universalApkPath `
+              -ExpectedManifestPath $preparedManifestPath `
+              -DeviceSerial $env:TGF_ANDROID_DEVICE_SERIAL `
+              -AdbPath $env:TGF_ADB_PATH `
+              -RequireDeviceSmoke `
+              -CleanInstall
+            if ($LASTEXITCODE -ne 0) {
+              throw "Android APKS 物理设备完整冒烟失败，退出码：$LASTEXITCODE。"
+            }
+
+            $smokeCandidates = @(Get-ChildItem -LiteralPath 'Logs/PlayerSmoke' -File |
+                Where-Object { $_.LastWriteTimeUtc -ge $smokeStartedUtc } |
+                Where-Object {
+                  (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match
+                    '\[FRAMEWORK_SMOKE_FULL_READY\]'
+                } |
+                Sort-Object LastWriteTimeUtc -Descending)
+            if ($smokeCandidates.Count -eq 0) {
+              throw 'Android APKS 设备冒烟成功退出，但未找到本轮完整启动日志。'
+            }
+            $smokeLogPath = Join-Path $deviceArtifactRoot 'player-smoke.log'
+            Copy-Item -LiteralPath $smokeCandidates[0].FullName -Destination $smokeLogPath
+
+            $aabEvidencePath = Join-Path $deviceArtifactRoot 'TGFFramework.aab'
+            Copy-Item -LiteralPath $aabPath -Destination $aabEvidencePath
+            $preparedManifestEvidencePath = Join-Path $deviceArtifactRoot 'BuildManifest.json'
+            Copy-Item -LiteralPath $preparedManifestPath -Destination $preparedManifestEvidencePath
+            $preparedManifestDocument = Get-Content `
+              -LiteralPath $preparedManifestEvidencePath `
+              -Raw `
+              -Encoding UTF8 | ConvertFrom-Json -Depth 16
+            $deviceEvidence = [ordered]@{
+              schemaVersion = 1
+              profileId = 'release-android'
+              packageVersion = $env:TGF_RESOURCE_VERSION
+              buildNumber = $env:TGF_BUILD_NUMBER
+              sourceRevision = $env:TGF_SOURCE_REVISION.ToLowerInvariant()
+              deviceSerial = $env:TGF_ANDROID_DEVICE_SERIAL
+              certificateSha256 = $actualCertificate
+              bundletoolVersion = $bundletoolVersion
+              bundletoolSha256 = $actualBundletoolSha256
+              aabFile = [IO.Path]::GetFileName($aabEvidencePath)
+              aabSha256 = (Get-FileHash -LiteralPath $aabEvidencePath -Algorithm SHA256).Hash.ToLowerInvariant()
+              apksFile = [IO.Path]::GetFileName($apksPath)
+              apksSha256 = (Get-FileHash -LiteralPath $apksPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              universalApkFile = [IO.Path]::GetFileName($universalApkPath)
+              universalApkSha256 = (Get-FileHash -LiteralPath $universalApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              smokeLogFile = [IO.Path]::GetFileName($smokeLogPath)
+              smokeLogSha256 = (Get-FileHash -LiteralPath $smokeLogPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              apksignerLogFile = [IO.Path]::GetFileName($apksignerLogPath)
+              apksignerLogSha256 = (Get-FileHash -LiteralPath $apksignerLogPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              preparedManifestFile = [IO.Path]::GetFileName($preparedManifestEvidencePath)
+              preparedManifestSha256 = (Get-FileHash -LiteralPath $preparedManifestEvidencePath -Algorithm SHA256).Hash.ToLowerInvariant()
+              preparedManifestSelfSha256 = [string]$preparedManifestDocument.manifestSha256
+              deviceSmokeReady = $true
+              marker = '[FRAMEWORK_ANDROID_AAB_APKS_DEVICE_READY]'
+            }
+            $deviceEvidence | ConvertTo-Json -Depth 8 |
+              Set-Content -LiteralPath (Join-Path $deviceArtifactRoot 'device-verification.json') -Encoding utf8NoBOM
+
+            Write-Output "[FRAMEWORK_ANDROID_AAB_APKS_DEVICE_READY] bundletool=$bundletoolVersion device=$($env:TGF_ANDROID_DEVICE_SERIAL) apks=$apksPath"
+          }
+          finally {
+            if (Test-Path -LiteralPath $temporaryRoot -PathType Container) {
+              Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
+            }
+          }
+
+      - name: 生成包含 APKS、签名与物理设备证据的最终归档
+        shell: pwsh
+        run: |
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId release-android `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ArchiveExistingBuild `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "Android 正式最终归档门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志、签名与设备证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-release-android-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/release-android.log
+            Logs/Build/compatibility-release-android.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-Android.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-Android.log
+            Logs/Stage3Validation/yooasset-SBP-Android.log
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/BuildReports/release-android.json
+            Artifacts/BuildReports/release-compatibility-release-android.json
+            Artifacts/BuildReports/release-android-aab-verification.json
+            Artifacts/BuildReports/release-android-aab-jarsigner.log
+            Artifacts/BuildReports/tracked-file-transaction-release-android.json
+            Artifacts/PreparedContent/${{ env.TGF_BUILD_NUMBER }}/release-android
+            Artifacts/AndroidDevice/release-android
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-release-android-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/release-android.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  webgl-chromium:
+    name: WebGL IL2CPP 与 Chromium 完整启动
+    environment: framework-release-webgl
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - unity-6000.5.10f1
+      - chromium
+      - production-fixture
+    timeout-minutes: 240
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_PRODUCTION_SERVER_ENDPOINT }}
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 执行 WebGL 构建与浏览器门禁
+        shell: pwsh
+        run: |
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId webgl-minigame `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "WebGL Chromium 完整启动门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志与浏览器证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-webgl-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/webgl-minigame.log
+            Logs/Build/compatibility-webgl-minigame.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-WebGL.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-WebGL.log
+            Logs/Stage3Validation/yooasset-SBP-WebGL.log
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/BuildReports/webgl-minigame.json
+            Artifacts/BuildReports/release-compatibility-webgl-minigame.json
+            Artifacts/BuildReports/tracked-file-transaction-webgl-minigame.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-webgl-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/webgl-minigame.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  ios-release-device:
+    name: iOS 正式版 Xcode 签名与物理设备完整冒烟
+    environment: framework-release-ios-device
+    runs-on:
+      - self-hosted
+      - macOS
+      - ARM64
+      - unity-6000.5.10f1
+      - ios-device
+      - ios-release-signing
+      - production-fixture
+    timeout-minutes: 300
+    env:
+      TGF_BUILD_NUMBER: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_RESOURCE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_CODE_VERSION: ci-${{ github.run_number }}-${{ github.run_attempt }}
+      TGF_SOURCE_REVISION: ${{ github.sha }}
+      TGF_RESOURCE_PRIMARY_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_PRIMARY_URL }}
+      TGF_RESOURCE_FALLBACK_URL: ${{ vars.TGF_PRODUCTION_RESOURCE_FALLBACK_URL }}
+      TGF_SERVER_ENDPOINT: ${{ vars.TGF_PRODUCTION_SERVER_ENDPOINT }}
+      TGF_IOS_TEAM_ID: ${{ vars.TGF_IOS_TEAM_ID }}
+      TGF_IOS_DEVICE_ID: ${{ vars.TGF_IOS_DEVICE_ID }}
+      TGF_REQUIRE_RELEASE_SIGNING: '1'
+
+    steps:
+      - name: 检出固定源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: true
+
+      - name: 校验 Git LFS 对象完整性
+        shell: pwsh
+        run: git lfs fsck
+
+      - name: 执行 iOS 工程、Xcode 签名与物理设备门禁
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TGF_IOS_TEAM_ID)) {
+            throw 'iOS 正式设备门禁缺少 TGF_IOS_TEAM_ID。'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:TGF_IOS_DEVICE_ID)) {
+            throw 'iOS 正式设备门禁缺少 TGF_IOS_DEVICE_ID。'
+          }
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
+          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+            -ProfileId release-ios `
+            -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -RequireComplete `
+            -RequirePlatformSmoke |
+            ForEach-Object { Write-Host $_; $_ })
+          $ciExitCode = $LASTEXITCODE
+          if ($ciExitCode -ne 0 -or
+              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
+            throw "iOS Xcode 签名与物理设备门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+          }
+
+      - name: 上传日志、签名与设备证据
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-evidence-release-ios-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Logs/CI
+            Logs/Build/release-ios.log
+            Logs/Build/compatibility-release-ios.log
+            Logs/PlayerSmoke
+            Logs/Stage3Validation/hybridclr-iOS.log
+            Logs/Stage3Validation/yooasset-EditorSimulate-iOS.log
+            Logs/Stage3Validation/yooasset-SBP-iOS.log
+            Artifacts/TestResults/editmode.xml
+            Artifacts/TestResults/playmode.xml
+            Artifacts/BuildReports/release-ios.json
+            Artifacts/BuildReports/release-compatibility-release-ios.json
+            Artifacts/BuildReports/tracked-file-transaction-release-ios.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传可追踪构建归档
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: unity-framework-player-release-ios-${{ github.run_number }}-${{ github.run_attempt }}
+          path: Artifacts/Archives/ci-${{ github.run_number }}-${{ github.run_attempt }}/release-ios.zip
+          if-no-files-found: error
+          retention-days: 30

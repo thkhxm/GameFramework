@@ -9,9 +9,9 @@ namespace TGF.Game.Resource
     /// </summary>
     public sealed class PackageCacheRetentionPolicy
     {
-        private readonly PackageVersionLedger ledger;
+        private readonly IPackageVersionReader ledger;
 
-        public PackageCacheRetentionPolicy(PackageVersionLedger ledger)
+        public PackageCacheRetentionPolicy(IPackageVersionReader ledger)
         {
             this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         }

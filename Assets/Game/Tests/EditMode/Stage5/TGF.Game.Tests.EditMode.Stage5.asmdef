@@ -6,8 +6,10 @@
     "TGF.Game.Foundation.AOT",
     "TGF.Game.Localization.AOT",
     "TGF.Game.Save.AOT",
+    "TGF.Game.Stage5.Editor",
     "UniTask",
-    "Unity.Localization"
+    "Unity.Localization",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

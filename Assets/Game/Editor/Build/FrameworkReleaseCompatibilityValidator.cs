@@ -71,7 +71,7 @@ namespace TGF.Game.Editor.Build
 
             return new FrameworkCompatibilityReport
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 profileId = definition.ProfileId,
                 target = definition.Target.ToString(),
                 packageVersion = expectedVersion,
@@ -175,7 +175,7 @@ namespace TGF.Game.Editor.Build
             }
         }
 
-        private static FrameworkPackageCompatibilityRecord ValidatePackageOutput(
+        public static FrameworkPackageCompatibilityRecord ValidatePackageOutput(
             string packageName,
             string expectedVersion,
             string versionRoot)
@@ -237,20 +237,78 @@ namespace TGF.Game.Editor.Build
                     $"YooAsset JSON 清单的包名、版本或 Bundle 列表无效：{manifestJsonPath}。");
             }
 
+            if (!Enum.IsDefined(typeof(EFileNameStyle), manifestProbe.OutputNameStyle))
+            {
+                throw new InvalidDataException(
+                    $"YooAsset JSON 清单包含不受支持的输出命名样式 {manifestProbe.OutputNameStyle}：{manifestJsonPath}。");
+            }
+
             var bundleNames = new HashSet<string>(StringComparer.Ordinal);
+            var bundleFileNames = new HashSet<string>(StringComparer.Ordinal);
+            var bundleRecords = new List<FrameworkBundleCompatibilityRecord>();
             for (var index = 0; index < manifestProbe.BundleList.Length; index++)
             {
                 var bundle = manifestProbe.BundleList[index];
                 if (bundle == null
                     || string.IsNullOrWhiteSpace(bundle.BundleName)
                     || string.IsNullOrWhiteSpace(bundle.FileHash)
+                    || bundle.FileHash.Length != 32
+                    || bundle.FileHash.Any(character => !Uri.IsHexDigit(character))
                     || bundle.FileSize <= 0
                     || !bundleNames.Add(bundle.BundleName))
                 {
                     throw new InvalidDataException(
                         $"YooAsset JSON 清单包含空、重复或无效 Bundle：{manifestJsonPath}。");
                 }
+
+                var bundleFileName = ResolveBundleFileName(manifestProbe.OutputNameStyle, bundle);
+                if (!bundleFileNames.Add(bundleFileName))
+                {
+                    throw new InvalidDataException(
+                        $"YooAsset JSON 清单的多个 Bundle 解析为同一文件 {bundleFileName}：{manifestJsonPath}。");
+                }
+
+                var bundlePath = Path.Combine(versionRoot, bundleFileName);
+                var bundleInfo = new FileInfo(bundlePath);
+                if (!bundleInfo.Exists)
+                {
+                    throw new FileNotFoundException(
+                        $"YooAsset 清单声明的 Bundle 文件不存在：{bundlePath}。",
+                        bundlePath);
+                }
+
+                if (bundleInfo.Length != bundle.FileSize)
+                {
+                    throw new InvalidDataException(
+                        $"YooAsset Bundle 大小不匹配：{bundlePath}，" +
+                        $"清单为 {bundle.FileSize}，实际为 {bundleInfo.Length}。");
+                }
+
+                var actualFileHash = HashUtility.FileMD5(bundlePath);
+                if (!string.Equals(bundle.FileHash, actualFileHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        $"YooAsset Bundle 内容哈希不匹配：{bundlePath}，" +
+                        $"清单为 {bundle.FileHash}，实际为 {actualFileHash}。");
+                }
+
+                bundleRecords.Add(new FrameworkBundleCompatibilityRecord
+                {
+                    bundleName = bundle.BundleName,
+                    fileName = bundleFileName,
+                    declaredFileHash = bundle.FileHash.ToLowerInvariant(),
+                    actualFileHash = actualFileHash.ToLowerInvariant(),
+                    declaredBytes = bundle.FileSize.ToString(),
+                    actualBytes = bundleInfo.Length.ToString(),
+                    actualSha256 = Sha256Utility.ComputeFile(bundlePath),
+                });
             }
+
+            ValidateNoUnexpectedBundleFiles(
+                versionRoot,
+                packageName,
+                expectedVersion,
+                bundleFileNames);
 
             return new FrameworkPackageCompatibilityRecord
             {
@@ -260,7 +318,74 @@ namespace TGF.Game.Editor.Build
                 manifestBytesSha256 = Sha256Utility.ComputeFile(manifestBytesPath),
                 manifestJsonSha256 = Sha256Utility.ComputeFile(manifestJsonPath),
                 bundleCount = manifestProbe.BundleList.Length,
+                bundles = bundleRecords.ToArray(),
             };
+        }
+
+        private static string ResolveBundleFileName(
+            int outputNameStyle,
+            YooAssetBundleProbe bundle)
+        {
+            var extension = Path.GetExtension(bundle.BundleName);
+            string fileName;
+            switch ((EFileNameStyle)outputNameStyle)
+            {
+                case EFileNameStyle.HashName:
+                    fileName = bundle.FileHash + extension;
+                    break;
+                case EFileNameStyle.BundleName:
+                    fileName = bundle.BundleName;
+                    break;
+                case EFileNameStyle.BundleName_HashName:
+                    fileName = string.IsNullOrEmpty(extension)
+                        ? bundle.BundleName + "_" + bundle.FileHash
+                        : Path.GetFileNameWithoutExtension(bundle.BundleName) +
+                          "_" + bundle.FileHash + extension;
+                    break;
+                default:
+                    throw new InvalidDataException($"不受支持的 YooAsset 输出命名样式：{outputNameStyle}。");
+            }
+
+            if (string.IsNullOrWhiteSpace(fileName)
+                || Path.IsPathRooted(fileName)
+                || !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal)
+                || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                throw new InvalidDataException(
+                    $"YooAsset Bundle 解析出了不安全的文件名：{fileName}。");
+            }
+
+            return fileName;
+        }
+
+        private static void ValidateNoUnexpectedBundleFiles(
+            string versionRoot,
+            string packageName,
+            string expectedVersion,
+            ISet<string> expectedBundleFileNames)
+        {
+            var auxiliaryFileNames = new HashSet<string>(StringComparer.Ordinal)
+            {
+                $"{packageName}_{expectedVersion}.bytes",
+                $"{packageName}_{expectedVersion}.hash",
+                $"{packageName}_{expectedVersion}.json",
+                $"{packageName}_{expectedVersion}.report",
+                packageName + ".version",
+                "buildlogtep.json",
+                "link.xml",
+            };
+            var actualBundleFileNames = Directory.GetFiles(versionRoot, "*", SearchOption.TopDirectoryOnly)
+                .Select(Path.GetFileName)
+                .Where(fileName => !auxiliaryFileNames.Contains(fileName))
+                .ToHashSet(StringComparer.Ordinal);
+            var missing = expectedBundleFileNames.Except(actualBundleFileNames, StringComparer.Ordinal).ToArray();
+            var unexpected = actualBundleFileNames.Except(expectedBundleFileNames, StringComparer.Ordinal).ToArray();
+            if (missing.Length > 0 || unexpected.Length > 0)
+            {
+                throw new InvalidDataException(
+                    $"YooAsset Bundle 文件集合与 JSON 清单不一致：{versionRoot}；" +
+                    $"缺失={string.Join(",", missing)}；多余={string.Join(",", unexpected)}。");
+            }
         }
 
         public static void ValidatePackageManifestChecksum(
@@ -396,6 +521,20 @@ namespace TGF.Game.Editor.Build
         public string manifestBytesSha256 = string.Empty;
         public string manifestJsonSha256 = string.Empty;
         public int bundleCount;
+        public FrameworkBundleCompatibilityRecord[] bundles =
+            Array.Empty<FrameworkBundleCompatibilityRecord>();
+    }
+
+    [Serializable]
+    public sealed class FrameworkBundleCompatibilityRecord
+    {
+        public string bundleName = string.Empty;
+        public string fileName = string.Empty;
+        public string declaredFileHash = string.Empty;
+        public string actualFileHash = string.Empty;
+        public string declaredBytes = string.Empty;
+        public string actualBytes = string.Empty;
+        public string actualSha256 = string.Empty;
     }
 
     [Serializable]
@@ -403,6 +542,7 @@ namespace TGF.Game.Editor.Build
     {
         public string PackageName = string.Empty;
         public string PackageVersion = string.Empty;
+        public int OutputNameStyle;
         public YooAssetBundleProbe[] BundleList = Array.Empty<YooAssetBundleProbe>();
     }
 

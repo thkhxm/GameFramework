@@ -52,6 +52,7 @@ namespace TGF.Game.Editor.Stage7
             ValidateJobsBurstSource();
             ValidateHotUpdateSourcesAndAsmdefs();
             ValidateArchitectureGraph();
+            Stage7PlayerEvidenceImporter.ValidateApiContract();
             IReadOnlyList<string> compiledDiagnostics = Stage7CompiledBoundaryScanner.Scan();
             if (compiledDiagnostics.Count > 0)
             {
@@ -65,6 +66,8 @@ namespace TGF.Game.Editor.Stage7
         {
             RequirePackage("Packages/com.unity.burst", "1.8.30");
             RequirePackage("Packages/com.unity.collections", "6.5.0");
+            RequirePackage("Packages/com.unity.memoryprofiler", "1.1.12");
+            RequirePackage("Packages/com.unity.performance.profile-analyzer", "1.4.0");
             if (!BurstCompiler.IsEnabled)
             {
                 throw new InvalidOperationException("Burst 编译器当前被禁用，不能验证阶段7默认实现。");

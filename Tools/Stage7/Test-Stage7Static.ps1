@@ -58,6 +58,16 @@ if ($null -ne $manifest.dependencies.'com.unity.entities') {
     throw "阶段8默认关闭时不得在 manifest 安装 com.unity.entities。"
 }
 
+$memoryProfiler = $lockFile.dependencies.'com.unity.memoryprofiler'
+if ($null -eq $memoryProfiler -or $memoryProfiler.version -ne '1.1.12') {
+    throw 'Memory Profiler 锁定版本必须为 1.1.12。'
+}
+
+$profileAnalyzer = $lockFile.dependencies.'com.unity.performance.profile-analyzer'
+if ($null -eq $profileAnalyzer -or $profileAnalyzer.version -ne '1.4.0') {
+    throw 'Profile Analyzer 锁定版本必须为 1.4.0。'
+}
+
 $entitiesAsmdef = Read-JsonFile 'Assets/Game/AOT/Performance/Entities/TGF.Game.Performance.Entities.AOT.asmdef'
 if ($entitiesAsmdef.name -ne 'TGF.Game.Performance.Entities.AOT' -or
     $entitiesAsmdef.defineConstraints.Count -ne 1 -or
@@ -107,6 +117,12 @@ foreach ($token in $requiredJobsTokens) {
     if (-not $jobsText.Contains($token)) {
         throw "Jobs/Burst 实现缺少核心证据：$token"
     }
+}
+
+$windowsCaptureContract = Join-Path $scriptRoot 'Test-Stage7WindowsPlayerCaptureContract.ps1'
+& $windowsCaptureContract -ProjectPath $projectRoot
+if (-not $?) {
+    throw '阶段7 Windows Player 真实性能采集契约未通过。'
 }
 
 $stage7Roots = @(

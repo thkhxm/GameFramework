@@ -301,14 +301,26 @@ if ($null -eq $versionMatch) {
 }
 $projectUnityVersion = $versionMatch.Matches[0].Groups[1].Value
 
+$headRevision = (& git -C $resolvedProject rev-parse --verify HEAD | Out-String).Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0 -or $headRevision -cnotmatch '^[0-9a-f]{40}$') {
+    throw '无法取得当前四十位 Git HEAD 修订号，拒绝生成无法追溯的阶段7证据。'
+}
+
 $benchmarkPath = Resolve-ExistingFile -Path $BenchmarkReportPath -Description '阶段7基准报告'
 $benchmark = Get-Content -LiteralPath $benchmarkPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
-if ((Get-RequiredProperty -Value $benchmark -Name 'schemaVersion' -Description '阶段7基准报告') -ne '1') {
-    throw '阶段7基准报告 schemaVersion 必须为 1。'
+if ((Get-RequiredProperty -Value $benchmark -Name 'schemaVersion' -Description '阶段7基准报告') -ne '2') {
+    throw '阶段7基准报告 schemaVersion 必须为 2。'
 }
 if ((Get-RequiredProperty -Value $benchmark -Name 'unityVersion' -Description '阶段7基准报告') -ne $projectUnityVersion) {
     throw "阶段7基准报告 Unity 版本与项目不一致，要求 $projectUnityVersion。"
+}
+$benchmarkSourceRevision = [string](Get-RequiredProperty `
+    -Value $benchmark `
+    -Name 'sourceRevision' `
+    -Description '阶段7基准报告')
+if ($benchmarkSourceRevision -cne $headRevision) {
+    throw "阶段7基准报告 sourceRevision 必须与当前 HEAD 完全一致：$headRevision。"
 }
 if ((Get-RequiredProperty -Value $benchmark -Name 'burstVersion' -Description '阶段7基准报告') -ne '1.8.30') {
     throw '阶段7基准报告 Burst 版本必须为 1.8.30。'
@@ -439,6 +451,9 @@ if ($TargetPlatform -ne 'Editor') {
         -Description '源码修订号'
     if ($sourceRevision -cnotmatch '^[0-9a-f]{40,64}$') {
         throw '目标平台指标 sourceRevision 必须是 40 到 64 位小写十六进制修订号。'
+    }
+    if ($sourceRevision -cne $benchmarkSourceRevision) {
+        throw '目标平台指标与编辑器基准必须来自同一源码修订号。'
     }
 
     $sampleFrameCount = [int](Get-RequiredProperty -Value $metrics -Name 'sampleFrameCount' -Description '目标平台指标')
@@ -581,6 +596,7 @@ $evidence = [ordered]@{
         reportPath = Get-RepositoryRelativePath -Path $benchmarkPath
         reportSizeBytes = $benchmarkItem.Length
         reportSha256 = (Get-FileHash -LiteralPath $benchmarkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        sourceRevision = $benchmarkSourceRevision
         workloadSeed = 20260827
         entityCount = $entityCount
         warmupCount = $warmupCount

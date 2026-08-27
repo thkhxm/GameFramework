@@ -47,6 +47,8 @@ namespace TGF.Game.Editor.Build
             BuildProfile profile,
             FrameworkBuildDefinition definition)
         {
+            ValidateProfilePlatform(profile, definition);
+
             if (!profile.overrideGlobalScenes)
             {
                 throw new InvalidOperationException($"{definition.AssetName} 未覆盖全局场景列表。");
@@ -97,6 +99,68 @@ namespace TGF.Game.Editor.Build
             }
         }
 
+        private static void ValidateProfilePlatform(
+            BuildProfile profile,
+            FrameworkBuildDefinition definition)
+        {
+            var serializedProfile = new SerializedObject(profile);
+            var buildTargetProperty = serializedProfile.FindProperty("m_BuildTarget")
+                ?? throw new InvalidOperationException(
+                    $"{definition.AssetName} 缺少 Unity BuildProfile.m_BuildTarget，无法验证真实构建平台。");
+            var platformIdProperty = serializedProfile.FindProperty("m_PlatformId")
+                ?? throw new InvalidOperationException(
+                    $"{definition.AssetName} 缺少 Unity BuildProfile.m_PlatformId，无法验证平台模块身份。");
+            var subtargetProperty = serializedProfile.FindProperty("m_Subtarget")
+                ?? throw new InvalidOperationException(
+                    $"{definition.AssetName} 缺少 Unity BuildProfile.m_Subtarget，无法验证平台子目标。");
+
+            var expectedBuildTarget = GetBuildTarget(definition.Target);
+            var actualBuildTarget = (BuildTarget)buildTargetProperty.intValue;
+            if (actualBuildTarget != expectedBuildTarget)
+            {
+                throw new InvalidOperationException(
+                    $"{definition.AssetName} 的真实 BuildTarget 为 {actualBuildTarget}，目录要求 {expectedBuildTarget}。");
+            }
+
+            var installedPlatform = FrameworkBuildProfileGenerator.ResolveInstalledPlatform(
+                definition.Target,
+                BuildProfile.GetInstalledPlatformModules());
+            var actualPlatformId = GetSerializedPlatformId(platformIdProperty, definition.AssetName);
+            var expectedPlatformId = installedPlatform.platformGuid.ToString();
+            if (!string.Equals(actualPlatformId, expectedPlatformId, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"{definition.AssetName} 的真实平台模块为 {actualPlatformId}，" +
+                    $"目录要求 {installedPlatform.displayName}/{expectedPlatformId}。");
+            }
+
+            var expectedSubtarget = definition.Target == FrameworkBuildTarget.Windows64
+                ? (int)StandaloneBuildSubtarget.Player
+                : 0;
+            if (subtargetProperty.intValue != expectedSubtarget)
+            {
+                throw new InvalidOperationException(
+                    $"{definition.AssetName} 的平台子目标为 {subtargetProperty.intValue}，期望 {expectedSubtarget}。");
+            }
+        }
+
+        private static string GetSerializedPlatformId(
+            SerializedProperty platformIdProperty,
+            string assetName)
+        {
+            switch (platformIdProperty.propertyType)
+            {
+                case SerializedPropertyType.String:
+                    return platformIdProperty.stringValue;
+                case SerializedPropertyType.Hash128:
+                    return platformIdProperty.hash128Value.ToString();
+                default:
+                    throw new InvalidOperationException(
+                        $"{assetName} 的 Unity BuildProfile.m_PlatformId 序列化类型为 " +
+                        $"{platformIdProperty.propertyType}，无法进行确定性平台验证。");
+            }
+        }
+
         private static bool Matches(
             FrameworkBuildProfileSettings settings,
             FrameworkBuildDefinition definition)
@@ -141,6 +205,23 @@ namespace TGF.Game.Editor.Build
                     return NamedBuildTarget.iOS;
                 case FrameworkBuildTarget.WebGl:
                     return NamedBuildTarget.WebGL;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(target));
+            }
+        }
+
+        public static BuildTarget GetBuildTarget(FrameworkBuildTarget target)
+        {
+            switch (target)
+            {
+                case FrameworkBuildTarget.Windows64:
+                    return BuildTarget.StandaloneWindows64;
+                case FrameworkBuildTarget.Android:
+                    return BuildTarget.Android;
+                case FrameworkBuildTarget.Ios:
+                    return BuildTarget.iOS;
+                case FrameworkBuildTarget.WebGl:
+                    return BuildTarget.WebGL;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(target));
             }

@@ -27,6 +27,11 @@ HotUpdate Presenter
 动画意图
   → ICharacterAnimationService
   → Animator + 2D Animation 15.1.0
+
+音频播放意图
+  → IAudioService / 不可变 AudioPlayRequest
+  → Master 根 + Music/SFX/Voice/UI 四类播放总线 + 有界 AudioSource 池
+  → 资源租约、优先级淘汰、淡入淡出与音量持久化
 ```
 
 HotUpdate 代码不得读取 `Keyboard.current`、`Gamepad.current`、触摸 API 或
@@ -116,7 +121,29 @@ YooAsset 的 `ConfigPackage` Collector 必须收集
 - 摄像机服务统一管理跟随、LookAt、优先级、Brain Blend、Impulse 震屏和 Confiner2D 边界缓存失效。
 - 角色动画服务按稳定角色标识驱动 Animator；对象停用或回池时取消等待、关闭 Animator 与 SpriteSkin，并在复用时恢复。
 
-## 7. 验收与证据
+## 7. AudioMixer 与播放生命周期
+
+阶段 4 的音频事实源固定为
+`Assets/Game/Content/ContentPackage/Audio/FrameworkAudioMixer.mixer`，YooAsset 地址固定为
+`content:Audio/FrameworkAudioMixer`。生成器通过 Unity 6.5 内建 AudioMixer 控制器创建资产，连续执行时只补齐缺失结构，不删除或重建有效资产。静态门禁必须逐项证明：
+
+- 资产且只能包含 `Master`、`Music`、`SFX`、`Voice`、`UI` 五个总线；
+- `Music`、`SFX`、`Voice`、`UI` 是 `Master` 的唯一直属子总线；
+- 每个总线只有内建 `Attenuation` 效果；
+- 唯一默认快照为 `Snapshot`；
+- 五个总线音量分别暴露为 `MasterVolume`、`MusicVolume`、`SFXVolume`、`VoiceVolume`、`UIVolume`；
+- Mixer 地址已进入阶段 3 强类型资源 ID，运行时缺失资产、总线或暴露参数时直接初始化失败，禁止回退到裸 `AudioSource` 音量模拟。
+
+`UnityAudioService` 默认预热 8 个 `AudioSource`，最多创建 32 个声部；Master/Music/SFX/Voice/UI
+默认并发上限分别为 4/2/24/8/8。池满时先限制同总线，再限制全局；每个播放请求还可配置同一 AudioClip 的独立实例上限。Voice 拥有独立路由、音量与并发上限，不得映射到 SFX。只允许新请求淘汰优先级不高于自己的最旧声音，低优先级请求必须明确失败。停止、自然结束、淘汰、取消和服务关闭都必须释放资源租约并把声部恢复到无 Clip、无 Mixer 输出的池化状态。
+
+总线音量使用稳定 `PlayerPrefs` 键持久化，线性音量在 Mixer 边界转换为分贝，零音量固定为
+`-80 dB`。播放请求可独立声明优先级、淡入和淡出时长；淡入淡出使用不受 `timeScale`
+影响的 PlayerLoop。音频根对象和所有池化声部进入 `DontDestroyOnLoad`，循环音乐在活动场景切换时保留同一句柄、Clip 与 AudioSource，不重新加载资源。
+
+受信任测试程序集可以显式注入纯测试 Mixer 路由，以隔离验证租约和池行为；生产默认构造始终从 YooAsset 加载真实 Mixer 并 fail-closed，该测试边界不得进入生产装配。
+
+## 8. 验收与证据
 
 最终阶段门必须全部通过：
 
@@ -129,6 +156,38 @@ YooAsset 的 `ConfigPackage` Collector 必须收集
 - Input 四图存在，Debug 门、命令转换、重绑定保存/恢复/默认恢复通过；
 - Cinemachine 跟随、优先级、Blend、震屏和边界意图测试通过；
 - Animator 与 SpriteSkin 启停/取消/回池生命周期测试通过；
+- AudioMixer 五总线、层级、Attenuation、Snapshot、暴露参数和强类型地址门禁通过；
+- Master 与 Music/SFX/Voice/UI 音量跨服务实例持久化，池化声部数量有界且停止后资源租约归零；
+- 并发满载时低优先级请求拒绝、高优先级请求确定性淘汰最旧低优先级声音；
+- Voice 独立路由与并发门禁通过，同一音效实例上限在总线未满时仍单独生效；
+- 淡入淡出达到目标音量并最终回池，循环音乐跨活动场景切换保持同一播放记录；
 - HotUpdate 源码不引用设备 API、Cinemachine、DOTween、Jobs/Burst/Collections/Entities。
 
 测试证据将在 Unity 唯一 Editor 时段完成后写入本节；未运行前不得标记为通过。
+
+## 9. 实际 Player 组合根与完整冒烟
+
+Launcher 场景的 `LauncherSceneRoot` 在序列化字段中显式持有
+`PresentationCompositionRoot`，并向驻留的 `BootstrapSceneRoot` 登记自身；运行时不再通过
+`FindAnyObjectByType`、`FindObjectsByType`、`Camera.main` 或服务定位器寻找表现依赖。场景生成器
+将 Cinemachine Rig、目标、边界和动画 View 写入 `PresentationCompositionRoot` 的显式绑定集合；
+缺少任一绑定即失败关闭。
+
+表现层向热更新只提供 Foundation 中定义的 `IHotUpdatePresentationFacade`。该门面包含 UI、Input、
+Camera、Animation 四个受控子门面及普通列表 DTO，不暴露 Unity 对象、`IUIService`、Input System
+对象或场景检索能力。AOT 不引用任何 HotUpdate 具体类型；热更新入口在完成业务初始化后接收该门面，
+显式切换输入、设置镜头、取得动画对象，并打开 `ui.stage4.demo`。
+
+演示面板的 Prefab 保持在 `Assets/Game/Content/UI/Stage4`，但由 ContentPackage 的
+`Presentation.Stage4` Collector 收集，稳定资源地址固定为
+`content:UI/Stage4/Stage4DemoPanel`。这使 EditorSimulate、正常 Player 和完整冒烟使用同一
+YooAsset 加载路径；不得以直接 Instantiate 或测试假工厂替代实际 Player 证据。
+
+ContentPackage 内的预制体不得直接序列化引用 BootstrapPackage、LocalizationPackage 或其他
+独立包资源。Stage4 演示面板因此清空 TMP 字体与材质覆写，实例化时使用 TMP Settings 中由
+BootstrapPackage 保证的默认字体。阶段 4 静态门禁会枚举 ContentPackage 的全部预制体及其
+直接依赖，发现跨包引用即 fail-closed，避免 SBP 隐式复制依赖或生成不可控的包间耦合。
+
+`[FRAMEWORK_SMOKE_FULL_READY]` 只有在以下条件全部满足后才允许写入：Bootstrap 为 `Running`、
+Launcher 已加载并登记、PresentationCompositionRoot 初始化成功、四个 AOT 门面均就绪、
+热更新入口确认已绑定且阶段4面板打开成功。任一缺失或异常都会关闭启动链且不写完整就绪标记。

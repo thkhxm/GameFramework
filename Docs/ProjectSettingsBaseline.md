@@ -1,6 +1,6 @@
 # Unity 项目设置基线
 
-本文记录阶段一实际锁定的 Unity 项目设置、资源位置、原因和自动验证入口。编辑器版本与第三方包精确版本以 `Docs/VERSION_MATRIX.md` 为准。
+本文记录阶段一锁定且由后续 Build Profile、运行时清单和 CI 继续执行的 Unity 项目设置基线。编辑器版本与第三方包精确版本以 [VERSION_MATRIX.md](VERSION_MATRIX.md) 为准，发布语义以 [BUILD.md](../BUILD.md) 为准。
 
 ## 引擎与序列化
 
@@ -30,6 +30,21 @@
 - Tests asmdef 受 `UNITY_INCLUDE_TESTS` 和 TestAssemblies 控制；Editor asmdef 只包含 Editor 平台，二者都不会进入普通 Player 运行程序集。
 - HybridCLR 的 `hotUpdateAssemblyDefinitions` 由阶段一生成器固定为 Entry、Gameplay、Activities、UI、NetworkHandlers 和 ConfigGenerated 六个 HotUpdate asmdef；字符串程序集清单保持为空，避免重复来源。
 
+### Build Profile 运行语义
+
+六个 Build Profile 共用上述 IL2CPP、Medium 裁剪和两个永久场景，但资源、服务器与日志语义不同：
+
+| Profile | 资源模式 | 服务器环境 | 日志级别 | 编译符号摘要 |
+| --- | --- | --- | --- | --- |
+| `development-windows` | Offline | Development | Trace | `TGF_BUILD_DEVELOPMENT`、`TGF_RESOURCE_OFFLINE` |
+| `release-windows` | Host | Production | Information | `TGF_BUILD_RELEASE`、`TGF_RESOURCE_HOST` |
+| `development-android` | Offline | Development | Trace | `TGF_BUILD_DEVELOPMENT`、`TGF_RESOURCE_OFFLINE` |
+| `release-android` | Host | Production | Information | `TGF_BUILD_RELEASE`、`TGF_RESOURCE_HOST` |
+| `release-ios` | Host | Production | Information | `TGF_BUILD_RELEASE`、`TGF_RESOURCE_HOST` |
+| `webgl-minigame` | Web | Production | Information | `TGF_BUILD_RELEASE`、`TGF_RESOURCE_WEB`、`TGF_PLATFORM_WEBGL` |
+
+每个 Profile 还带唯一 `TGF_SERVER_*` 与 `TGF_LOG_*` 符号，并显式排除 `TGF_ENABLE_ENTITIES`。Player 启动会把这些编译符号与 `Assets/StreamingAssets/tgf/BuildManifest.json` 交叉校验；资源模式、服务器环境或日志级别漂移都会 fail closed。
+
 ## 输入、文本与渲染
 
 - Active Input Handling 固定为 Input System Package，仅使用新输入后端。
@@ -44,9 +59,9 @@ Build Settings 只允许以下两个启用场景，并固定顺序：
 1. `Assets/Game/Scenes/Bootstrap.unity`
 2. `Assets/Game/Scenes/Launcher.unity`
 
-`Bootstrap.unity` 只能包含一个 `BootstrapRoot`，挂载 AOT `BootstrapSceneRoot`。它通过 `DontDestroyOnLoad` 驻留，并使用 `LoadSceneAsync` 进入 `Launcher`；场景缺失或加载请求被拒绝时抛出带失败枚举的 `BootstrapSceneException`。
+`Bootstrap.unity` 只能包含一个 `BootstrapRoot`，挂载 AOT `BootstrapSceneRoot`。它先从 StreamingAssets 读取并校验运行时 `BuildManifest.json`，再创建结构化日志、YooAsset、版本化存档、本地化、Jobs/Burst 与 TGF 网络服务。合法 TGF 端点创建真实客户端；Development/Offline 未配置端点时注册明确的 `TgfUnconfiguredNetworkService`，连接请求返回稳定失败，不伪造成功。完成 Composition Root 初始化后，Bootstrap 通过 `DontDestroyOnLoad` 驻留并使用 `LoadSceneAsync` 进入 `Launcher`；清单、场景或初始化失败都会记录 `[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]`，不会误报就绪。
 
-`Launcher.unity` 只能包含 `LauncherRoot` 和带 `MainCamera` 标签的正交 `Main Camera`。`LauncherRoot` 挂载 AOT Presentation 中的 `LauncherSceneRoot` 与 `FrameworkSmokeProbe`。探针进入首帧时输出 `[FRAMEWORK_SMOKE_READY]`；仅在真实 Player 收到集中定义的 `-framework-smoke` 参数时，以退出码 0 安全结束进程，Editor 和测试环境不会自动退出。
+`Launcher.unity` 只能包含 `LauncherRoot` 和带 `MainCamera` 标签的正交 `Main Camera`。`LauncherRoot` 挂载 AOT Presentation 中的 `LauncherSceneRoot` 与 `FrameworkSmokeProbe`。探针进入首帧时只输出 `[FRAMEWORK_SMOKE_READY]`，不负责退出；真实 Player 收到集中定义的 `-framework-smoke` 参数后，仍必须等待 Bootstrap Composition Root、YooAsset 与 HybridCLR 热更新入口全部就绪，随后由 Bootstrap 输出 `[FRAMEWORK_SMOKE_FULL_READY]` 并以退出码 0 安全结束进程。Editor、测试环境与任一失败路径都不会自动退出或误报完整就绪。
 
 ## 2D 内容导入规则
 
@@ -65,12 +80,13 @@ Build Settings 只允许以下两个启用场景，并固定顺序：
 - EditMode 测试验证项目设置、URP 2D、Input System、TMP、Build Settings 和场景结构。
 - PlayMode 测试真实加载 Bootstrap，验证进入 Launcher 后只保留一个 `DontDestroyOnLoad` 启动根。
 
-## 阶段一验证记录
+## 阶段一历史验证记录
 
 验证日期：2026-08-27，Unity `6000.5.10f1`。
 
 - 生成器批处理完成并输出 `[FRAMEWORK_STAGE1_READY]`。
 - 真实 Architecture Dependency Scan 通过，`ARCH001` 至 `ARCH008` 均无诊断；其中 HybridCLR 六个 HotUpdate asmdef 清单已由 `ARCH006` 核验。
-- 完整 EditMode 回归通过 45/45。
-- PlayMode 启动链路通过 1/1，实际日志出现 `[FRAMEWORK_SMOKE_READY]`。
+- 当时的阶段一 EditMode 回归为 45/45，PlayMode 启动链路为 1/1，并出现 `[FRAMEWORK_SMOKE_READY]`。
 - 所有 `Assets/Game` 目录与文件均存在对应 `.meta`，未发现项目运行时代码泄漏到 `Assembly-CSharp`。
+
+这些数字只证明阶段一提交时的历史基线，不代表当前阶段 1–9 全量结果。最新测试、Player 构建与完整启动冒烟必须读取本轮 `Artifacts/TestResults/`、`Artifacts/BuildReports/` 和 `Logs/PlayerSmoke/`；本文不预填尚未执行的最终数字。

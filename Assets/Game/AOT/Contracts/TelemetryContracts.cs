@@ -72,7 +72,8 @@ namespace TGF.Game.Contracts
             BuildIdentity source,
             string resourceVersion,
             string codeVersion,
-            string configVersion)
+            string configVersion,
+            string configContentSha256)
         {
             Build = source.Build;
             AppVersion = source.AppVersion;
@@ -89,7 +90,7 @@ namespace TGF.Game.Contracts
             ResourceVersion = resourceVersion;
             CodeVersion = codeVersion;
             ConfigVersion = configVersion;
-            ConfigContentSha256 = source.ConfigContentSha256;
+            ConfigContentSha256 = configContentSha256;
             ProtocolVersion = source.ProtocolVersion;
             SourceRevision = source.SourceRevision;
             ManifestSha256 = source.ManifestSha256;
@@ -139,13 +140,18 @@ namespace TGF.Game.Contracts
         public BuildIdentity WithVersions(
             string resourceVersion = null,
             string codeVersion = null,
-            string configVersion = null)
+            string configVersion = null,
+            string configContentSha256 = null)
         {
             return new BuildIdentity(
                 this,
                 NormalizeUpdatedVersion(resourceVersion, ResourceVersion, nameof(resourceVersion)),
                 NormalizeUpdatedVersion(codeVersion, CodeVersion, nameof(codeVersion)),
-                NormalizeUpdatedVersion(configVersion, ConfigVersion, nameof(configVersion)));
+                NormalizeUpdatedVersion(configVersion, ConfigVersion, nameof(configVersion)),
+                NormalizeUpdatedSha256(
+                    configContentSha256,
+                    ConfigContentSha256,
+                    nameof(configContentSha256)));
         }
 
         private static string NormalizeUpdatedVersion(
@@ -167,6 +173,50 @@ namespace TGF.Game.Contracts
 
             return value;
         }
+
+        private static string NormalizeUpdatedSha256(
+            string value,
+            string current,
+            string parameterName)
+        {
+            if (value == null)
+            {
+                return current;
+            }
+
+            value = value.Trim();
+            if (!IsLowerSha256(value))
+            {
+                throw new ArgumentException(
+                    "更新后的配置内容哈希必须是 64 位小写 SHA-256。",
+                    parameterName);
+            }
+
+            return value;
+        }
+
+        /// <summary>
+        /// Contracts 层不能依赖 Foundation；在此保留最小、无分配的 SHA-256 格式校验。
+        /// </summary>
+        private static bool IsLowerSha256(string value)
+        {
+            if (value == null || value.Length != 64)
+            {
+                return false;
+            }
+
+            for (var index = 0; index < value.Length; index++)
+            {
+                var character = value[index];
+                if (!((character >= '0' && character <= '9')
+                    || (character >= 'a' && character <= 'f')))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     public interface IBuildIdentityProvider
@@ -178,7 +228,8 @@ namespace TGF.Game.Contracts
         BuildIdentity UpdateVersions(
             string resourceVersion = null,
             string codeVersion = null,
-            string configVersion = null);
+            string configVersion = null,
+            string configContentSha256 = null);
     }
 
     /// <summary>
@@ -213,7 +264,8 @@ namespace TGF.Game.Contracts
         public BuildIdentity UpdateVersions(
             string resourceVersion = null,
             string codeVersion = null,
-            string configVersion = null)
+            string configVersion = null,
+            string configContentSha256 = null)
         {
             BuildIdentity updated;
             lock (sync)
@@ -221,7 +273,8 @@ namespace TGF.Game.Contracts
                 updated = current.WithVersions(
                     resourceVersion,
                     codeVersion,
-                    configVersion);
+                    configVersion,
+                    configContentSha256);
                 current = updated;
                 pendingNotifications.Enqueue(updated);
                 if (dispatchingNotifications)

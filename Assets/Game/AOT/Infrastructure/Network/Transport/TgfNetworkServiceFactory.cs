@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
@@ -11,15 +12,17 @@ namespace TGF.Game.Network.Transport
     /// <summary>
     /// 把阶段二稳定生命周期接口适配到阶段六 TGF 会话，不直接修改组合根。
     /// </summary>
-    public sealed class TgfNetworkService : INetworkService, ITgfNetworkClient, IDisposable
+    public sealed class TgfNetworkService : INetworkService, ITgfNetworkClient, ITgfHttpClient, IDisposable
     {
         private readonly TgfNetworkClient client;
+        private readonly ITgfHttpClient httpClient;
         private bool initialized;
         private bool disposed;
 
-        internal TgfNetworkService(TgfNetworkClient client)
+        internal TgfNetworkService(TgfNetworkClient client, ITgfHttpClient httpClient)
         {
             this.client = client ?? throw new ArgumentNullException(nameof(client));
+            this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         }
 
         public bool IsInitialized => initialized;
@@ -107,6 +110,22 @@ namespace TGF.Game.Network.Transport
             return client.Subscribe(route, parser, handler);
         }
 
+        public Task<TgfHttpResponse> PostProtobufAsync(
+            Uri endpoint,
+            byte[] payload,
+            IReadOnlyDictionary<string, string> headers,
+            TimeSpan timeout,
+            CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+            return httpClient.PostProtobufAsync(
+                endpoint,
+                payload,
+                headers,
+                timeout,
+                cancellationToken);
+        }
+
         public void Dispose()
         {
             if (disposed)
@@ -159,15 +178,18 @@ namespace TGF.Game.Network.Transport
                 throw new ArgumentNullException(nameof(logService));
             }
 
+            var networkLog = new FoundationTgfNetworkLogSink(logService);
             var client = new TgfNetworkClient(
                 TgfWebSocketTransportFactory.CreateDefault(),
                 credentialProvider,
                 options,
                 new SystemTgfTimeSource(),
                 new TaskTgfDelayScheduler(),
-                new FoundationTgfNetworkLogSink(logService),
+                networkLog,
                 new SynchronizationContextTgfCallbackDispatcher(SynchronizationContext.Current));
-            return new TgfNetworkService(client);
+            return new TgfNetworkService(
+                client,
+                new UnityWebRequestHttpTransport(networkLog));
         }
     }
 

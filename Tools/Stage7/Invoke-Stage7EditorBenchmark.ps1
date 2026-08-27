@@ -33,6 +33,18 @@ if ($cliVersionText -ne '1.0.0-beta.5') {
     throw "要求 Unity CLI 1.0.0-beta.5，当前结果为：$cliVersionText。"
 }
 
+$sourceRevision = (& git -C $resolvedProject rev-parse --verify HEAD | Out-String).Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0 -or $sourceRevision -cnotmatch '^[0-9a-f]{40}$') {
+    throw '无法取得当前四十位 Git HEAD 修订号，拒绝生成无法追溯的阶段7基准。'
+}
+$workspaceStatus = (& git -C $resolvedProject status --porcelain --untracked-files=all | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw '无法检查 Git 工作区状态。'
+}
+if (-not [string]::IsNullOrWhiteSpace($workspaceStatus)) {
+    throw '阶段7编辑器基准只允许在干净 Git 工作区生成可发布证据。'
+}
+
 $logDirectory = Join-Path $resolvedProject 'Logs\Stage7'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $logPath = Join-Path $logDirectory 'benchmark-unity.log'
@@ -55,9 +67,16 @@ $arguments = @(
     $logPath
 )
 
-& $UnityCommand @arguments
-if ($LASTEXITCODE -ne 0) {
-    throw "Unity 阶段7基准执行失败，退出码：$LASTEXITCODE；日志：$logPath。"
+$previousSourceRevision = $env:TGF_SOURCE_REVISION
+try {
+    $env:TGF_SOURCE_REVISION = $sourceRevision
+    & $UnityCommand @arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unity 阶段7基准执行失败，退出码：$LASTEXITCODE；日志：$logPath。"
+    }
+}
+finally {
+    $env:TGF_SOURCE_REVISION = $previousSourceRevision
 }
 if (-not (Test-Path -LiteralPath $logPath -PathType Leaf)) {
     throw "Unity 未生成阶段7基准日志：$logPath。"

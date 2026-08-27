@@ -1,14 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using TMPro;
+using TGF.Game.Editor.Stage3;
 using TGF.Game.Localization;
 using TGF.Game.Save;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Localization.Tables;
+using UnityEngine.TextCore.LowLevel;
 
 namespace TGF.Game.Editor.Stage5
 {
@@ -96,6 +100,7 @@ namespace TGF.Game.Editor.Stage5
             }
 
             ValidateFontCoverage(chinese, english);
+            ValidateTmpFontIntegration();
         }
 
         private static void ValidateSaveSerializerOrThrow()
@@ -199,6 +204,168 @@ namespace TGF.Game.Editor.Stage5
                     missing.Add(character);
                 }
             }
+        }
+
+        private static void ValidateTmpFontIntegration()
+        {
+            Font localizationSource = ValidateFontSource(
+                Stage5LocalizationAssetGenerator.FontPath,
+                "语言包");
+            TMP_FontAsset localizationFontAsset = ValidateTmpFontAsset(
+                Stage5LocalizationAssetGenerator.TmpFontAssetPath,
+                localizationSource,
+                "语言包");
+            Font bootstrapSource = ValidateFontSource(
+                Stage5LocalizationAssetGenerator.BootstrapDefaultFontPath,
+                "Bootstrap 默认");
+            TMP_FontAsset defaultFontAsset = ValidateTmpFontAsset(
+                Stage5LocalizationAssetGenerator.BootstrapDefaultTmpFontAssetPath,
+                bootstrapSource,
+                "Bootstrap 默认");
+
+            RequireAsset<TMP_Settings>(Stage5LocalizationAssetGenerator.TmpSettingsPath);
+            if (TMP_Settings.defaultFontAsset != defaultFontAsset)
+            {
+                throw new InvalidOperationException(
+                    "TMP Settings 默认字体必须归属 BootstrapPackage，不能依赖语言包。");
+            }
+
+            if ((TMP_Settings.fallbackFontAssets ?? new List<TMP_FontAsset>())
+                .Where(item => item != null)
+                .Any(item => AssetDatabase.GetAssetPath(item).StartsWith(
+                    Stage5LocalizationAssetGenerator.LocalizationPackageRoot + "/",
+                    StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException(
+                    "TMP Settings 回退字体链不得直接引用 LocalizationPackage 资源。");
+            }
+
+            GameObject panel = RequireAsset<GameObject>(
+                Stage5LocalizationAssetGenerator.Stage4DemoPanelPrefabPath);
+            TMP_Text[] labels = panel.GetComponentsInChildren<TMP_Text>(true);
+            if (labels.Length == 0 || labels.Any(HasSerializedFontOverride))
+            {
+                throw new InvalidOperationException(
+                    "阶段4演示面板的 TMP 文本必须清空字体与材质覆写，运行时使用 Bootstrap 默认字体。");
+            }
+
+            Stage3ResourceIdGenerator.ValidateGeneratedSource();
+            string generatedSource = File.ReadAllText(
+                AbsoluteProjectPath(Stage3ResourceIdGenerator.OutputFilePath),
+                Encoding.UTF8);
+            if (!generatedSource.Contains(
+                    "bootstrap:Fonts/NotoSansSC-Regular SDF",
+                    StringComparison.Ordinal)
+                || !generatedSource.Contains(
+                    "localization:Tables/Shared/Fonts/NotoSansSC-Regular SDF",
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "Bootstrap 默认字体或独立语言字体未进入强类型资源 ID 生成物。");
+            }
+
+            if (ReferenceEquals(localizationFontAsset, defaultFontAsset))
+            {
+                throw new InvalidOperationException(
+                    "Bootstrap 默认字体与 LocalizationPackage 语言字体必须是独立资产。");
+            }
+        }
+
+        private static Font ValidateFontSource(string fontPath, string purpose)
+        {
+            Font sourceFont = RequireAsset<Font>(fontPath);
+            var sourceImporter = AssetImporter.GetAtPath(fontPath) as TrueTypeFontImporter
+                ?? throw new InvalidOperationException(
+                    $"{purpose} Noto Sans SC 字体导入器不可用。");
+            if (!sourceImporter.includeFontData)
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} Noto Sans SC 必须包含字体数据，确保 Player 可动态补充字形。");
+            }
+
+            string actualSha = ComputeSha256(AbsoluteProjectPath(fontPath));
+            if (!string.Equals(actualSha, ExpectedFontSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} Noto Sans SC 字体哈希不匹配。"
+                    + $"期望 {ExpectedFontSha256}，实际 {actualSha}。");
+            }
+
+            return sourceFont;
+        }
+
+        private static TMP_FontAsset ValidateTmpFontAsset(
+            string fontAssetPath,
+            Font sourceFont,
+            string purpose)
+        {
+            TMP_FontAsset fontAsset = RequireAsset<TMP_FontAsset>(fontAssetPath);
+            if (fontAsset.sourceFontFile != sourceFont
+                || fontAsset.atlasPopulationMode != AtlasPopulationMode.Dynamic
+                || !fontAsset.isMultiAtlasTexturesEnabled
+                || fontAsset.atlasWidth != 2048
+                || fontAsset.atlasHeight != 2048
+                || fontAsset.atlasPadding != 9
+                || fontAsset.atlasRenderMode != GlyphRenderMode.SDFAA
+                || fontAsset.material == null
+                || fontAsset.atlasTextures == null
+                || fontAsset.atlasTextures.Length < 1
+                || fontAsset.atlasTextures.Any(texture => texture == null))
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} Noto Sans SC TMP 字体必须使用 2048 动态多图集 SDFAA 基线，"
+                    + "并保留源字体、材质和图集。");
+            }
+
+            if (!AssetDatabase.Contains(fontAsset.material)
+                || !AssetDatabase.IsSubAsset(fontAsset.material)
+                || !string.Equals(
+                    AssetDatabase.GetAssetPath(fontAsset.material),
+                    fontAssetPath,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} TMP 字体材质必须是 SDF 主资产内的持久化子资源。");
+            }
+
+            for (var index = 0; index < fontAsset.atlasTextures.Length; index++)
+            {
+                Texture2D atlas = fontAsset.atlasTextures[index];
+                if (!AssetDatabase.Contains(atlas)
+                    || !AssetDatabase.IsSubAsset(atlas)
+                    || !string.Equals(
+                        AssetDatabase.GetAssetPath(atlas),
+                        fontAssetPath,
+                        StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"{purpose} TMP 字体图集 {index} 必须是 SDF 主资产内的持久化子资源。");
+                }
+            }
+
+            long serializedBytes = new FileInfo(AbsoluteProjectPath(fontAssetPath)).Length;
+            if (serializedBytes <= 0
+                || serializedBytes > Stage5LocalizationAssetGenerator.MaximumSerializedTmpFontBytes)
+            {
+                throw new InvalidOperationException(
+                    $"{purpose} TMP 字体序列化体积越界：{serializedBytes} 字节；"
+                    + $"上限 {Stage5LocalizationAssetGenerator.MaximumSerializedTmpFontBytes} 字节。");
+            }
+
+            return fontAsset;
+        }
+
+        private static bool HasSerializedFontOverride(TMP_Text label)
+        {
+            var serializedLabel = new SerializedObject(label);
+            SerializedProperty fontProperty = serializedLabel.FindProperty("m_fontAsset")
+                ?? throw new InvalidOperationException(
+                    $"TMP 文本缺少 m_fontAsset 序列化字段：{label.name}。");
+            SerializedProperty materialProperty = serializedLabel.FindProperty("m_sharedMaterial")
+                ?? throw new InvalidOperationException(
+                    $"TMP 文本缺少 m_sharedMaterial 序列化字段：{label.name}。");
+            return fontProperty.objectReferenceValue != null
+                || materialProperty.objectReferenceValue != null;
         }
 
         private static string[] GetProtectedTokens(string text)

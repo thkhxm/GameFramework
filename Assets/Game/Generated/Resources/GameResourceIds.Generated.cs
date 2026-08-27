@@ -10,6 +10,8 @@ namespace TGF.Game.Generated.Resources
         public static class Bootstrap
         {
             public static readonly AssetId Build_BuildManifest = new AssetId("bootstrap:Build/BuildManifest");
+            public static readonly AssetId Fonts_NotoSansSC_Regular = new AssetId("bootstrap:Fonts/NotoSansSC-Regular");
+            public static readonly AssetId Fonts_NotoSansSC_Regular_SDF = new AssetId("bootstrap:Fonts/NotoSansSC-Regular SDF");
         }
 
         public static class Code
@@ -28,6 +30,7 @@ namespace TGF.Game.Generated.Resources
         public static class Localization
         {
             public static readonly AssetId Tables_Shared_Fonts_NotoSansSC_Regular = new AssetId("localization:Tables/Shared/Fonts/NotoSansSC-Regular");
+            public static readonly AssetId Tables_Shared_Fonts_NotoSansSC_Regular_SDF = new AssetId("localization:Tables/Shared/Fonts/NotoSansSC-Regular SDF");
             public static readonly AssetId Tables_Shared_Fonts_NotoSansSC_Regular_Source = new AssetId("localization:Tables/Shared/Fonts/NotoSansSC-Regular.source");
             public static readonly AssetId Tables_Shared_Fonts_OFL_1_1 = new AssetId("localization:Tables/Shared/Fonts/OFL-1.1");
             public static readonly AssetId Tables_Shared_Framework_Shared_Data = new AssetId("localization:Tables/Shared/Framework Shared Data");
@@ -35,21 +38,30 @@ namespace TGF.Game.Generated.Resources
             public static readonly AssetId Tables_Zh_CN_Framework = new AssetId("localization:Tables/zh-CN/Framework");
         }
 
+        public static class Content
+        {
+            public static readonly AssetId Audio_FrameworkAudioMixer = new AssetId("content:Audio/FrameworkAudioMixer");
+        }
+
         private static readonly IReadOnlyList<AssetId> all =
             Array.AsReadOnly(new AssetId[]
             {
                 Bootstrap.Build_BuildManifest,
+                Bootstrap.Fonts_NotoSansSC_Regular,
+                Bootstrap.Fonts_NotoSansSC_Regular_SDF,
                 Code.Manifest_Code_Package,
                 Config.ConfigPackageManifest,
                 Config.Data_Game_Tbconfigpackagemetadata,
                 Config.Data_Game_Tbitemconfig,
                 Config.Data_Game_Tbstarterloadout,
                 Localization.Tables_Shared_Fonts_NotoSansSC_Regular,
+                Localization.Tables_Shared_Fonts_NotoSansSC_Regular_SDF,
                 Localization.Tables_Shared_Fonts_NotoSansSC_Regular_Source,
                 Localization.Tables_Shared_Fonts_OFL_1_1,
                 Localization.Tables_Shared_Framework_Shared_Data,
                 Localization.Tables_En_Framework,
                 Localization.Tables_Zh_CN_Framework,
+                Content.Audio_FrameworkAudioMixer,
             });
 
         public static IReadOnlyList<AssetId> All => all;

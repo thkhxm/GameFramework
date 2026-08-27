@@ -1,0 +1,13 @@
+{
+  "name": "tgf-framework-webgl-smoke",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Unity WebGL Player 完整启动浏览器冒烟工具",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "1.62.1"
+  }
+}

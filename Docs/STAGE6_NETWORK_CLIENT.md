@@ -7,8 +7,11 @@
 - `Google.Protobuf 3.36.0` 精确依赖锁、官方包摘要校验和 `netstandard2.0` 资产检查。
 - AOT TGF protobuf 包络、GZip、防超长帧、请求关联、乱序响应、超时、取消、业务码与 `-429` 背压分类。
 - 清单握手、随机 nonce 回显、临时凭据边界、鉴权、内存恢复令牌、应用心跳、指数退避重连和类型化推送。
-- 桌面/Android `ClientWebSocket`、跨平台 `UnityWebRequest` HTTP、WebGL 浏览器 WebSocket `.jslib` 真桥接。
+- 桌面/Android `ClientWebSocket`、通过 `ITgfHttpClient` 正式门面接入的跨平台 `UnityWebRequest` HTTP、WebGL 浏览器 WebSocket `.jslib` 真桥接；HTTP 取消、超时与传输故障独立分类。
 - HotUpdate Echo 与 NotificationPush 示例，程序集只依赖 AOT 稳定网络契约。
+- `FrameworkHotUpdateEntry` 只在 `IGameContext.Network is ITgfNetworkClient` 时显式创建
+  `EchoNetworkHandler` 与 `NotificationPushHandler`；未配置网络会记录
+  `[STAGE4_NETWORK_NOT_CONFIGURED]` 后继续离线启动，绝不伪造已连接状态。
 - EditMode 单元测试与 PlayMode 真实参考服联调入口。
 - 令牌、JWT 和端点的统一日志脱敏。
 
@@ -22,7 +25,7 @@
 | 非 Unity 静态门禁 | `Test-TGFUnityClientStatic.ps1` | 无占位成功、无敏感字面量、HotUpdate 无禁止引用，桌面与 WebGL 条件源码均为零编译错误 |
 | WebGL 桥接静态链接 | `Test-TGFWebGLBridge.ps1` | Unity 随附 Emscripten 能解析 `.jslib` 符号、宏和回调签名 |
 | 非 Unity 参考服准备 | `Test-TGFUnityIntegration.ps1 -PrepareOnly` | 服务端进程冒烟、短期凭据文件边界和清理通过 |
-| EditMode | `TGF.Game.Tests.EditMode.Stage6` | 编解码、错误码、乱序、超时、取消、重连、心跳超时、推送、坏清单、脱敏全部通过 |
+| EditMode | `TGF.Game.Tests.EditMode.Stage6` | 编解码、错误码、乱序、重复响应、HTTP 取消分类、超时、调用方取消、恢复重连、重连耗尽、鉴权拒绝、心跳超时、推送、坏清单和脱敏全部通过 |
 | PlayMode 真实联调 | `Test-TGFUnityIntegration.ps1` | 握手、鉴权、心跳、Echo、RequestPush、Push 全部通过 |
 | WebGL 平台编译 | Unity WebGL 脚本编译/Player 构建 | C# P/Invoke 与 jslib 符号解析，无假成功回退 |
 

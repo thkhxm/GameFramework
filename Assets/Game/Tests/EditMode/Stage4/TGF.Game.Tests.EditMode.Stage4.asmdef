@@ -2,10 +2,17 @@
   "name": "TGF.Game.Tests.EditMode.Stage4",
   "rootNamespace": "TGF.Game.Tests.EditMode.Stage4",
   "references": [
+    "TGF.Game.Audio.AOT",
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
     "TGF.Game.Presentation.AOT",
+    "TGF.Game.HotUpdate.Activities",
     "TGF.Game.HotUpdate.ConfigGenerated",
+    "TGF.Game.HotUpdate.Entry",
+    "TGF.Game.HotUpdate.Gameplay",
+    "TGF.Game.HotUpdate.NetworkHandlers",
+    "TGF.Game.HotUpdate.UI",
+    "TGF.Game.Network.Contracts.AOT",
     "TGF.Game.Stage4.Editor",
     "UniTask",
     "Unity.Cinemachine",
@@ -20,7 +27,9 @@
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
-  "precompiledReferences": [],
+  "precompiledReferences": [
+    "Google.Protobuf.dll"
+  ],
   "autoReferenced": false,
   "defineConstraints": [
     "UNITY_INCLUDE_TESTS"

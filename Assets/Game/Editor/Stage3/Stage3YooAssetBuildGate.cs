@@ -30,7 +30,9 @@ namespace TGF.Game.Editor.Stage3
         public static void BuildAllSbp()
         {
             EnsureActiveBuildTarget(GetBuildTargetFromCommandLine());
-            BuildAllSbp(GetPackageVersionFromCommandLine());
+            BuildAllSbp(
+                GetPackageVersionFromCommandLine(),
+                GetIncludeSymbolsFromCommandLine());
         }
 
         public static IReadOnlyDictionary<ResourcePackageId, string> BuildAllEditorSimulate(
@@ -57,12 +59,17 @@ namespace TGF.Game.Editor.Stage3
 
         public static void BuildAllSbp(string version)
         {
+            BuildAllSbp(version, false);
+        }
+
+        public static void BuildAllSbp(string version, bool includeSymbols)
+        {
             Stage3HybridClrGate.ValidateInstallation();
             Stage3YooAssetProjectGenerator.Generate();
             Stage3CodePackageBuilder.Prepare(
                 EditorUserBuildSettings.activeBuildTarget,
                 version,
-                EditorUserBuildSettings.development,
+                includeSymbols,
                 true);
 
             for (var index = 0; index < ResourcePackageCatalog.OrderedIds.Count; index++)
@@ -222,6 +229,36 @@ namespace TGF.Game.Editor.Stage3
             }
 
             return EditorUserBuildSettings.activeBuildTarget;
+        }
+
+        private static bool GetIncludeSymbolsFromCommandLine()
+        {
+            var arguments = Environment.GetCommandLineArgs();
+            for (var index = 0; index < arguments.Length - 1; index++)
+            {
+                if (!string.Equals(
+                        arguments[index],
+                        "-stage3IncludeSymbols",
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (string.Equals(arguments[index + 1], "1", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                if (string.Equals(arguments[index + 1], "0", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                throw new BuildFailedException(
+                    "-stage3IncludeSymbols 只能显式传入 0 或 1。");
+            }
+
+            return false;
         }
 
         private static void EnsureActiveBuildTarget(BuildTarget target)

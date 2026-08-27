@@ -1,8 +1,11 @@
+using System;
 using NUnit.Framework;
+using TMPro;
 using TGF.Game.Editor.Stage4;
 using TGF.Game.Presentation.Effects;
 using TGF.Game.Presentation.Input;
 using UnityEditor;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace TGF.Game.Tests.EditMode.Stage4
@@ -53,6 +56,39 @@ namespace TGF.Game.Tests.EditMode.Stage4
             Assert.That(CommercialTweenAdapterGate.RequiredCoreVersion, Is.EqualTo("1.3.030"));
             Assert.That(CommercialTweenAdapterGate.RequiredProVersion, Is.EqualTo("1.0.430"));
             Assert.DoesNotThrow(() => new BuiltInPresentationTweenService().Dispose());
+        }
+
+        [Test]
+        public void ContentPackage预制体直接引用其他包资源时静态门禁必须失败()
+        {
+            const string temporaryPrefabPath =
+                "Assets/Game/Content/ContentPackage/Stage4CrossPackageDependencyTest.prefab";
+            const string localizationFontPath =
+                "Assets/Game/Content/LocalizationPackage/Tables/Shared/Fonts/"
+                + "NotoSansSC-Regular SDF.asset";
+            TMP_FontAsset localizationFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                localizationFontPath);
+            Assert.That(localizationFont, Is.Not.Null);
+
+            var root = new GameObject("Stage4CrossPackageDependencyTest", typeof(RectTransform));
+            try
+            {
+                var labelObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                labelObject.transform.SetParent(root.transform, false);
+                labelObject.GetComponent<TextMeshProUGUI>().font = localizationFont;
+                Assert.That(
+                    PrefabUtility.SaveAsPrefabAsset(root, temporaryPrefabPath),
+                    Is.Not.Null);
+
+                InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+                    Stage4StaticValidator.ValidateContentPackagePrefabDependenciesOrThrow);
+                Assert.That(exception.Message, Does.Contain(localizationFontPath));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                AssetDatabase.DeleteAsset(temporaryPrefabPath);
+            }
         }
     }
 }

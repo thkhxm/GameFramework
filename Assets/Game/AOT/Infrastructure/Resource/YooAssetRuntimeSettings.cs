@@ -24,7 +24,7 @@ namespace TGF.Game.Resource
 
     public sealed class YooAssetRuntimeSettings
     {
-        public YooAssetRuntimeSettings(
+        internal YooAssetRuntimeSettings(
             ResourceRuntimeMode mode,
             PackageVersionLedger versionLedger,
             string primaryRemoteBaseUrl = "",
@@ -75,7 +75,7 @@ namespace TGF.Game.Resource
 
         public ResourceRuntimeMode Mode { get; }
 
-        public PackageVersionLedger VersionLedger { get; }
+        internal PackageVersionLedger VersionLedger { get; }
 
         public string PrimaryRemoteBaseUrl { get; }
 
@@ -221,7 +221,7 @@ namespace TGF.Game.Resource
         /// <summary>
         /// 只有六个包都已确定可用版本时才允许一次性推进账本。
         /// </summary>
-        public void CommitCompletePackageVersions(
+        internal void CommitCompletePackageVersions(
             IReadOnlyDictionary<ResourcePackageId, string> versions)
         {
             if (versions == null)

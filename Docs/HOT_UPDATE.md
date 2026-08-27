@@ -103,7 +103,7 @@ Player 启动时先读取 StreamingAssets 副本，校验 schema、摘要、Unit
 
 Production Profile 必须在清单中携带合法 `ws://` 或 `wss://` TGF 端点。编译符号与清单值不一致、Host 缺地址、Production 缺端点、摘要损坏或目标错误都会在执行 HotUpdate 之前失败。
 
-结构化日志和崩溃元数据携带 app/build/profile/target/resource/code/config/protocol/source/manifest/channel 组合。六包和 CodePackage 成功切换后，`AtomicBuildIdentityProvider` 原子更新资源与代码版本；配置版本沿用本次受校验 BuildManifest 值，日志读取者不会观察到半更新身份。
+结构化日志和崩溃元数据携带 app/build/profile/target/resource/code/config/protocol/source/manifest/channel 组合。启动基线的 `configVersion` 与 `configContentSha256` 必须逐字节绑定内嵌 `BuildManifest`，不能用运行时默认值代替。远端 ConfigPackage 与 ContentPackage 发布只能经 `RemoteConfigContentUpdateCoordinator`：它抑制资源服务的中间身份通知，先原子激活两个包、完整校验 ConfigPackage，再一次 `AtomicBuildIdentityProvider.UpdateVersions(resourceVersion, configVersion, configContentSha256)` 发布身份。日志、崩溃与订阅者不会观察到“资源已更新而配置仍旧”的快照。
 
 ## 5. 六包发布目录
 
@@ -122,7 +122,9 @@ Production Profile 必须在清单中携带合法 `ws://` 或 `wss://` TGF 端�
 
 `Bundles/Stage3/SBP` 保存远端包输出，`Assets/StreamingAssets/yoo` 保存 Builtin 内容；两者都是可重现产物，不提交 Git，但必须和 Player、双份 BuildManifest、CodePackage 源、相容报告和日志一起归档。
 
-## 6. 同一 Player 代码替换验收
+开发 Profile 通过受控 `-IncludeSymbols` 参数把六个热更新程序集的 PDB 纳入 CodePackage；发布 Profile 明确排除 PDB。该选择来自固定 Profile，不读取 `EditorUserBuildSettings.development` 的历史状态。
+
+## 6. 同一 Player 代码、配置与普通资源替换验收
 
 执行：
 
@@ -162,18 +164,26 @@ TGF_BUILD_NUMBER=stage3-demo-<UTC 时间戳>
 4. 校验 Player 内嵌 StreamingAssets 清单与构建前副本逐字节相同，记录 Player SHA-256、清单摘要和 sourceRevision。
 5. 远端 `v1` 含六包；复制为远端 `v2` 后只替换 `CodePackage`，并逐包指纹验证其余五包完全不变。
 6. 第一次运行同一 Player 从本轮本地 HTTP 根加载 v1；第二次不重建 Player，仅替换 live 根的 CodePackage 后加载 v2。两次日志都必须绑定同一内嵌 BuildManifest，且本地服务器日志必须实际记录 `CodePackage` 请求。
-7. 替换前后 Player SHA-256 完全一致。
+7. 另从 v1 复制独立的 `data-v2` 远端变体，只替换 `ConfigPackage` 与 `ContentPackage`；`CodePackage` 和其余三个包的逐包指纹必须仍与 v1 完全一致。构建器临时修改 Luban 数据、普通资源标记和生成的 ConfigPackage 文件，再以逐文件快照恢复所有已跟踪或未跟踪源文件；任意生成、SBP 或导入失败也必须恢复，禁止使用 checkout 或 reset。
+8. `data-v2` 的 ConfigPackage 使用 `dataVersion=1.0.1`、受控 `contentHash`、`minimumClientVersion=1.0.0`，普通资源标记为 `阶段三 ContentPackage 远端更新标记 v2。`。内嵌 BuildManifest 始终保持 v1 的 `configVersion/contentHash`，不能因生成远端变体被重写。
+9. 第三次以单独状态目录启动同一 Player 的 v1 基线；Player 写出基线就绪文件后，脚本才将 live 根的 ConfigPackage 和 ContentPackage 同时换为 `data-v2`，再写入继续文件。验收必须读取真实 `GameConfigCatalog` 的 `dataVersion=1.0.1` 和 `starterItemCount=20`，读取真实 `content:PackageMarker`，并确认本轮本地 HTTP 日志在基线和切换后都命中了 ConfigPackage、ContentPackage。
+10. 替换前后 Player SHA-256 完全一致，构建计数始终为 `1`。脚本必须保存 v1、v2、data-v2 三份绑定证据；不得把重新构建、模拟工厂或伪造结果文件视为通过。
 
-只有 `Logs/Stage3Validation/HotUpdateDemo/summary.txt` 同时出现以下内容，并且 `v1-binding.txt`、`v2-binding.txt` 均存在，才能宣称通过：
+阶段4以后，`IHotUpdatePresentationBinder` 是固定热更新入口的一部分。`Tools/HybridCLR/Demo/v1` 与 `v2` 的 Entry 必须各自真实装配配置、玩法、活动和可选网络处理器，并在 `BindPresentationAsync` 中经 AOT 稳定门面设置输入、相机和动画，以 Luban 配置及本地化数据打开 `ui.stage4.demo`。禁止用空实现通过接口检查；关闭时必须按 UI、动画、网络、玩法的逆序继续清理。任一表现层绑定异常都会使 Bootstrap 拒绝写入完整就绪标记。
+
+只有 `Logs/Stage3Validation/HotUpdateDemo/summary.txt` 同时出现以下内容，并且 `v1-binding.txt`、`v2-binding.txt`、`data-v2-binding.txt` 均存在，才能宣称通过：
 
 ```text
 [STAGE3_SAME_PLAYER_CODE_SWAP_OK]
+[STAGE3_SAME_PLAYER_CONFIG_CONTENT_SWAP_OK]
 profile=stage3-hotupdate-demo
 manifestSha256=<64 位摘要>
 behaviorBefore=hotupdate-code-v1
 behaviorAfter=hotupdate-code-v2
 codeVersionBefore=stage3-demo-v1
 codeVersionAfter=stage3-demo-v2
+remoteConfigDataVersion=1.0.1
+remoteStarterItemCount=20
 rebuildBetweenRuns=false
 playerBuildCount=1
 ```
@@ -183,6 +193,14 @@ playerBuildCount=1
 ## 7. 运行时版本与回滚
 
 每包账本保存当前和上一稳定版本。六个远端 Manifest、所需文件下载与 YooAsset 校验全部成功后才整体提交；失败或取消会按逆序恢复切换前的真实活动 Manifest。
+
+ConfigPackage 与 ContentPackage 的远端业务更新还有额外门禁：
+
+- 正常公开请求没有版本降级参数；`dataVersion` 必须是严格非降级语义版本，最低客户端版本不得高于实际 Player 版本；
+- ConfigPackageManifest 必须通过 schema、生成器身份、三张必需表、逐文件大小和 SHA-256、排序后汇总 `contentHash` 校验；外部期望的包版本、数据版本和内容哈希必须全部精确匹配；
+- ConfigPackage 激活版本必须已经等于请求版本，且 ConfigPackage 与 ContentPackage 只能以同一资源事务激活；
+- 任一校验失败时，协调器仅能恢复本次事务启动时捕获并核验的两个包版本及不可变配置快照；不能把失败后的新资源、旧配置或中间 `Changed` 身份通知暴露给调用方；
+- 成功后必须用一次身份更新写入实际的资源版本、配置版本和配置内容哈希，供结构化日志和崩溃上报消费。
 
 CodePackage 额外校验：
 
@@ -222,5 +240,7 @@ await gameContext.Localization.SetLocaleAsync(localeCode, token);
 | 拓扑失败 | 新 asmdef 依赖是否进入 HybridCLR 清单 | 修正清单并重新 Generate All |
 | 场景关闭后仍有句柄 | 活动 Lease 与场景释放链 | 修正所有权，禁止直接持有裸 YooAsset Handle |
 | v2 仍执行 v1 | live CodePackage、版本缓存、Player SHA | 确认只替换 CodePackage 且远端返回 v2 |
+| 配置或普通资源更新后身份不一致 | ConfigPackageManifest、事务协调器、身份 Changed 序列 | 拒绝结果；确认两个包均回到事务起点，配置快照和身份未发布中间版本 |
+| data-v2 未命中本地服务 | data-v2 就绪前后 HTTP 日志、live 目录版本 | 检查本轮服务器无缓冲日志、切换时机和两个包目录，禁止以结果文件替代请求证据 |
 
-禁止业务直接使用 Addressables、`Resources.Load` 或裸 YooAsset Handle；禁止只更新 DLL 而遗漏 PDB、AOT Metadata、Manifest 和摘要；禁止清理当前与上一稳定缓存；禁止在同一 Player 代码替换证据缺失时宣称热更新完成。
+禁止业务直接使用 Addressables、`Resources.Load` 或裸 YooAsset Handle；禁止只更新 DLL 而遗漏 PDB、AOT Metadata、Manifest 和摘要；禁止清理当前与上一稳定缓存；禁止绕过 ConfigPackage 与 ContentPackage 事务协调器直接激活远端配置；禁止在同一 Player 代码、配置或普通资源替换证据缺失时宣称热更新完成。

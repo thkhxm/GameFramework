@@ -1,0 +1,151 @@
+[CmdletBinding()]
+param(
+    [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
+$files = @(
+    'Assets/Game/AOT/Performance/Jobs/Stage7PlayerCaptureController.cs',
+    'Assets/Game/AOT/Performance/Jobs/Stage7ProfilerCaptureProtocol.cs',
+    'Assets/Game/Editor/Stage7/Stage7PlayerEvidenceImporter.cs',
+    'Tools/Stage7/Invoke-Stage7WindowsPlayerCapture.ps1',
+    'Assets/Game/Editor/Stage7/Stage7BenchmarkRunner.cs',
+    'Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1',
+    'Tools/Stage7/New-Stage7PerformanceEvidence.ps1'
+)
+foreach ($relativePath in $files) {
+    $path = Join-Path $resolvedProject $relativePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "阶段7 Windows Player 采集契约缺少文件：$relativePath。"
+    }
+}
+
+$runtimeSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[0]) -Raw -Encoding UTF8
+$protocolSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[1]) -Raw -Encoding UTF8
+$editorSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[2]) -Raw -Encoding UTF8
+$orchestrator = Get-Content -LiteralPath (Join-Path $resolvedProject $files[3]) -Raw -Encoding UTF8
+$benchmarkSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[4]) -Raw -Encoding UTF8
+$benchmarkOrchestrator = Get-Content -LiteralPath (Join-Path $resolvedProject $files[5]) -Raw -Encoding UTF8
+$evidenceSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[6]) -Raw -Encoding UTF8
+
+$runtimeTokens = @(
+    'Profiler.logFile',
+    'Profiler.enableBinaryLog = true',
+    'Profiler.EmitSessionMetaData',
+    'Profiler.EmitFrameMetaData',
+    'PlayerConnection.instance.isConnected',
+    'BuildNumberSwitch',
+    'BuildManifestSha256Switch',
+    'MemoryProfiler.TakeSnapshot',
+    'memory-steady.snap',
+    'memory-peak.snap',
+    'memory-after-shutdown.snap',
+    'JobsBurstPerformanceService',
+    'Application.Quit(0)'
+)
+foreach ($token in $runtimeTokens) {
+    if (-not $runtimeSource.Contains($token)) {
+        throw "阶段7 Player 运行时采集缺少真实性能证据：$token。"
+    }
+}
+
+if ($runtimeSource.Contains('buildNumber = Application.version')) {
+    throw '阶段7 Player 不得将 Application.version 冒充构建报告中的 buildNumber。'
+}
+
+if ($runtimeSource -match 'private\s+const\s+int\s+WarmupFrames\s*=\s*30\s*;') {
+    throw '阶段7 Player 预热不得退回 30 帧，启动期噪声不能混入稳态采样。'
+}
+
+foreach ($token in @('SessionTag', 'FrameTag', 'Stage7ProfilerFrameMetadata', 'Stage7ProfilerSessionMetadata')) {
+    if (-not $protocolSource.Contains($token)) {
+        throw "阶段7 Player 原始 Profiler 协议缺少帧身份契约：$token。"
+    }
+}
+
+$editorTokens = @(
+    'Unity.Performance.Profile-Analyzer.Editor',
+    'Unity.MemoryProfiler.Editor',
+    'ProfilerDriver',
+    'RawFrameDataView',
+    'GetFrameMetaData',
+    'PullFromProfiler',
+    'ProfileData',
+    'CachedSnapshot',
+    'AllMemorySummaryModelBuilder',
+    'throw new InvalidOperationException',
+    'stage7-player.pdata',
+    'target-metrics.json'
+)
+foreach ($token in $editorTokens) {
+    if (-not $editorSource.Contains($token)) {
+        throw "阶段7 Player 编辑器导入缺少严格接口契约：$token。"
+    }
+}
+
+$scriptTokens = @(
+    'TGF.Game.Editor.Stage7.Stage7PlayerEvidenceImporter.ImportForCli',
+    'New-Stage7PerformanceEvidence.ps1',
+    'memory-steady.snap',
+    'memory-peak.snap',
+    'memory-after-shutdown.snap',
+    'MaxMainThreadMedianMilliseconds',
+    'MaxNativeAfterShutdownBytes'
+    'BuildReportPath',
+    'connectWithProfiler',
+    'sourceRevision',
+    'buildNumber',
+    'buildManifestSha256',
+    'StreamingAssets\tgf\BuildManifest.json',
+    'Assert-EmbeddedBuildManifestIdentity'
+)
+foreach ($token in $scriptTokens) {
+    if (-not $orchestrator.Contains($token)) {
+        throw "阶段7 Windows 编排缺少验收契约：$token。"
+    }
+}
+
+if ($orchestrator.Contains("'-nographics'")) {
+    throw '阶段7 Windows Player 采集不得使用 -nographics，否则无法采集真实 Render Thread。'
+}
+
+$benchmarkTokens = @(
+    'SourceRevisionEnvironmentVariable = "TGF_SOURCE_REVISION"',
+    'schemaVersion = "2"',
+    'rev-parse',
+    'status',
+    '--untracked-files=all',
+    'WorkingDirectory = root'
+)
+foreach ($token in $benchmarkTokens) {
+    if (-not $benchmarkSource.Contains($token)) {
+        throw "阶段7 Editor 基准缺少源码身份契约：$token。"
+    }
+}
+
+foreach ($token in @(
+    'git -C $resolvedProject rev-parse --verify HEAD',
+    'git -C $resolvedProject status --porcelain --untracked-files=all',
+    '$env:TGF_SOURCE_REVISION = $sourceRevision',
+    '$env:TGF_SOURCE_REVISION = $previousSourceRevision')) {
+    if (-not $benchmarkOrchestrator.Contains($token)) {
+        throw "阶段7 Editor 基准编排缺少干净 HEAD 绑定：$token。"
+    }
+}
+
+foreach ($token in @(
+    "schemaVersion 必须为 2",
+    'benchmarkSourceRevision',
+    'rev-parse --verify HEAD',
+    '$sourceRevision -cne $benchmarkSourceRevision',
+    'budgetChecks',
+    'passed = $allPassed')) {
+    if (-not $evidenceSource.Contains($token)) {
+        throw "阶段7证据生成缺少修订号或预算闭环：$token。"
+    }
+}
+
+Write-Output '[FRAMEWORK_STAGE7_WINDOWS_CAPTURE_CONTRACT_READY] Windows Player 真实性能采集契约通过。'

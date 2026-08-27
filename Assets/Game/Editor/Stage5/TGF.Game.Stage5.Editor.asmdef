@@ -5,7 +5,9 @@
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Localization.AOT",
     "TGF.Game.Save.AOT",
-    "Unity.Localization"
+    "TGF.Game.Stage3.Editor",
+    "Unity.Localization",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

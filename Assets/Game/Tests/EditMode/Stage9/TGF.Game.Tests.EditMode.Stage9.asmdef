@@ -1,0 +1,26 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage9",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage9",
+  "references": [
+    "TGF.Game.Build.Editor",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Resource.AOT",
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Network.Contracts.AOT",
+    "YooAsset"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

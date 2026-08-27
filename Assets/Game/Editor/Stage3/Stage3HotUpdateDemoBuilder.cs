@@ -69,7 +69,7 @@ namespace TGF.Game.Editor.Stage3
     }
 
     /// <summary>
-    /// 构建一次 HostPlayMode Windows IL2CPP Player，并生成两份仅代码行为不同的远端 CodePackage。
+    /// 构建一次 HostPlayMode Windows IL2CPP Player，并生成独立的换码与配置加普通资源远端变体。
     /// </summary>
     public static class Stage3HotUpdateDemoBuilder
     {
@@ -77,9 +77,15 @@ namespace TGF.Game.Editor.Stage3
         public const string PlayerRelativePath = DemoRoot + "/Player/Framework.exe";
         public const string RemoteV1RelativePath = DemoRoot + "/Remote/v1";
         public const string RemoteV2RelativePath = DemoRoot + "/Remote/v2";
+        public const string RemoteDataV2RelativePath = DemoRoot + "/Remote/data-v2";
         public const string DemoProfileId = "stage3-hotupdate-demo";
         public const string DemoVersionV1 = "stage3-demo-v1";
         public const string DemoVersionV2 = "stage3-demo-v2";
+        public const string DemoDataPackageVersionV2 = "stage3-demo-data-v2";
+        public const string DemoConfigDataVersionV2 = "1.0.1";
+        public const string DemoConfigMinimumClientVersionV2 = "1.0.0";
+        public const int DemoStarterItemCountV2 = 20;
+        public const string DemoContentMarkerV2 = "阶段三 ContentPackage 远端更新标记 v2。";
         public const string ReadyMarker = "[STAGE3_DEMO_BUILD_READY]";
         public const string PlayerBuildMarker = "[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]";
 
@@ -197,6 +203,35 @@ namespace TGF.Game.Editor.Stage3
                 throw new BuildFailedException("生成 CodePackage v2 时 Player 二进制发生变化。" );
             }
 
+            var remoteDataV2 = ToAbsolute(RemoteDataV2RelativePath);
+            CopyDirectory(remoteV1, remoteDataV2);
+            RemoteDataVariantEvidence dataVariant;
+            using (var scope = new RemoteDataVariantAssetScope(projectRoot, demoRoot))
+            {
+                scope.Apply();
+                dataVariant = ReadRemoteDataVariantEvidence();
+
+                var configPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
+                    ResourcePackageId.Config,
+                    DemoDataPackageVersionV2);
+                CopyPackageToRemote(
+                    ResourcePackageId.Config,
+                    configPackage,
+                    remoteDataV2,
+                    true);
+
+                var contentPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
+                    ResourcePackageId.Content,
+                    DemoDataPackageVersionV2);
+                CopyPackageToRemote(
+                    ResourcePackageId.Content,
+                    contentPackage,
+                    remoteDataV2,
+                    true);
+
+                ValidateRemoteDataVariant(remoteV1, remoteDataV2, dataVariant);
+            }
+
             var embeddedManifestPath = GetEmbeddedManifestPath(playerPath);
             var output =
                 $"{ReadyMarker}{Environment.NewLine}"+
@@ -209,12 +244,19 @@ namespace TGF.Game.Editor.Stage3
                 $"resourceVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
                 $"codeVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
                 $"codeVersionV2={requirements.CodeVersionV2}{Environment.NewLine}"+
+                $"dataPackageVersionV2={DemoDataPackageVersionV2}{Environment.NewLine}"+
+                $"dataConfigVersionV2={dataVariant.ConfigDataVersion}{Environment.NewLine}"+
+                $"dataConfigContentSha256V2={dataVariant.ConfigContentSha256}{Environment.NewLine}"+
+                $"dataMinimumClientVersionV2={dataVariant.MinimumClientVersion}{Environment.NewLine}"+
+                $"dataStarterItemCountV2={dataVariant.StarterItemCount}{Environment.NewLine}"+
+                $"dataContentMarkerV2={dataVariant.ContentMarker}{Environment.NewLine}"+
                 $"embeddedManifest={embeddedManifestPath}{Environment.NewLine}"+
                 $"embeddedManifestSha256={manifest.manifestSha256}{Environment.NewLine}"+
                 $"sourceRevision={sourceRevision}{Environment.NewLine}"+
                 $"compatibilityPackageCount={compatibility.packageCount}{Environment.NewLine}"+
                 $"remoteV1={remoteV1}{Environment.NewLine}"+
                 $"remoteV2={remoteV2}{Environment.NewLine}"+
+                $"remoteDataV2={remoteDataV2}{Environment.NewLine}"+
                 $"project={projectRoot}{Environment.NewLine}";
             File.WriteAllText(
                 Path.Combine(demoRoot, "demo-build.txt"),
@@ -685,6 +727,390 @@ namespace TGF.Game.Editor.Stage3
                         $"v1 到 v2 的远端演示不允许修改 {packageName}。" );
                 }
             }
+        }
+
+        private static RemoteDataVariantEvidence ReadRemoteDataVariantEvidence()
+        {
+            var manifestPath = ToAbsolute(
+                "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json");
+            var manifest = JsonUtility.FromJson<RemoteConfigManifestProbe>(
+                File.ReadAllText(manifestPath, Encoding.UTF8));
+            if (manifest == null
+                || !string.Equals(
+                    manifest.dataVersion,
+                    DemoConfigDataVersionV2,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.minimumClientVersion,
+                    DemoConfigMinimumClientVersionV2,
+                    StringComparison.Ordinal)
+                || !Sha256Utility.IsValidHex(manifest.contentHash))
+            {
+                throw new BuildFailedException(
+                    "远端 ConfigPackage 变体未生成预期的数据版本、最低客户端版本或内容哈希。");
+            }
+
+            var starterLoadoutPath = ToAbsolute("Tools/Luban/Data/starter_loadout.json");
+            var starterLoadout = JsonUtility.FromJson<RemoteStarterLoadoutProbe>(
+                File.ReadAllText(starterLoadoutPath, Encoding.UTF8));
+            if (starterLoadout == null
+                || starterLoadout.starterItemCount != DemoStarterItemCountV2)
+            {
+                throw new BuildFailedException("远端 ConfigPackage 变体未生成预期的初始道具数量。");
+            }
+
+            var markerPath = ToAbsolute("Assets/Game/Content/ContentPackage/PackageMarker.txt");
+            var marker = File.ReadAllText(markerPath, Encoding.UTF8).Trim();
+            if (!string.Equals(marker, DemoContentMarkerV2, StringComparison.Ordinal))
+            {
+                throw new BuildFailedException("远端 ContentPackage 变体未生成预期普通资源标记。");
+            }
+
+            return new RemoteDataVariantEvidence(
+                manifest.dataVersion,
+                manifest.contentHash,
+                manifest.minimumClientVersion,
+                starterLoadout.starterItemCount,
+                marker);
+        }
+
+        private static void ValidateRemoteDataVariant(
+            string remoteV1,
+            string remoteDataV2,
+            RemoteDataVariantEvidence evidence)
+        {
+            foreach (var id in ResourcePackageCatalog.OrderedIds)
+            {
+                var packageName = ResourcePackageCatalog.GetPackageName(id);
+                var versionPath = Path.Combine(
+                    remoteDataV2,
+                    packageName,
+                    packageName + ".version");
+                if (!File.Exists(versionPath))
+                {
+                    throw new FileNotFoundException("远端数据变体缺少包版本文件。", versionPath);
+                }
+
+                var expectedVersion = id == ResourcePackageId.Config
+                                      || id == ResourcePackageId.Content
+                    ? DemoDataPackageVersionV2
+                    : DemoVersionV1;
+                var actualVersion = File.ReadAllText(versionPath, Encoding.UTF8).Trim();
+                if (!string.Equals(actualVersion, expectedVersion, StringComparison.Ordinal))
+                {
+                    throw new BuildFailedException(
+                        $"远端数据变体包 {packageName} 版本不正确：期望 {expectedVersion}，实际 {actualVersion}。");
+                }
+
+                var baseline = ComputeDirectoryFingerprint(Path.Combine(remoteV1, packageName));
+                var variant = ComputeDirectoryFingerprint(Path.Combine(remoteDataV2, packageName));
+                var mustChange = id == ResourcePackageId.Config || id == ResourcePackageId.Content;
+                if (mustChange && string.Equals(baseline, variant, StringComparison.Ordinal))
+                {
+                    throw new BuildFailedException(
+                        $"远端数据变体未实际替换 {packageName}。");
+                }
+
+                if (!mustChange && !string.Equals(baseline, variant, StringComparison.Ordinal))
+                {
+                    throw new BuildFailedException(
+                        $"远端数据变体不允许修改 {packageName}。");
+                }
+            }
+
+            if (!string.Equals(
+                    evidence.ConfigDataVersion,
+                    DemoConfigDataVersionV2,
+                    StringComparison.Ordinal)
+                || !Sha256Utility.IsValidHex(evidence.ConfigContentSha256)
+                || evidence.StarterItemCount != DemoStarterItemCountV2
+                || !string.Equals(
+                    evidence.ContentMarker,
+                    DemoContentMarkerV2,
+                    StringComparison.Ordinal))
+            {
+                throw new BuildFailedException("远端数据变体证据不完整。");
+            }
+        }
+
+        private static void ExecuteLubanRemoteVariant(
+            string projectRoot,
+            string demoRoot)
+        {
+            var script = Path.Combine(
+                projectRoot,
+                "Tools",
+                "Luban",
+                "Scripts",
+                "Invoke-Luban.ps1");
+            if (!File.Exists(script))
+            {
+                throw new FileNotFoundException("远端数据变体缺少 Luban 生成脚本。", script);
+            }
+
+            var temporaryCodeOutput = Path.Combine(
+                demoRoot,
+                "RemoteDataVariant",
+                "LubanCode");
+            EnsureChildPath(temporaryCodeOutput, demoRoot);
+            ResetDirectory(temporaryCodeOutput, demoRoot);
+
+            var outputData = Path.Combine(
+                projectRoot,
+                "Assets",
+                "Game",
+                "Content",
+                "ConfigPackage",
+                "Data");
+            var manifestPath = Path.Combine(
+                projectRoot,
+                "Assets",
+                "Game",
+                "Content",
+                "ConfigPackage",
+                "ConfigPackageManifest.json");
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "pwsh",
+                Arguments =
+                    "-NoProfile -File " + Quote(script)
+                    + " -OutputCodeDirectory " + Quote(temporaryCodeOutput)
+                    + " -OutputDataDirectory " + Quote(outputData)
+                    + " -ManifestPath " + Quote(manifestPath),
+                WorkingDirectory = projectRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            using (var process = Process.Start(startInfo))
+            {
+                if (process == null)
+                {
+                    throw new BuildFailedException("无法启动远端数据变体所需的 Luban 脚本。");
+                }
+
+                var standardOutput = process.StandardOutput.ReadToEnd();
+                var errorOutput = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                {
+                    throw new BuildFailedException(
+                        "远端数据变体 Luban 生成失败。"
+                        + Environment.NewLine
+                        + standardOutput
+                        + Environment.NewLine
+                        + errorOutput);
+                }
+            }
+        }
+
+        private sealed class RemoteDataVariantAssetScope : IDisposable
+        {
+            private static readonly string[] MutatedRelativePaths =
+            {
+                "Tools/Luban/Config/package.json",
+                "Tools/Luban/Data/package_metadata.json",
+                "Tools/Luban/Data/starter_loadout.json",
+                "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json",
+                "Assets/Game/Content/ConfigPackage/Data/game_tbconfigpackagemetadata.bytes",
+                "Assets/Game/Content/ConfigPackage/Data/game_tbitemconfig.bytes",
+                "Assets/Game/Content/ConfigPackage/Data/game_tbstarterloadout.bytes",
+                "Assets/Game/Content/ContentPackage/PackageMarker.txt",
+            };
+
+            private readonly string projectRoot;
+            private readonly string demoRoot;
+            private readonly FileSnapshot[] snapshots;
+            private bool disposed;
+
+            public RemoteDataVariantAssetScope(string projectRoot, string demoRoot)
+            {
+                this.projectRoot = projectRoot ?? throw new ArgumentNullException(nameof(projectRoot));
+                this.demoRoot = demoRoot ?? throw new ArgumentNullException(nameof(demoRoot));
+                snapshots = MutatedRelativePaths
+                    .Select(path => FileSnapshot.Capture(Path.Combine(this.projectRoot, path)))
+                    .ToArray();
+            }
+
+            public void Apply()
+            {
+                ReplaceExactlyOnce(
+                    Path.Combine(projectRoot, "Tools", "Luban", "Config", "package.json"),
+                    "\"dataVersion\": \"1.0.0\"",
+                    "\"dataVersion\": \"" + DemoConfigDataVersionV2 + "\"");
+                ReplaceExactlyOnce(
+                    Path.Combine(projectRoot, "Tools", "Luban", "Config", "package.json"),
+                    "\"minimumClientVersion\": \"0.1.0\"",
+                    "\"minimumClientVersion\": \"" + DemoConfigMinimumClientVersionV2 + "\"");
+                ReplaceExactlyOnce(
+                    Path.Combine(projectRoot, "Tools", "Luban", "Data", "package_metadata.json"),
+                    "\"dataVersion\": \"1.0.0\"",
+                    "\"dataVersion\": \"" + DemoConfigDataVersionV2 + "\"");
+                ReplaceExactlyOnce(
+                    Path.Combine(projectRoot, "Tools", "Luban", "Data", "package_metadata.json"),
+                    "\"minimumClientVersion\": \"0.1.0\"",
+                    "\"minimumClientVersion\": \"" + DemoConfigMinimumClientVersionV2 + "\"");
+                ReplaceExactlyOnce(
+                    Path.Combine(projectRoot, "Tools", "Luban", "Data", "starter_loadout.json"),
+                    "\"starterItemCount\": 10",
+                    "\"starterItemCount\": " + DemoStarterItemCountV2);
+                File.WriteAllText(
+                    Path.Combine(
+                        projectRoot,
+                        "Assets",
+                        "Game",
+                        "Content",
+                        "ContentPackage",
+                        "PackageMarker.txt"),
+                    DemoContentMarkerV2 + Environment.NewLine,
+                    new UTF8Encoding(false));
+
+                ExecuteLubanRemoteVariant(projectRoot, demoRoot);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            public void Dispose()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                disposed = true;
+                Exception restoreFailure = null;
+                try
+                {
+                    for (var index = 0; index < snapshots.Length; index++)
+                    {
+                        snapshots[index].Restore();
+                    }
+
+                    var temporaryCodeOutput = Path.Combine(
+                        demoRoot,
+                        "RemoteDataVariant");
+                    EnsureChildPath(temporaryCodeOutput, demoRoot);
+                    if (Directory.Exists(temporaryCodeOutput))
+                    {
+                        Directory.Delete(temporaryCodeOutput, true);
+                    }
+
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                }
+                catch (Exception exception)
+                {
+                    restoreFailure = exception;
+                }
+
+                if (restoreFailure != null)
+                {
+                    throw new BuildFailedException(
+                        "远端数据变体已结束，但无法恢复用户原有配置或普通资源文件："
+                        + restoreFailure);
+                }
+            }
+
+            private static void ReplaceExactlyOnce(string path, string source, string replacement)
+            {
+                var text = File.ReadAllText(path, Encoding.UTF8);
+                var first = text.IndexOf(source, StringComparison.Ordinal);
+                if (first < 0 || text.IndexOf(source, first + source.Length, StringComparison.Ordinal) >= 0)
+                {
+                    throw new BuildFailedException(
+                        $"远端数据变体拒绝修改非预期源文件内容：{path}。");
+                }
+
+                File.WriteAllText(
+                    path,
+                    text.Substring(0, first) + replacement + text.Substring(first + source.Length),
+                    new UTF8Encoding(false));
+            }
+        }
+
+        private sealed class FileSnapshot
+        {
+            private FileSnapshot(string path, bool existed, byte[] content)
+            {
+                Path = path;
+                Existed = existed;
+                Content = content;
+            }
+
+            public string Path { get; }
+
+            public bool Existed { get; }
+
+            public byte[] Content { get; }
+
+            public static FileSnapshot Capture(string path)
+            {
+                var absolute = System.IO.Path.GetFullPath(path);
+                return File.Exists(absolute)
+                    ? new FileSnapshot(absolute, true, File.ReadAllBytes(absolute))
+                    : new FileSnapshot(absolute, false, Array.Empty<byte>());
+            }
+
+            public void Restore()
+            {
+                if (Existed)
+                {
+                    var directory = System.IO.Path.GetDirectoryName(Path);
+                    if (string.IsNullOrWhiteSpace(directory))
+                    {
+                        throw new InvalidOperationException("恢复文件缺少父目录。");
+                    }
+
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllBytes(Path, Content);
+                    return;
+                }
+
+                if (File.Exists(Path))
+                {
+                    File.Delete(Path);
+                }
+            }
+        }
+
+        private sealed class RemoteDataVariantEvidence
+        {
+            public RemoteDataVariantEvidence(
+                string configDataVersion,
+                string configContentSha256,
+                string minimumClientVersion,
+                int starterItemCount,
+                string contentMarker)
+            {
+                ConfigDataVersion = configDataVersion ?? string.Empty;
+                ConfigContentSha256 = configContentSha256 ?? string.Empty;
+                MinimumClientVersion = minimumClientVersion ?? string.Empty;
+                StarterItemCount = starterItemCount;
+                ContentMarker = contentMarker ?? string.Empty;
+            }
+
+            public string ConfigDataVersion { get; }
+
+            public string ConfigContentSha256 { get; }
+
+            public string MinimumClientVersion { get; }
+
+            public int StarterItemCount { get; }
+
+            public string ContentMarker { get; }
+        }
+
+        [Serializable]
+        private sealed class RemoteConfigManifestProbe
+        {
+            public string dataVersion;
+            public string minimumClientVersion;
+            public string contentHash;
+        }
+
+        [Serializable]
+        private sealed class RemoteStarterLoadoutProbe
+        {
+            public int starterItemCount;
         }
 
         private static IReadOnlyDictionary<string, string> CreateEntryOverride(VariantOutput output)

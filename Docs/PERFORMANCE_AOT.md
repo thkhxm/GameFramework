@@ -107,7 +107,8 @@ pwsh -NoProfile -File Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1 `
   -MaxJobsToManagedRatio <已批准的相对回归上限>
 ```
 
-脚本执行真实 Unity CLI 基准，要求 Unity CLI `1.0.0-beta.5`，并拒绝本次运行未更新的旧报告。成功时
+脚本执行真实 Unity CLI 基准，要求 Unity CLI `1.0.0-beta.5`、干净 Git 工作区，并把报告绑定到
+当前四十位 HEAD；它会拒绝本次运行未更新或源码修订不一致的旧报告。成功时
 产生：
 
 - `Logs/Stage7/benchmark-unity.log`
@@ -124,8 +125,9 @@ pwsh -NoProfile -File Tools/Stage7/New-Stage7PerformanceEvidence.ps1 `
   -MaxJobsToManagedRatio <已批准的相对回归上限>
 ```
 
-验证器要求报告版本、Burst/Collections 版本、固定种子、采样数量、每轮有限数值、重算中位数、快照
-哈希与内部 `passed` 标记全部有效。报告缺失、过期、字段缺失、占位或预算失败都会返回非零退出码。
+验证器要求报告版本、源码修订、Burst/Collections 版本、固定种子、采样数量、每轮有限数值、重算
+中位数、快照哈希与内部 `passed` 标记全部有效。报告缺失、过期、字段缺失、占位、与目标 Player
+修订不一致或预算失败都会返回非零退出码。
 
 ## 6. 目标平台统一采样流程
 

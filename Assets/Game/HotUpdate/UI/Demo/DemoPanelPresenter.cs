@@ -1,8 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using TGF.Game.Presentation.Input;
-using TGF.Game.Presentation.UI;
+using TGF.Game.Foundation;
 
 namespace TGF.Game.HotUpdate.UI.Demo
 {
@@ -11,26 +10,26 @@ namespace TGF.Game.HotUpdate.UI.Demo
     /// </summary>
     public sealed class DemoPanelPresenter : IDisposable
     {
-        public static readonly UiPanelId PanelId = new UiPanelId("ui.stage4.demo");
+        public const string PanelId = "ui.stage4.demo";
 
-        private readonly IUIService ui;
-        private readonly IInputCommandSource input;
+        private readonly IHotUpdateUiFacade ui;
+        private readonly IHotUpdateInputFacade input;
         private readonly Action<Exception> errorSink;
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private bool disposed;
 
         public DemoPanelPresenter(
-            IUIService ui,
-            IInputCommandSource input,
+            IHotUpdateUiFacade ui,
+            IHotUpdateInputFacade input,
             Action<Exception> errorSink)
         {
             this.ui = ui ?? throw new ArgumentNullException(nameof(ui));
             this.input = input ?? throw new ArgumentNullException(nameof(input));
             this.errorSink = errorSink ?? throw new ArgumentNullException(nameof(errorSink));
-            input.MenuIssued += OnMenuIssued;
+            input.CancelIssued += OnCancelIssued;
         }
 
-        public UniTask<IUiPanel> OpenAsync(IReusableListDataSource dataSource, CancellationToken token)
+        public UniTask OpenAsync(IHotUpdateListDataSource dataSource, CancellationToken token)
         {
             ThrowIfDisposed();
             if (dataSource == null)
@@ -38,7 +37,7 @@ namespace TGF.Game.HotUpdate.UI.Demo
                 throw new ArgumentNullException(nameof(dataSource));
             }
 
-            return ui.OpenAsync(new UiOpenContext(PanelId, payload: dataSource), token);
+            return ui.OpenAsync(PanelId, dataSource, token);
         }
 
         public UniTask<bool> CloseAsync(CancellationToken token)
@@ -55,14 +54,14 @@ namespace TGF.Game.HotUpdate.UI.Demo
             }
 
             disposed = true;
-            input.MenuIssued -= OnMenuIssued;
+            input.CancelIssued -= OnCancelIssued;
             lifetime.Cancel();
             lifetime.Dispose();
         }
 
-        private void OnMenuIssued(MenuCommand command)
+        private void OnCancelIssued()
         {
-            if (command.Type != MenuCommandType.Cancel || disposed)
+            if (disposed)
             {
                 return;
             }

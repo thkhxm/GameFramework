@@ -4,7 +4,9 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using TGF.Game.Contracts;
 using TGF.Game.Foundation;
+using TGF.Game.Presentation;
 using TGF.Game.Presentation.Runtime;
+using TGF.Game.Save;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -23,12 +25,29 @@ namespace TGF.Game.Bootstrap
         private BootstrapCompositionRoot compositionRoot;
         private CancellationTokenSource lifetimeCancellation;
         private bool launcherLoaded;
+        private LauncherSceneRoot launcherRoot;
+        private bool presentationInitialized;
+        private bool hotUpdatePresentationBound;
+        private bool startupFaulted;
 
         public static BootstrapSceneRoot Instance => instance;
 
         public bool IsLauncherLoadPending => launcherLoadOperation != null && !launcherLoadOperation.isDone;
 
         public BootstrapCompositionRoot CompositionRoot => compositionRoot;
+
+        public bool IsLauncherLoaded => launcherLoaded;
+
+        public bool IsPresentationInitialized => presentationInitialized;
+
+        public bool IsHotUpdatePresentationBound => hotUpdatePresentationBound;
+
+        public bool IsFullSmokeReady => !startupFaulted
+                                        && launcherLoaded
+                                        && launcherRoot != null
+                                        && launcherRoot.IsReady
+                                        && presentationInitialized
+                                        && hotUpdatePresentationBound;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -48,6 +67,7 @@ namespace TGF.Game.Bootstrap
             instance = this;
             DontDestroyOnLoad(gameObject);
             lifetimeCancellation = new CancellationTokenSource();
+            LauncherSceneRoot.Ready += RegisterLauncherRoot;
             StartBootstrapAsync(lifetimeCancellation.Token).Forget(HandleStartupException);
         }
 
@@ -57,6 +77,8 @@ namespace TGF.Game.Bootstrap
             {
                 instance = null;
             }
+
+            LauncherSceneRoot.Ready -= RegisterLauncherRoot;
 
             if (compositionRoot != null)
             {
@@ -97,15 +119,11 @@ namespace TGF.Game.Bootstrap
             }
         }
 
-        private static async UniTask InitializeCompositionRootAsync(
+        private static async UniTask<BootstrapRunResult> InitializeCompositionRootAsync(
             BootstrapCompositionRoot root,
             CancellationToken token)
         {
-            var result = await root.InitializeAsync(token);
-            if (!FrameworkFullSmokeAcceptance.TryComplete(root, result))
-            {
-                Stage3HotUpdateDemoAcceptance.TryComplete(root, result);
-            }
+            return await root.InitializeAsync(token);
         }
 
         private async UniTask StartBootstrapAsync(CancellationToken token)
@@ -126,8 +144,35 @@ namespace TGF.Game.Bootstrap
             }
 
             BeginLauncherLoad();
-            await InitializeCompositionRootAsync(root, token);
-            TryInitializePresentation();
+            BootstrapRunResult result = await InitializeCompositionRootAsync(root, token);
+            if (!result.Succeeded)
+            {
+                if (Stage3RemotePackageUpdateAcceptance.IsRequested)
+                {
+                    await Stage3RemotePackageUpdateAcceptance.TryCompleteAsync(root, result, token);
+                }
+                else
+                {
+                    Stage3HotUpdateDemoAcceptance.TryComplete(root, result);
+                }
+                return;
+            }
+
+            await UniTask.WaitUntil(
+                () => launcherLoaded,
+                cancellationToken: token);
+            await InitializePresentationAsync(root, token);
+
+            if (Stage3RemotePackageUpdateAcceptance.IsRequested)
+            {
+                await Stage3RemotePackageUpdateAcceptance.TryCompleteAsync(root, result, token);
+                return;
+            }
+
+            if (!FrameworkFullSmokeAcceptance.TryComplete(root, result))
+            {
+                Stage3HotUpdateDemoAcceptance.TryComplete(root, result);
+            }
         }
 
         private static void HandleStartupException(Exception exception)
@@ -138,6 +183,16 @@ namespace TGF.Game.Bootstrap
             }
 
             Debug.LogError($"[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED] {exception}");
+            if (instance != null)
+            {
+                instance.startupFaulted = true;
+                BootstrapCompositionRoot root = instance.compositionRoot;
+                if (root != null)
+                {
+                    root.ShutdownAsync(CancellationToken.None)
+                        .ForgetLogged(root.Log, "Bootstrap.StartupFailureShutdown", "Bootstrap");
+                }
+            }
         }
 
         private void BeginLauncherLoad()
@@ -178,49 +233,68 @@ namespace TGF.Game.Bootstrap
         {
             operation.completed -= OnLauncherLoadCompleted;
             launcherLoaded = true;
-            TryInitializePresentation();
         }
 
-        private void TryInitializePresentation()
+        private void RegisterLauncherRoot(LauncherSceneRoot candidate)
+        {
+            if (candidate == null)
+            {
+                throw new ArgumentNullException(nameof(candidate));
+            }
+
+            if (launcherRoot != null && launcherRoot != candidate)
+            {
+                throw new InvalidOperationException("检测到多个 LauncherSceneRoot，启动链无法确定唯一表现层根。");
+            }
+
+            launcherRoot = candidate;
+        }
+
+        private async UniTask InitializePresentationAsync(
+            BootstrapCompositionRoot root,
+            CancellationToken token)
         {
             if (!launcherLoaded
-                || compositionRoot == null
-                || compositionRoot.State != BootstrapLifecycleState.Running)
+                || root == null
+                || root.State != BootstrapLifecycleState.Running)
             {
-                return;
+                throw new InvalidOperationException("Launcher 或 Bootstrap 尚未就绪，不能初始化表现层。");
             }
 
-            var presentation = FindAnyObjectByType<PresentationCompositionRoot>(
-                FindObjectsInactive.Include);
-            if (presentation == null)
+            if (launcherRoot == null || !launcherRoot.IsReady || launcherRoot.Presentation == null)
             {
-                compositionRoot.Log.Warning(
-                    "Bootstrap",
-                    "InitializePresentation",
-                    "Launcher 场景未包含 PresentationCompositionRoot，表现层未装配。");
-                return;
+                throw new InvalidOperationException(
+                    "Launcher 场景未显式登记可用的 PresentationCompositionRoot。");
             }
 
-            if (presentation.IsInitialized)
+            PresentationCompositionRoot presentation = launcherRoot.Presentation;
+            if (!presentation.IsInitialized)
             {
-                return;
+                presentation.Initialize(root.Context);
             }
 
-            try
+            if (!presentation.IsInitialized || presentation.HotUpdateFacade == null)
             {
-                presentation.Initialize(compositionRoot.Context);
-                compositionRoot.Log.Information(
-                    "Bootstrap",
-                    "InitializePresentation",
-                    "[STAGE4_PRESENTATION_INTEGRATED] Launcher 表现层已接收显式 GameContext。");
+                throw new InvalidOperationException("PresentationCompositionRoot 初始化未生成可用热更新门面。");
             }
-            catch (System.Exception exception)
+
+            if (!(root.HotUpdate?.Entry is IHotUpdatePresentationBinder binder))
             {
-                compositionRoot.Log.Error(
-                    exception,
-                    "Bootstrap",
-                    "InitializePresentation");
+                throw new InvalidOperationException("热更新入口未实现受控表现层绑定契约。");
             }
+
+            await binder.BindPresentationAsync(presentation.HotUpdateFacade, token);
+            if (!binder.IsPresentationBound)
+            {
+                throw new InvalidOperationException("热更新入口返回后仍未确认表现层绑定完成。");
+            }
+
+            presentationInitialized = true;
+            hotUpdatePresentationBound = true;
+            root.Log.Information(
+                "Bootstrap",
+                "InitializePresentation",
+                "[STAGE4_PRESENTATION_INTEGRATED] Launcher、AOT 表现门面与热更新演示面板已完成同链装配。");
         }
     }
 
@@ -238,7 +312,8 @@ namespace TGF.Game.Bootstrap
                 bootstrapResult,
                 Environment.GetCommandLineArgs(),
                 Debug.Log,
-                Application.Quit);
+                Application.Quit,
+                SaveMessagePackAotSmokeProbe.ValidateOrThrow);
         }
 
         /// <summary>
@@ -250,6 +325,26 @@ namespace TGF.Game.Bootstrap
             IReadOnlyList<string> commandLineArguments,
             Action<string> writeMarker,
             Action<int> quit)
+        {
+            return TryComplete(
+                root,
+                bootstrapResult,
+                commandLineArguments,
+                writeMarker,
+                quit,
+                SaveMessagePackAotSmokeProbe.ValidateOrThrow);
+        }
+
+        /// <summary>
+        /// 注入 AOT 冒烟探针以验证成功和失败门禁，不允许探针失败后继续发布完整就绪。
+        /// </summary>
+        public static bool TryComplete(
+            BootstrapCompositionRoot root,
+            BootstrapRunResult bootstrapResult,
+            IReadOnlyList<string> commandLineArguments,
+            Action<string> writeMarker,
+            Action<int> quit,
+            Func<SaveMessagePackAotSmokeResult> validateMessagePackAot)
         {
             if (!IsFullReady(root, bootstrapResult)
                 || !HasSmokeArgument(commandLineArguments))
@@ -267,6 +362,33 @@ namespace TGF.Game.Bootstrap
                 throw new ArgumentNullException(nameof(quit));
             }
 
+            if (validateMessagePackAot == null)
+            {
+                throw new ArgumentNullException(nameof(validateMessagePackAot));
+            }
+
+            SaveMessagePackAotSmokeResult messagePackResult;
+            try
+            {
+                messagePackResult = validateMessagePackAot();
+            }
+            catch (Exception exception)
+            {
+                root.Log.Error(
+                    exception,
+                    "Bootstrap",
+                    "Smoke.MessagePackAot");
+                writeMarker(
+                    $"{FrameworkSmokeContract.FailedLogMarker} "
+                    + $"component=MessagePackAot errorType={exception.GetType().Name}");
+                quit(1);
+                return true;
+            }
+
+            writeMarker(
+                $"{FrameworkSmokeContract.MessagePackAotReadyLogMarker} "
+                + $"serializedLength={messagePackResult.SerializedLength} "
+                + $"checksum=0x{messagePackResult.Checksum:x8}");
             writeMarker(FrameworkSmokeContract.FullReadyLogMarker);
             quit(0);
             return true;
@@ -285,10 +407,20 @@ namespace TGF.Game.Bootstrap
             }
 
             var hotUpdate = root.HotUpdate;
-            return hotUpdate != null
-                   && hotUpdate.IsInitialized
-                   && hotUpdate.Entry != null
-                   && !string.IsNullOrWhiteSpace(hotUpdate.LoadedCodeVersion);
+            if (hotUpdate == null
+                || !hotUpdate.IsInitialized
+                || hotUpdate.Entry == null
+                || string.IsNullOrWhiteSpace(hotUpdate.LoadedCodeVersion)
+                || !(hotUpdate.Entry is IHotUpdatePresentationBinder binder)
+                || !binder.IsPresentationBound)
+            {
+                return false;
+            }
+
+            BootstrapSceneRoot bootstrapRoot = BootstrapSceneRoot.Instance;
+            return bootstrapRoot != null
+                   && ReferenceEquals(bootstrapRoot.CompositionRoot, root)
+                   && bootstrapRoot.IsFullSmokeReady;
         }
 
         private static bool HasSmokeArgument(IReadOnlyList<string> commandLineArguments)

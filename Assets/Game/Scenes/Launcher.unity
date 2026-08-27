@@ -744,6 +744,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f88eb3bd818ae847894a46798be798d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.LauncherSceneRoot
+  presentationCompositionRoot: {fileID: 1421477026}
 --- !u!4 &1421477025
 Transform:
   m_ObjectHideFlags: 0
@@ -774,6 +775,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.Runtime.PresentationCompositionRoot
   settings: {fileID: 11400000, guid: 7d908f9549075e24fbe85d9d72da8dcb, type: 2}
   cameraBrain: {fileID: 100515595}
+  cameraRigBindings:
+  - {fileID: 26736665}
+  cameraTargetBindings:
+  - {fileID: 524046224}
+  cameraBoundaryBindings:
+  - {fileID: 1486556643}
+  animationViews:
+  - {fileID: 649151760}
 --- !u!1 &1486556641
 GameObject:
   m_ObjectHideFlags: 0

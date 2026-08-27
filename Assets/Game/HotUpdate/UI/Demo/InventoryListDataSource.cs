@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TGF.Game.ConfigGenerated;
-using TGF.Game.Presentation.UI;
+using TGF.Game.Foundation;
 
 namespace TGF.Game.HotUpdate.UI.Demo
 {
     /// <summary>
     /// 把只读 Luban 道具快照转换为复用列表数据，不持有 View 或 Unity 资源。
     /// </summary>
-    public sealed class InventoryListDataSource : IReusableListDataSource
+    public sealed class InventoryListDataSource : IHotUpdateListDataSource
     {
         private readonly IReadOnlyList<ItemDefinition> items;
         private readonly Func<string, string> localize;
@@ -27,7 +27,7 @@ namespace TGF.Game.HotUpdate.UI.Demo
 
         public int Count => items.Count;
 
-        public ReusableListItemData GetItem(int index)
+        public HotUpdateListItemData GetItem(int index)
         {
             if (index < 0 || index >= items.Count)
             {
@@ -35,7 +35,7 @@ namespace TGF.Game.HotUpdate.UI.Demo
             }
 
             ItemDefinition item = items[index];
-            return new ReusableListItemData(
+            return new HotUpdateListItemData(
                 localize(item.NameLocalizationKey),
                 $"ID {item.Id} · {item.Rarity} · 最大堆叠 {item.MaxStack}");
         }

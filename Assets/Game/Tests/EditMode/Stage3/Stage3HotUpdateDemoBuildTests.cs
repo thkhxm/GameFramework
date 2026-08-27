@@ -1,8 +1,11 @@
+using System;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using TGF.Game.Editor.Stage3;
 using TGF.Game.Resource;
 using UnityEditor;
+using UnityEngine;
 
 namespace TGF.Game.Tests.EditMode.Stage3
 {
@@ -56,6 +59,36 @@ namespace TGF.Game.Tests.EditMode.Stage3
                         ? Stage3HotUpdateDemoBuilder.DemoVersionV2
                         : Stage3HotUpdateDemoBuilder.DemoVersionV1));
             }
+        }
+
+        [TestCase("v1", "hotupdate-code-v1")]
+        [TestCase("v2", "hotupdate-code-v2")]
+        public void 演示入口必须实现完整表现层绑定与逆序清理(
+            string variant,
+            string behaviorVersion)
+        {
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var sourcePath = Path.Combine(
+                projectRoot,
+                "Tools",
+                "HybridCLR",
+                "Demo",
+                variant,
+                "FrameworkHotUpdateEntry.cs");
+            Assert.That(File.Exists(sourcePath), Is.True, $"缺少演示入口源码：{sourcePath}。");
+
+            var source = File.ReadAllText(sourcePath);
+            Assert.That(source, Does.Contain("IHotUpdatePresentationBinder"));
+            Assert.That(source, Does.Contain("BindPresentationAsync"));
+            Assert.That(source, Does.Contain("GameConfigCatalog.LoadAsync"));
+            Assert.That(source, Does.Contain("InventoryListDataSource"));
+            Assert.That(source, Does.Contain("DemoPanelPresenter"));
+            Assert.That(source, Does.Contain("presentation.Input.SetGameplayMode"));
+            Assert.That(source, Does.Contain("presentation.Camera.SetPriority"));
+            Assert.That(source, Does.Contain("presentation.Animation.Acquire"));
+            Assert.That(source, Does.Contain("RollbackPresentationBindingAsync"));
+            Assert.That(source, Does.Contain("notificationPushHandler?.Dispose"));
+            Assert.That(source, Does.Contain(behaviorVersion));
         }
     }
 }

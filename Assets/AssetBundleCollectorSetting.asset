@@ -152,6 +152,19 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: stage3;ContentPackage
         UserData: Assets/Game/Content/ContentPackage
+    - GroupName: Presentation.Stage4
+      GroupDesc: "Launcher \u70ED\u66F4\u65B0\u6F14\u793A\u9762\u677F\u4E0E\u4F9D\u8D56\u3002"
+      AssetTags: stage3;ContentPackage;stage4.presentation
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Game/Content/UI/Stage4
+        CollectorGUID: 46c2b0dbd8f08a945bb09b8272a4ce20
+        CollectorType: 0
+        AddressRuleName: Stage3RelativeAddressRule
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags: stage3;ContentPackage;stage4.presentation
+        UserData: Assets/Game/Content
   - PackageName: PlatformPackage
     PackageDesc: "\u9636\u6BB5\u4E09\u516D\u5305\u6E05\u5355\uFF1APlatformPackage"
     EnableAddressable: 1

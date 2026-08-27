@@ -60,7 +60,7 @@ LocalizationPackage/
 - SHA-256：`faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9`
 - 许可证：SIL Open Font License 1.1；许可证原文随字体放入语言包
 
-字体源文件只作为可复现的宽字符基线。静态门禁会校验 SHA-256，并逐字符检查中文、英文和重音扩展伪本地化文本；缺字会让阶段 5 验证失败。
+语言包保留独立的 Noto Sans SC 源文件与 `NotoSansSC-Regular SDF.asset` 动态多图集字体，供按语言加载；生成器同时把相同、经过哈希验证的源字体同步到 BootstrapPackage，并生成一份独立的默认 TMP 字体。TMP Settings 只引用 Bootstrap 默认字体，阶段 4 演示面板清空字体与材质序列化覆写，不直接依赖 LocalizationPackage。静态门禁会校验两份字体的 SHA-256、包归属、动态 SDFAA 参数、材质/图集/源字体引用、TMP 默认链和 ContentPackage 跨包依赖，再逐字符检查中文、英文和重音扩展伪本地化文本。任一环节缺失都会让阶段 5 验证失败。
 
 ## 4. 生成与验证
 

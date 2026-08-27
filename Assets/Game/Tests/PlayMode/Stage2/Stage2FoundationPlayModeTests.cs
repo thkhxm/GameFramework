@@ -61,7 +61,20 @@ namespace TGF.Game.Tests.PlayMode.Stage2
             var resources = new BootstrapResourceService(log);
             var clip = AudioClip.Create("Stage2Audio", 4410, 1, 44100, false);
             resources.RegisterBootstrapAsset(new AssetId("audio.stage2"), clip);
-            var audio = new UnityAudioService(resources, log);
+            var audio = new UnityAudioService(
+                resources,
+                log,
+                new AudioServiceOptions(
+                    new AssetId(FrameworkAudioMixerContract.MixerAssetAddress),
+                    1,
+                    4,
+                    2,
+                    2,
+                    4,
+                    2,
+                    2),
+                new TestAudioMixerRuntime(),
+                new MemoryAudioVolumeStore());
 
             yield return UniTask.ToCoroutine(async () =>
             {
@@ -121,6 +134,25 @@ namespace TGF.Game.Tests.PlayMode.Stage2
             }
 
             public void Error(Exception exception, string category, string operation, string correlationId = "")
+            {
+            }
+        }
+
+        /// <summary>
+        /// 旧阶段二租约测试显式注入受信任测试路由，生产默认构造仍强制加载真实 Mixer。
+        /// </summary>
+        private sealed class TestAudioMixerRuntime : IAudioMixerRuntime
+        {
+            public void ValidateOrThrow()
+            {
+            }
+
+            public void Route(AudioSource source, AudioBus bus)
+            {
+                source.outputAudioMixerGroup = null;
+            }
+
+            public void SetVolume(AudioBus bus, float linearVolume)
             {
             }
         }

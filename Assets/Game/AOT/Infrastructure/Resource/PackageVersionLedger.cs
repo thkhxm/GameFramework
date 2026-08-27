@@ -6,6 +6,40 @@ using UnityEngine;
 
 namespace TGF.Game.Resource
 {
+    /// <summary>
+    /// 面向程序集外部的只读资源包版本快照。
+    /// 它不暴露账本提交或回滚能力，避免绕过资源服务的全局写门禁。
+    /// </summary>
+    public readonly struct PackageVersionSnapshot
+    {
+        public PackageVersionSnapshot(
+            string packageName,
+            string currentVersion,
+            string previousStableVersion)
+        {
+            this.packageName = packageName ?? string.Empty;
+            this.currentVersion = currentVersion ?? string.Empty;
+            this.previousStableVersion = previousStableVersion ?? string.Empty;
+        }
+
+        public string packageName { get; }
+
+        public string currentVersion { get; }
+
+        public string previousStableVersion { get; }
+    }
+
+    /// <summary>
+    /// 面向程序集外部的账本只读视图。
+    /// 只有 Resource 程序集内的账本实现可以推进或回退版本指针。
+    /// </summary>
+    public interface IPackageVersionReader
+    {
+        PackageVersionSnapshot Get(ResourcePackageId id);
+
+        bool IsProtected(ResourcePackageId id, string version);
+    }
+
     [Serializable]
     public sealed class PackageVersionRecord
     {
@@ -32,15 +66,38 @@ namespace TGF.Game.Resource
     }
 
     /// <summary>
+    /// 仅供 Resource 程序集内长事务使用的账本还原点。
+    /// 同时保留内存记录和原始磁盘字节，失败时不得通过再次提交伪造回滚历史。
+    /// </summary>
+    internal sealed class PackageVersionLedgerTransactionSnapshot
+    {
+        internal PackageVersionLedgerTransactionSnapshot(
+            IReadOnlyDictionary<ResourcePackageId, PackageVersionRecord> records,
+            bool fileExisted,
+            byte[] fileBytes)
+        {
+            Records = records ?? throw new ArgumentNullException(nameof(records));
+            FileExisted = fileExisted;
+            FileBytes = fileBytes == null ? Array.Empty<byte>() : (byte[])fileBytes.Clone();
+        }
+
+        internal IReadOnlyDictionary<ResourcePackageId, PackageVersionRecord> Records { get; }
+
+        internal bool FileExisted { get; }
+
+        internal byte[] FileBytes { get; }
+    }
+
+    /// <summary>
     /// 保存每个包的当前与上一稳定版本，批量提交时只产生一次持久化写入。
     /// </summary>
-    public sealed class PackageVersionLedger
+    internal sealed class PackageVersionLedger : IPackageVersionReader
     {
         private readonly object gate = new object();
         private Dictionary<ResourcePackageId, PackageVersionRecord> records;
         private readonly string filePath;
 
-        public PackageVersionLedger(string filePath = null)
+        internal PackageVersionLedger(string filePath = null)
         {
             this.filePath = filePath ?? string.Empty;
             records = CreateDefaultRecords();
@@ -51,7 +108,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public PackageVersionRecord Get(ResourcePackageId id)
+        internal PackageVersionRecord Get(ResourcePackageId id)
         {
             lock (gate)
             {
@@ -59,7 +116,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public IReadOnlyList<PackageVersionRecord> Snapshot()
+        internal IReadOnlyList<PackageVersionRecord> Snapshot()
         {
             lock (gate)
             {
@@ -73,12 +130,12 @@ namespace TGF.Game.Resource
             }
         }
 
-        public void CommitStable(ResourcePackageId id, string version)
+        internal void CommitStable(ResourcePackageId id, string version)
         {
             CommitAtomic(new Dictionary<ResourcePackageId, string> { { id, version } });
         }
 
-        public void CommitAtomic(IReadOnlyDictionary<ResourcePackageId, string> versions)
+        internal void CommitAtomic(IReadOnlyDictionary<ResourcePackageId, string> versions)
         {
             if (versions == null)
             {
@@ -106,7 +163,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public string RequireRollbackVersion(ResourcePackageId id)
+        internal string RequireRollbackVersion(ResourcePackageId id)
         {
             lock (gate)
             {
@@ -121,7 +178,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public void MarkRollback(ResourcePackageId id)
+        internal void MarkRollback(ResourcePackageId id)
         {
             lock (gate)
             {
@@ -140,7 +197,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public bool IsProtected(ResourcePackageId id, string version)
+        internal bool IsProtected(ResourcePackageId id, string version)
         {
             if (string.IsNullOrWhiteSpace(version))
             {
@@ -152,6 +209,69 @@ namespace TGF.Game.Resource
                 var record = records[id];
                 return string.Equals(record.currentVersion, version, StringComparison.Ordinal)
                     || string.Equals(record.previousStableVersion, version, StringComparison.Ordinal);
+            }
+        }
+
+        PackageVersionSnapshot IPackageVersionReader.Get(ResourcePackageId id)
+        {
+            PackageVersionRecord record = Get(id);
+            return new PackageVersionSnapshot(
+                record.packageName,
+                record.currentVersion,
+                record.previousStableVersion);
+        }
+
+        bool IPackageVersionReader.IsProtected(ResourcePackageId id, string version)
+        {
+            return IsProtected(id, version);
+        }
+
+        internal PackageVersionLedgerTransactionSnapshot CaptureTransactionSnapshot()
+        {
+            lock (gate)
+            {
+                bool exists = !string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath);
+                byte[] bytes = exists ? File.ReadAllBytes(filePath) : Array.Empty<byte>();
+                return new PackageVersionLedgerTransactionSnapshot(
+                    CloneRecordsUnsafe(records),
+                    exists,
+                    bytes);
+            }
+        }
+
+        internal void RestoreTransactionSnapshot(
+            PackageVersionLedgerTransactionSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+
+            lock (gate)
+            {
+                records = CloneRecordsUnsafe(snapshot.Records);
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    return;
+                }
+
+                if (snapshot.FileExisted)
+                {
+                    string directory = Path.GetDirectoryName(filePath);
+                    if (string.IsNullOrWhiteSpace(directory))
+                    {
+                        throw new InvalidOperationException("资源版本账本缺少父目录，不能精确恢复。");
+                    }
+
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllBytes(filePath, snapshot.FileBytes);
+                    return;
+                }
+
+                if (File.Exists(filePath))
+                {
+                    File.Delete(filePath);
+                }
             }
         }
 

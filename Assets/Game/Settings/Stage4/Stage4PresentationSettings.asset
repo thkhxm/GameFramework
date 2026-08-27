@@ -16,7 +16,7 @@ MonoBehaviour:
   uiRootPrefab: {fileID: 8568593191343470645, guid: 3008db54e5b441041953fdd830d3ea75, type: 3}
   panels:
   - panelId: ui.stage4.demo
-    assetId: Assets/Game/Content/UI/Stage4/Stage4DemoPanel.prefab
+    assetId: content:UI/Stage4/Stage4DemoPanel
     layer: 3
     cachePolicy: 1
     closesOnBack: 1

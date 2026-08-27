@@ -1,5 +1,7 @@
 using System;
 using TMPro;
+using TGF.Game.Editor.Stage3;
+using TGF.Game.Presentation;
 using TGF.Game.Presentation.Animation;
 using TGF.Game.Presentation.Camera;
 using TGF.Game.Presentation.Runtime;
@@ -24,8 +26,12 @@ namespace TGF.Game.Editor.Stage4
             "Assets/Game/Content/UI/Stage4/Stage4UiRoot.prefab";
         public const string DemoPanelPrefabPath =
             "Assets/Game/Content/UI/Stage4/Stage4DemoPanel.prefab";
+        public const string DemoPanelContentAddress =
+            "content:UI/Stage4/Stage4DemoPanel";
         public const string SettingsPath =
             "Assets/Game/Settings/Stage4/Stage4PresentationSettings.asset";
+        public const string AudioMixerPath =
+            "Assets/Game/Content/ContentPackage/Audio/FrameworkAudioMixer.mixer";
         public const string LauncherScenePath = "Assets/Game/Scenes/Launcher.unity";
 
         [MenuItem("TGF/阶段4/生成表现层资产")]
@@ -38,12 +44,14 @@ namespace TGF.Game.Editor.Stage4
                 throw new InvalidOperationException($"无法导入输入资产：{InputAssetPath}。");
             }
 
+            Stage4AudioMixerAssetUtility.EnsureConfigured(AudioMixerPath);
             UiRoot uiRootPrefab = CreateUiRootPrefab();
             CreateDemoPanelPrefab();
             Stage4PresentationSettings settings = CreateSettings(inputAsset, uiRootPrefab);
             ConfigureLauncherScene(settings);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Stage3ResourceIdGenerator.Generate();
             Debug.Log("[FRAMEWORK_STAGE4_ASSETS_READY] 阶段4表现层资产生成完成。");
         }
 
@@ -80,8 +88,12 @@ namespace TGF.Game.Editor.Stage4
 
         private static void CreateDemoPanelPrefab()
         {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(DemoPanelPrefabPath) != null)
+            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(DemoPanelPrefabPath);
+            if (existing != null
+                && GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(existing) == 0
+                && existing.GetComponentInChildren<ReusableListItemView>(true) != null)
             {
+                ClearExplicitFontOverridesFromPrefab();
                 return;
             }
 
@@ -156,8 +168,15 @@ namespace TGF.Game.Editor.Stage4
                 list.Configure(scrollRect, content, itemView, 72f, 2);
                 panel.GetComponent<ReusableListPanelView>().Configure(list);
                 templateRect.gameObject.SetActive(false);
-
-                PrefabUtility.SaveAsPrefabAsset(panel, DemoPanelPrefabPath);
+                GameObject saved = SavePrefabWithoutFontOverrides(
+                    panel,
+                    DemoPanelPrefabPath);
+                if (saved == null
+                    || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(saved) != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"阶段4演示面板保存失败或仍包含缺失脚本：{DemoPanelPrefabPath}。");
+                }
             }
             finally
             {
@@ -180,7 +199,7 @@ namespace TGF.Game.Editor.Stage4
             var demoEntry = new UiPanelAssetEntry();
             demoEntry.Configure(
                 "ui.stage4.demo",
-                DemoPanelPrefabPath,
+                DemoPanelContentAddress,
                 UiLayer.Popup,
                 UiCachePolicy.RetainInstance,
                 true,
@@ -199,6 +218,9 @@ namespace TGF.Game.Editor.Stage4
             PresentationCompositionRoot composition =
                 launcherRoot.GetComponent<PresentationCompositionRoot>()
                 ?? launcherRoot.AddComponent<PresentationCompositionRoot>();
+            LauncherSceneRoot launcherSceneRoot =
+                launcherRoot.GetComponent<LauncherSceneRoot>()
+                ?? throw new InvalidOperationException("Launcher 场景缺少 LauncherSceneRoot。");
 
             UnityEngine.Camera mainCamera = UnityEngine.Camera.main
                 ?? UnityEngine.Object.FindAnyObjectByType<UnityEngine.Camera>();
@@ -223,67 +245,78 @@ namespace TGF.Game.Editor.Stage4
                 serializedComposition.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            Transform bindings = launcherRoot.transform.Find("Stage4Bindings");
-            if (bindings != null)
+            var serializedLauncher = new SerializedObject(launcherSceneRoot);
+            SerializedProperty presentationProperty = serializedLauncher.FindProperty(
+                "presentationCompositionRoot")
+                ?? throw new InvalidOperationException(
+                    "LauncherSceneRoot 缺少 presentationCompositionRoot 序列化字段。");
+            if (presentationProperty.objectReferenceValue != composition)
             {
-                if (scene.isDirty)
-                {
-                    EditorSceneManager.SaveScene(scene);
-                }
-
-                return;
+                presentationProperty.objectReferenceValue = composition;
+                serializedLauncher.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            var bindingsObject = new GameObject("Stage4Bindings");
-            bindingsObject.transform.SetParent(launcherRoot.transform, false);
+            Transform bindings = launcherRoot.transform.Find("Stage4Bindings");
+            if (bindings == null)
+            {
+                var bindingsObject = new GameObject("Stage4Bindings");
+                bindingsObject.transform.SetParent(launcherRoot.transform, false);
+                bindings = bindingsObject.transform;
 
-            var targetObject = new GameObject("CameraTarget", typeof(CameraTargetBinding));
-            targetObject.transform.SetParent(bindingsObject.transform, false);
-            targetObject.GetComponent<CameraTargetBinding>().Configure("launcher.focus");
+                var targetObject = new GameObject("CameraTarget", typeof(CameraTargetBinding));
+                targetObject.transform.SetParent(bindings, false);
+                targetObject.GetComponent<CameraTargetBinding>().Configure("launcher.focus");
 
-            var boundaryObject = new GameObject(
-                "CameraBoundary",
-                typeof(BoxCollider2D),
-                typeof(CameraBoundaryBinding));
-            boundaryObject.transform.SetParent(bindingsObject.transform, false);
-            boundaryObject.GetComponent<BoxCollider2D>().size = new Vector2(80f, 45f);
-            boundaryObject.GetComponent<CameraBoundaryBinding>().Configure("launcher.bounds");
+                var boundaryObject = new GameObject(
+                    "CameraBoundary",
+                    typeof(BoxCollider2D),
+                    typeof(CameraBoundaryBinding));
+                boundaryObject.transform.SetParent(bindings, false);
+                boundaryObject.GetComponent<BoxCollider2D>().size = new Vector2(80f, 45f);
+                boundaryObject.GetComponent<CameraBoundaryBinding>().Configure("launcher.bounds");
 
-            var rigObject = new GameObject(
-                "CameraRig",
-                typeof(CinemachineCamera),
-                typeof(CinemachinePositionComposer),
-                typeof(CinemachineImpulseSource),
-                typeof(CinemachineImpulseListener),
-                typeof(CinemachineConfiner2D),
-                typeof(CinemachineRigBinding));
-            rigObject.transform.SetParent(bindingsObject.transform, false);
-            CinemachineCamera camera = rigObject.GetComponent<CinemachineCamera>();
-            camera.Follow = targetObject.transform;
-            LensSettings lens = camera.Lens;
-            lens.ModeOverride = LensSettings.OverrideModes.Orthographic;
-            lens.OrthographicSize = 5f;
-            camera.Lens = lens;
-            CinemachineConfiner2D confiner = rigObject.GetComponent<CinemachineConfiner2D>();
-            confiner.BoundingShape2D = boundaryObject.GetComponent<Collider2D>();
-            rigObject.GetComponent<CinemachineRigBinding>().Configure(
-                "launcher.main",
-                camera,
-                rigObject.GetComponent<CinemachineImpulseSource>(),
-                confiner);
+                var rigObject = new GameObject(
+                    "CameraRig",
+                    typeof(CinemachineCamera),
+                    typeof(CinemachinePositionComposer),
+                    typeof(CinemachineImpulseSource),
+                    typeof(CinemachineImpulseListener),
+                    typeof(CinemachineConfiner2D),
+                    typeof(CinemachineRigBinding));
+                rigObject.transform.SetParent(bindings, false);
+                CinemachineCamera camera = rigObject.GetComponent<CinemachineCamera>();
+                camera.Follow = targetObject.transform;
+                LensSettings lens = camera.Lens;
+                lens.ModeOverride = LensSettings.OverrideModes.Orthographic;
+                lens.OrthographicSize = 5f;
+                camera.Lens = lens;
+                CinemachineConfiner2D confiner = rigObject.GetComponent<CinemachineConfiner2D>();
+                confiner.BoundingShape2D = boundaryObject.GetComponent<Collider2D>();
+                rigObject.GetComponent<CinemachineRigBinding>().Configure(
+                    "launcher.main",
+                    camera,
+                    rigObject.GetComponent<CinemachineImpulseSource>(),
+                    confiner);
 
-            var animationSample = new GameObject(
-                "AnimationLifecycleSample",
-                typeof(Animator),
-                typeof(SpriteRenderer),
-                typeof(SpriteSkin),
-                typeof(CharacterAnimationView));
-            animationSample.transform.SetParent(bindingsObject.transform, false);
-            animationSample.GetComponent<CharacterAnimationView>().Configure(
-                "launcher.animation-sample",
-                animationSample.GetComponent<Animator>(),
-                new[] { animationSample.GetComponent<SpriteSkin>() });
-            animationSample.SetActive(false);
+                var animationSample = new GameObject(
+                    "AnimationLifecycleSample",
+                    typeof(Animator),
+                    typeof(SpriteRenderer),
+                    typeof(SpriteSkin),
+                    typeof(CharacterAnimationView));
+                animationSample.transform.SetParent(bindings, false);
+                animationSample.GetComponent<CharacterAnimationView>().Configure(
+                    "launcher.animation-sample",
+                    animationSample.GetComponent<Animator>(),
+                    new[] { animationSample.GetComponent<SpriteSkin>() });
+                animationSample.SetActive(false);
+            }
+
+            composition.ConfigureBindings(
+                bindings.GetComponentsInChildren<CinemachineRigBinding>(true),
+                bindings.GetComponentsInChildren<CameraTargetBinding>(true),
+                bindings.GetComponentsInChildren<CameraBoundaryBinding>(true),
+                bindings.GetComponentsInChildren<CharacterAnimationView>(true));
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -307,6 +340,87 @@ namespace TGF.Game.Editor.Stage4
             label.alignment = TextAlignmentOptions.MidlineLeft;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             return label;
+        }
+
+        /// <summary>
+        /// ContentPackage 预制体不得序列化其他 YooAsset 包内的字体；实例化时统一使用 TMP 默认字体。
+        /// </summary>
+        private static void ClearExplicitFontOverridesFromPrefab()
+        {
+            TMP_FontAsset previousDefaultFont = TMP_Settings.defaultFontAsset;
+            GameObject root = null;
+            try
+            {
+                // 激活的 TMP 组件会在字体为空时自动写回全局默认字体；保存期间临时抑制该写回。
+                TMP_Settings.defaultFontAsset = null;
+                root = PrefabUtility.LoadPrefabContents(DemoPanelPrefabPath);
+                if (ClearExplicitFontOverrides(root))
+                {
+                    GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, DemoPanelPrefabPath);
+                    if (saved == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"阶段4演示面板字体覆写清理保存失败：{DemoPanelPrefabPath}。");
+                    }
+                }
+            }
+            finally
+            {
+                if (root != null)
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+
+                TMP_Settings.defaultFontAsset = previousDefaultFont;
+            }
+        }
+
+        private static GameObject SavePrefabWithoutFontOverrides(
+            GameObject root,
+            string assetPath)
+        {
+            TMP_FontAsset previousDefaultFont = TMP_Settings.defaultFontAsset;
+            try
+            {
+                // 保持默认字体由 BootstrapPackage 提供，但不把跨包引用固化到 ContentPackage。
+                TMP_Settings.defaultFontAsset = null;
+                ClearExplicitFontOverrides(root);
+                return PrefabUtility.SaveAsPrefabAsset(root, assetPath);
+            }
+            finally
+            {
+                TMP_Settings.defaultFontAsset = previousDefaultFont;
+            }
+        }
+
+        private static bool ClearExplicitFontOverrides(GameObject root)
+        {
+            bool changed = false;
+            TMP_Text[] labels = root.GetComponentsInChildren<TMP_Text>(true);
+            foreach (TMP_Text label in labels)
+            {
+                var serializedLabel = new SerializedObject(label);
+                SerializedProperty fontProperty = serializedLabel.FindProperty("m_fontAsset")
+                    ?? throw new InvalidOperationException(
+                        $"TMP 文本缺少 m_fontAsset 序列化字段：{label.name}。");
+                SerializedProperty materialProperty =
+                    serializedLabel.FindProperty("m_sharedMaterial")
+                    ?? throw new InvalidOperationException(
+                        $"TMP 文本缺少 m_sharedMaterial 序列化字段：{label.name}。");
+                if (fontProperty.objectReferenceValue == null
+                    && materialProperty.objectReferenceValue == null)
+                {
+                    continue;
+                }
+
+                fontProperty.objectReferenceValue = null;
+                materialProperty.objectReferenceValue = null;
+                serializedLabel.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(label);
+                changed = true;
+            }
+
+            return changed;
         }
 
         private static void Stretch(RectTransform rect)

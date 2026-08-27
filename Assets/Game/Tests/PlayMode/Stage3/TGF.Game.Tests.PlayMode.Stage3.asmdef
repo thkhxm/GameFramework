@@ -5,8 +5,11 @@
     "TGF.Game.Bootstrap.AOT",
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
+    "TGF.Game.Presentation.AOT",
     "TGF.Game.Resource.AOT",
+    "TGF.Game.Save.AOT",
     "UniTask",
+    "Unity.TextMeshPro",
     "YooAsset"
   ],
   "includePlatforms": [],

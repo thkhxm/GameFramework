@@ -4,12 +4,16 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using TGF.Game.Audio;
+using TGF.Game.Editor.Stage3;
 using TGF.Game.Presentation.Effects;
 using TGF.Game.Presentation.Input;
 using TGF.Game.Presentation.Runtime;
 using TGF.Game.Presentation.UI;
+using TGF.Game.Resource;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 
 namespace TGF.Game.Editor.Stage4
@@ -19,6 +23,7 @@ namespace TGF.Game.Editor.Stage4
         private const string ManifestPath =
             "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json";
         private const string ConfigDataPath = "Assets/Game/Content/ConfigPackage/Data";
+        private const string Stage4PresentationRoot = "Assets/Game/Content/UI/Stage4";
 
         [MenuItem("TGF/阶段4/验证表现层静态门禁")]
         public static void Validate()
@@ -36,7 +41,9 @@ namespace TGF.Game.Editor.Stage4
         {
             ValidatePackages();
             ValidateInputAsset();
+            ValidateAudioMixer();
             ValidateUiAssets();
+            ValidateContentPackagePrefabDependenciesOrThrow();
             ValidateConfigPackage();
             ValidateGeneratedHeaders();
             ValidateHotUpdateDeviceBoundary();
@@ -129,6 +136,22 @@ namespace TGF.Game.Editor.Stage4
             }
 
             settings.ValidateOrThrow();
+            UiPanelRegistration demoRegistration = settings.Panels
+                .Select(entry => entry.CreateRegistration())
+                .SingleOrDefault(entry => string.Equals(
+                    entry.Id.Value,
+                    "ui.stage4.demo",
+                    StringComparison.Ordinal));
+            if (demoRegistration == null
+                || !string.Equals(
+                    demoRegistration.PrefabAssetId.Value,
+                    Stage4AssetGenerator.DemoPanelContentAddress,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "阶段4演示 Panel 必须使用 ContentPackage 内的稳定资源地址。");
+            }
+
             UiRoot root = AssetDatabase.LoadAssetAtPath<UiRoot>(Stage4AssetGenerator.UiRootPrefabPath);
             if (root == null)
             {
@@ -148,10 +171,90 @@ namespace TGF.Game.Editor.Stage4
             bool hasPanel = demo != null
                 && demo.GetComponents<MonoBehaviour>().Any(component => component is IUiPanel);
             if (demo == null
+                || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(demo) != 0
                 || !hasPanel
                 || demo.GetComponent<ReusableListView>() == null)
             {
-                throw new InvalidOperationException("阶段4演示 Panel 缺少 IUiPanel 或复用列表组件。");
+                throw new InvalidOperationException(
+                    "阶段4演示 Panel 包含缺失脚本，或缺少 IUiPanel/复用列表组件。");
+            }
+        }
+
+        /// <summary>
+        /// 检测 ContentPackage 收集范围内的预制体是否直接序列化引用了其他独立包资源。
+        /// </summary>
+        internal static void ValidateContentPackagePrefabDependenciesOrThrow()
+        {
+            string[] contentRoots =
+            {
+                ResourcePackageCatalog.GetContentDirectory(ResourcePackageId.Content),
+                Stage4PresentationRoot,
+            };
+            string[] foreignPackageRoots = ResourcePackageCatalog.OrderedIds
+                .Where(id => id != ResourcePackageId.Content)
+                .Select(ResourcePackageCatalog.GetContentDirectory)
+                .Select(NormalizeAssetPath)
+                .ToArray();
+
+            string[] prefabPaths = contentRoots
+                .Where(AssetDatabase.IsValidFolder)
+                .SelectMany(root => AssetDatabase.FindAssets("t:Prefab", new[] { root }))
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(NormalizeAssetPath)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            foreach (string prefabPath in prefabPaths)
+            {
+                string[] dependencies = AssetDatabase.GetDependencies(prefabPath, false)
+                    .Select(NormalizeAssetPath)
+                    .Where(path => !string.Equals(path, prefabPath, StringComparison.Ordinal))
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .ToArray();
+                foreach (string dependency in dependencies)
+                {
+                    string ownerRoot = foreignPackageRoots.FirstOrDefault(root =>
+                        dependency.StartsWith(root + "/", StringComparison.Ordinal));
+                    if (ownerRoot == null)
+                    {
+                        continue;
+                    }
+
+                    throw new InvalidOperationException(
+                        $"ContentPackage 预制体禁止直接引用其他独立包资源："
+                        + $"{prefabPath} -> {dependency}（包根 {ownerRoot}）。");
+                }
+            }
+        }
+
+        private static string NormalizeAssetPath(string path)
+        {
+            return (path ?? string.Empty).Replace('\\', '/').TrimEnd('/');
+        }
+
+        private static void ValidateAudioMixer()
+        {
+            AudioMixer mixer = AssetDatabase.LoadAssetAtPath<AudioMixer>(
+                Stage4AssetGenerator.AudioMixerPath);
+            if (mixer == null)
+            {
+                throw new InvalidOperationException(
+                    $"阶段4 AudioMixer 不存在：{Stage4AssetGenerator.AudioMixerPath}。");
+            }
+
+            Stage4AudioMixerAssetUtility.ValidateOrThrow(mixer);
+            Stage3ResourceIdGenerator.ValidateGeneratedSource();
+            string expectedAddress = FrameworkAudioMixerContract.MixerAssetAddress;
+            string generatedSource = File.ReadAllText(
+                AbsoluteProjectPath(Stage3ResourceIdGenerator.OutputFilePath),
+                Encoding.UTF8);
+            if (!generatedSource.Contains(
+                    $"new AssetId(\"{expectedAddress}\")",
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"阶段4 AudioMixer 未进入强类型资源 ID：{expectedAddress}。");
             }
         }
 

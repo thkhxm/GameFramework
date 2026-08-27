@@ -66,6 +66,24 @@ namespace TGF.Game.Bootstrap
 
         public async UniTask InitializeAsync(IGameContext context, CancellationToken token)
         {
+            try
+            {
+                await InitializeCoreAsync(context, token);
+            }
+            catch (OperationCanceledException)
+            {
+                log.Warning("HotUpdate", "LoadCancelled", "热更新代码包加载被调用方取消。");
+                throw;
+            }
+            catch (Exception exception)
+            {
+                log.Error(exception, "HotUpdate", "LoadFailed");
+                throw;
+            }
+        }
+
+        private async UniTask InitializeCoreAsync(IGameContext context, CancellationToken token)
+        {
             token.ThrowIfCancellationRequested();
             if (IsInitialized)
             {
@@ -91,7 +109,7 @@ namespace TGF.Game.Bootstrap
                 await yooAssetResources.RollbackAsync(ResourcePackageId.Code, token);
                 log.Warning(
                     "HotUpdate",
-                    "CodePackageRollback",
+                    "CodePackageRollbackSucceeded",
                     "[STAGE3_CODE_HASH_ROLLBACK] 当前代码包校验失败，已切换上一稳定 CodePackage 并重新校验。");
                 descriptor = await LoadDescriptorAsync(token);
                 ValidateVersionCompatibility(descriptor);

@@ -2,6 +2,10 @@
   "name": "TGF.Game.Stage4.Editor",
   "rootNamespace": "TGF.Game.Editor.Stage4",
   "references": [
+    "TGF.Game.Audio.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Resource.AOT",
+    "TGF.Game.Stage3.Editor",
     "TGF.Game.Presentation.AOT",
     "TGF.Game.HotUpdate.ConfigGenerated",
     "Unity.Cinemachine",

@@ -42,6 +42,10 @@ namespace TGF.Game.Editor.Stage3
                 {
                     CreateLocalizationGroups(package, contentDirectory);
                 }
+                else if (id == ResourcePackageId.Content)
+                {
+                    CreateContentGroups(package, contentDirectory);
+                }
                 else
                 {
                     var group = AssetBundleCollectorSettingData.CreateGroup(package, "Main");
@@ -312,6 +316,47 @@ namespace TGF.Game.Editor.Stage3
                     group,
                     CreateCollector(directory, packageRoot, nameof(PackCollector), tag));
             }
+        }
+
+        /// <summary>
+        /// ContentPackage 除常规内容根外，还显式收集 Launcher 运行时打开的阶段4面板。
+        /// 该目录不迁移，避免破坏表现资产和字体引用的 GUID。
+        /// </summary>
+        private static void CreateContentGroups(
+            AssetBundleCollectorPackage package,
+            string packageRoot)
+        {
+            var mainGroup = AssetBundleCollectorSettingData.CreateGroup(package, "Main");
+            mainGroup.GroupDesc = "ContentPackage 确定性主收集组";
+            mainGroup.AssetTags = "stage3;ContentPackage";
+            AssetBundleCollectorSettingData.CreateCollector(
+                mainGroup,
+                CreateCollector(
+                    packageRoot,
+                    packageRoot,
+                    nameof(PackDirectory),
+                    "stage3;ContentPackage"));
+
+            const string presentationDirectory = "Assets/Game/Content/UI/Stage4";
+            const string presentationAddressRoot = "Assets/Game/Content";
+            if (!AssetDatabase.IsValidFolder(presentationDirectory))
+            {
+                throw new InvalidOperationException(
+                    $"ContentPackage 缺少阶段4运行时面板目录：{presentationDirectory}。");
+            }
+
+            var presentationGroup = AssetBundleCollectorSettingData.CreateGroup(
+                package,
+                "Presentation.Stage4");
+            presentationGroup.GroupDesc = "Launcher 热更新演示面板与依赖。";
+            presentationGroup.AssetTags = "stage3;ContentPackage;stage4.presentation";
+            AssetBundleCollectorSettingData.CreateCollector(
+                presentationGroup,
+                CreateCollector(
+                    presentationDirectory,
+                    presentationAddressRoot,
+                    nameof(PackDirectory),
+                    "stage3;ContentPackage;stage4.presentation"));
         }
 
         private static AssetBundleCollector CreateCollector(

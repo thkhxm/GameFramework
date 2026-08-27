@@ -58,6 +58,7 @@ namespace TGF.Game.Editor.Stage7
         public const double RelativeLimit = 12.0;
         public const double AbsoluteFloorMilliseconds = 250.0;
         public const string ReportPath = "Logs/Stage7/benchmark-report.json";
+        public const string SourceRevisionEnvironmentVariable = "TGF_SOURCE_REVISION";
 
         [MenuItem("TGF/阶段7/运行一万对象基准")]
         public static void RunFromMenu()
@@ -224,10 +225,12 @@ namespace TGF.Game.Editor.Stage7
             double[] jobsSamples,
             double[] managedSamples)
         {
+            string sourceRevision = ResolveSourceRevision();
             var report = new BenchmarkReport
             {
-                schemaVersion = "1",
+                schemaVersion = "2",
                 unityVersion = Application.unityVersion,
+                sourceRevision = sourceRevision,
                 burstVersion = "1.8.30",
                 collectionsVersion = "6.5.0",
                 burstEnabled = BurstCompiler.IsEnabled,
@@ -252,6 +255,61 @@ namespace TGF.Game.Editor.Stage7
             string path = Path.GetFullPath(Path.Combine(root, ReportPath));
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? root);
             File.WriteAllText(path, JsonUtility.ToJson(report, true), new UTF8Encoding(false));
+        }
+
+        private static string ResolveSourceRevision()
+        {
+            string root = Directory.GetParent(Application.dataPath)?.FullName
+                ?? throw new InvalidOperationException("无法解析 Unity 项目根目录。");
+            string headRevision = RunGit(root, "rev-parse", "--verify", "HEAD").Trim().ToLowerInvariant();
+            if (headRevision.Length != 40 || headRevision.Any(character => !Uri.IsHexDigit(character)))
+            {
+                throw new InvalidOperationException("阶段7基准无法取得四十位 Git HEAD 修订号。");
+            }
+
+            string requestedRevision = Environment.GetEnvironmentVariable(SourceRevisionEnvironmentVariable);
+            if (!string.IsNullOrWhiteSpace(requestedRevision) &&
+                !string.Equals(requestedRevision, headRevision, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"{SourceRevisionEnvironmentVariable} 与当前 Git HEAD 不一致：" +
+                    $"{requestedRevision} != {headRevision}。");
+            }
+
+            string status = RunGit(root, "status", "--porcelain", "--untracked-files=all");
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                throw new InvalidOperationException("阶段7编辑器基准只允许在干净 Git 工作区生成可发布证据。");
+            }
+
+            return headRevision;
+        }
+
+        private static string RunGit(string root, params string[] arguments)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "git",
+                Arguments = string.Join(" ", arguments),
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+
+            using Process process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("无法启动 Git 进程。");
+            string standardOutput = process.StandardOutput.ReadToEnd();
+            string standardError = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Git 命令执行失败，退出码 {process.ExitCode}：{standardError.Trim()}。");
+            }
+
+            return standardOutput;
         }
 
         private static double Median(double[] values)
@@ -282,6 +340,7 @@ namespace TGF.Game.Editor.Stage7
         {
             public string schemaVersion;
             public string unityVersion;
+            public string sourceRevision;
             public string burstVersion;
             public string collectionsVersion;
             public bool burstEnabled;

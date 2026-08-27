@@ -61,6 +61,15 @@ namespace TGF.Game.Tests.EditMode.Stage5
         }
 
         [Test]
+        public void MessagePackAOT冒烟探针必须执行源生成泛型往返()
+        {
+            SaveMessagePackAotSmokeResult result =
+                SaveMessagePackAotSmokeProbe.ValidateOrThrow();
+            Assert.That(result.SerializedLength, Is.GreaterThan(0));
+            Assert.That(result.Checksum, Is.EqualTo(0xcbf43926u));
+        }
+
+        [Test]
         public async Task WriteReadBackupRecoveryAndDeletePreserveOwnership()
         {
             var service = CreateService(1, new SaveMigrationRegistry());

@@ -1195,18 +1195,90 @@ namespace TGF.Game.Tests.EditMode.Stage3
             {
                 Log = log;
                 Resources = resources;
+                Config = new MinimalConfigService();
+                Time = new MinimalTimeService();
             }
 
             public ILogService Log { get; }
-            public ITimeService Time => null;
+            public ITimeService Time { get; }
             public IResourceService Resources { get; }
-            public IConfigService Config => null;
+            public IConfigService Config { get; }
             public INetworkService Network => null;
             public ISaveService Save => null;
             public IPlatformService Platform => null;
             public ILocalizationService Localization => null;
             public IAudioService Audio => null;
             public IPerformanceService Performance => null;
+        }
+
+        private sealed class MinimalConfigService : IConfigService
+        {
+            private readonly Dictionary<ConfigId, ConfigSnapshot> data;
+
+            public MinimalConfigService()
+            {
+                DataVersion = "1.0.0";
+                data = new Dictionary<ConfigId, ConfigSnapshot>
+                {
+                    [new ConfigId("game_tbconfigpackagemetadata")] = CreateSnapshot(
+                        "game_tbconfigpackagemetadata"),
+                    [new ConfigId("game_tbitemconfig")] = CreateSnapshot("game_tbitemconfig"),
+                    [new ConfigId("game_tbstarterloadout")] = CreateSnapshot("game_tbstarterloadout"),
+                };
+            }
+
+            public bool IsInitialized => true;
+
+            public string DataVersion { get; }
+
+            public UniTask InitializeAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.CompletedTask;
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.CompletedTask;
+            }
+
+            public UniTask<ConfigSnapshot> GetAsync(ConfigId id, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.FromResult(data[id]);
+            }
+
+            private ConfigSnapshot CreateSnapshot(string fileName)
+            {
+                string path = Path.Combine(
+                    Application.dataPath,
+                    "Game",
+                    "Content",
+                    "ConfigPackage",
+                    "Data",
+                    fileName + ".bytes");
+                var id = new ConfigId(fileName);
+                return new ConfigSnapshot(id, DataVersion, File.ReadAllBytes(path));
+            }
+        }
+
+        private sealed class MinimalTimeService : ITimeService
+        {
+            public DateTimeOffset UtcNow => new DateTimeOffset(
+                2026,
+                8,
+                27,
+                0,
+                0,
+                0,
+                TimeSpan.Zero);
+
+            public double RealtimeSinceStartup => 0d;
+
+            public float DeltaTime => 0f;
+
+            public float UnscaledDeltaTime => 0f;
         }
 
         private sealed class RecordingLogService : ILogService

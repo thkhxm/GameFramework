@@ -7,6 +7,7 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 /HybridCLRData/
+/TestResults/
 
 # Unity Test Runner 异常中断时遗留的随机初始化场景
 /Assets/InitTestScene*.unity

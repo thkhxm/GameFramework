@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <linker>
   <assembly fullname="Google.Protobuf">
     <type fullname="Google.Protobuf.ByteString" preserve="all" />
@@ -23,10 +23,23 @@
     <type fullname="TGF.Game.Contracts.FrameworkOperationException" preserve="all" />
   </assembly>
   <assembly fullname="TGF.Game.Foundation.AOT">
+    <type fullname="TGF.Game.Foundation.HotUpdateConfigCatalogSnapshot" preserve="all" />
+    <type fullname="TGF.Game.Foundation.HotUpdateListItemData" preserve="all" />
     <type fullname="TGF.Game.Foundation.IConfigService" preserve="all" />
     <type fullname="TGF.Game.Foundation.IGameContext" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateAnimationFacade" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateCameraFacade" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateConfigRefreshProbe" preserve="all" />
     <type fullname="TGF.Game.Foundation.IHotUpdateEntry" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateInputFacade" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateListDataSource" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdatePresentationBinder" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdatePresentationFacade" preserve="all" />
+    <type fullname="TGF.Game.Foundation.IHotUpdateUiFacade" preserve="all" />
+    <type fullname="TGF.Game.Foundation.ILocalizationService" preserve="all" />
     <type fullname="TGF.Game.Foundation.ILogService" preserve="all" />
+    <type fullname="TGF.Game.Foundation.INetworkService" preserve="all" />
+    <type fullname="TGF.Game.Foundation.ITimeService" preserve="all" />
   </assembly>
   <assembly fullname="TGF.Game.Network.Contracts.AOT">
     <type fullname="Framework.Network.Protocol.Generated.EchoRequest" preserve="all" />
@@ -38,25 +51,17 @@
     <type fullname="TGF.Game.Network.Contracts.TgfPushRoute" preserve="all" />
     <type fullname="TGF.Game.Network.Contracts.TgfRequestRoute" preserve="all" />
   </assembly>
-  <assembly fullname="TGF.Game.Presentation.AOT">
-    <type fullname="TGF.Game.Presentation.Input.IInputCommandSource" preserve="all" />
-    <type fullname="TGF.Game.Presentation.Input.MenuCommand" preserve="all" />
-    <type fullname="TGF.Game.Presentation.Input.MenuCommandType" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.IReusableListDataSource" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.IUIService" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.IUiPanel" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.ReusableListItemData" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.UiOpenContext" preserve="all" />
-    <type fullname="TGF.Game.Presentation.UI.UiPanelId" preserve="all" />
-  </assembly>
   <assembly fullname="UniTask">
+    <type fullname="Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder" preserve="all" />
     <type fullname="Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder`1" preserve="all" />
     <type fullname="Cysharp.Threading.Tasks.UniTask" preserve="all" />
+    <type fullname="Cysharp.Threading.Tasks.UniTask/Awaiter" preserve="all" />
     <type fullname="Cysharp.Threading.Tasks.UniTaskExtensions" preserve="all" />
     <type fullname="Cysharp.Threading.Tasks.UniTask`1" preserve="all" />
     <type fullname="Cysharp.Threading.Tasks.UniTask`1/Awaiter" preserve="all" />
   </assembly>
   <assembly fullname="mscorlib">
+    <type fullname="System.Action" preserve="all" />
     <type fullname="System.Action`1" preserve="all" />
     <type fullname="System.AggregateException" preserve="all" />
     <type fullname="System.ArgumentException" preserve="all" />
@@ -72,6 +77,7 @@
     <type fullname="System.Collections.Generic.IReadOnlyDictionary`2" preserve="all" />
     <type fullname="System.Collections.Generic.IReadOnlyList`1" preserve="all" />
     <type fullname="System.Collections.Generic.KeyNotFoundException" preserve="all" />
+    <type fullname="System.Collections.Generic.KeyValuePair`2" preserve="all" />
     <type fullname="System.Collections.Generic.List`1" preserve="all" />
     <type fullname="System.Collections.Generic.List`1/Enumerator" preserve="all" />
     <type fullname="System.Collections.IEnumerator" preserve="all" />
@@ -100,6 +106,7 @@
     <type fullname="System.Runtime.CompilerServices.IAsyncStateMachine" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.IsReadOnlyAttribute" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.RuntimeCompatibilityAttribute" preserve="all" />
+    <type fullname="System.Runtime.ExceptionServices.ExceptionDispatchInfo" preserve="all" />
     <type fullname="System.String" preserve="all" />
     <type fullname="System.StringComparer" preserve="all" />
     <type fullname="System.StringComparison" preserve="all" />

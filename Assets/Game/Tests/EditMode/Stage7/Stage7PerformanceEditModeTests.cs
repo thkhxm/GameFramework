@@ -55,6 +55,100 @@ namespace TGF.Game.Tests.EditMode.Stage7
         }
 
         [Test]
+        public async Task 已发布快照不得被后续帧或副本修改()
+        {
+            using var service = new JobsBurstPerformanceService();
+            await service.InitializeAsync(CancellationToken.None);
+            service.Submit(new SimulationCommandBatch(new[]
+            {
+                new SimulationCommand(1, SimulationCommandKind.SetPosition, 10f, 20f),
+            }));
+            service.Tick(1f / 60f);
+            SimulationSnapshot first = service.GetLatestSnapshot();
+
+            service.Submit(new SimulationCommandBatch(new[]
+            {
+                new SimulationCommand(1, SimulationCommandKind.AddPosition, 3f, 4f),
+            }));
+            service.Tick(1f / 60f);
+            SimulationSnapshot second = service.GetLatestSnapshot();
+            SimulationEntitySnapshot[] copied = first.CopyEntities();
+            copied[0] = new SimulationEntitySnapshot(99, 99f, 99f);
+
+            Assert.That(first.Sequence, Is.EqualTo(1));
+            Assert.That(first[0].EntityId, Is.EqualTo(1));
+            Assert.That(first[0].X, Is.EqualTo(10f));
+            Assert.That(first[0].Y, Is.EqualTo(20f));
+            Assert.That(second.Sequence, Is.EqualTo(2));
+            Assert.That(second[0].X, Is.EqualTo(13f));
+            Assert.That(second[0].Y, Is.EqualTo(24f));
+        }
+
+        [Test]
+        public async Task 同一发布序列重复读取应复用不可变快照且不分配()
+        {
+            using var service = new JobsBurstPerformanceService();
+            await service.InitializeAsync(CancellationToken.None);
+            service.Submit(CreateSetPositionBatch(10_000, descending: true));
+            service.Tick(1f / 60f);
+            SimulationSnapshot expected = service.GetLatestSnapshot();
+            Assert.That(service.GetLatestSnapshot(), Is.SameAs(expected));
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            SimulationSnapshot actual = null;
+            for (var index = 0; index < 1_000; index++)
+            {
+                actual = service.GetLatestSnapshot();
+            }
+
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            TestContext.Out.WriteLine(
+                $"[FRAMEWORK_STAGE7_SNAPSHOT_CACHE_ALLOCATION] 一千次重复读取分配 {allocatedBytes} 字节。");
+            Assert.That(actual, Is.SameAs(expected));
+            Assert.That(allocatedBytes, Is.LessThanOrEqualTo(256L));
+        }
+
+        [Test]
+        public async Task 三百帧真实热路径不得产生大规模托管分配()
+        {
+            const int measurementFrames = 300;
+            const long maximumAllocatedBytes = 32L * 1024L;
+            using var service = new JobsBurstPerformanceService();
+            await service.InitializeAsync(CancellationToken.None);
+            SimulationCommandBatch workload = CreateSetPositionBatch(10_000, descending: true);
+            for (var index = 0; index < 16; index++)
+            {
+                service.Submit(workload);
+                service.Tick(1f / 60f);
+            }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            JobsPerformanceDiagnostics diagnostics = default;
+            for (var index = 0; index < measurementFrames; index++)
+            {
+                service.Submit(workload);
+                service.Tick(1f / 60f);
+                diagnostics = service.Diagnostics;
+            }
+
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            TestContext.Out.WriteLine(
+                $"[FRAMEWORK_STAGE7_HOT_PATH_ALLOCATION] 三百帧热路径分配 {allocatedBytes} 字节。");
+            Assert.That(diagnostics.PublishedSequence, Is.EqualTo(16 + measurementFrames));
+            Assert.That(diagnostics.PublishedEntityCount, Is.EqualTo(10_000));
+            Assert.That(
+                allocatedBytes,
+                Is.LessThanOrEqualTo(maximumAllocatedBytes),
+                $"三百帧热路径分配 {allocatedBytes} 字节，超过严格门槛 {maximumAllocatedBytes} 字节。");
+        }
+
+        [Test]
         public async Task Jobs默认实现应与无Entities托管Fallback保持同一协议语义()
         {
             var commands = new SimulationCommandBatch(new[]
@@ -220,6 +314,37 @@ namespace TGF.Game.Tests.EditMode.Stage7
             Assert.That(outcome.SnapshotSha256, Has.Length.EqualTo(64));
             Assert.That(outcome.JobsMedianMilliseconds, Is.LessThanOrEqualTo(outcome.AllowedJobsMilliseconds));
             Assert.That(outcome.Passed, Is.True);
+        }
+
+        [Test]
+        public void WindowsPlayer采集控制器应公开稳定命令行与完成标记()
+        {
+            Assert.That(Stage7PlayerCaptureController.CaptureSwitch, Is.EqualTo("-tgfStage7Capture"));
+            Assert.That(Stage7PlayerCaptureController.OutputSwitch, Is.EqualTo("-tgfStage7Output"));
+            Assert.That(
+                Stage7PlayerCaptureController.AutoconnectProfilerSwitch,
+                Is.EqualTo("-tgfStage7AutoconnectProfiler"));
+            Assert.That(
+                Stage7PlayerCaptureController.ReadyLogMarker,
+                Is.EqualTo("[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]"));
+            Assert.That(
+                Stage7BenchmarkRunner.SourceRevisionEnvironmentVariable,
+                Is.EqualTo("TGF_SOURCE_REVISION"));
+        }
+
+        [Test]
+        public void WindowsPlayer原始Profiler协议应固定身份与帧标签()
+        {
+            Assert.That(Stage7ProfilerCaptureProtocol.SchemaVersion, Is.EqualTo(1));
+            Assert.That(Stage7ProfilerCaptureProtocol.SessionTag, Is.EqualTo(7101));
+            Assert.That(Stage7ProfilerCaptureProtocol.FrameTag, Is.EqualTo(7102));
+            Assert.That(Stage7ProfilerCaptureProtocol.StreamId, Is.Not.EqualTo(Guid.Empty));
+        }
+
+        [Test]
+        public void WindowsPlayer编辑器导入器应锁定内部API契约()
+        {
+            Assert.DoesNotThrow(Stage7PlayerEvidenceImporter.ValidateApiContract);
         }
 
         [Test]

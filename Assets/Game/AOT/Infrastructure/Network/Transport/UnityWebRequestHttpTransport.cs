@@ -7,25 +7,10 @@ using UnityEngine.Networking;
 
 namespace TGF.Game.Network.Transport
 {
-    public sealed class TgfHttpResponse
-    {
-        public TgfHttpResponse(long statusCode, byte[] body)
-        {
-            StatusCode = statusCode;
-            Body = body ?? Array.Empty<byte>();
-        }
-
-        public long StatusCode { get; }
-
-        public byte[] Body { get; }
-
-        public bool IsSuccessStatusCode => StatusCode >= 200 && StatusCode <= 299;
-    }
-
     /// <summary>
     /// UnityWebRequest 提供桌面、Android 与 WebGL 均可执行的 AOT HTTP 二进制传输。
     /// </summary>
-    public sealed class UnityWebRequestHttpTransport
+    public sealed class UnityWebRequestHttpTransport : ITgfHttpClient
     {
         private readonly ITgfNetworkLogSink log;
 
@@ -57,7 +42,7 @@ namespace TGF.Game.Network.Transport
                 request.uploadHandler = new UploadHandlerRaw(payload);
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/x-protobuf");
-                request.timeout = Math.Max(1, (int)Math.Ceiling(timeout.TotalSeconds));
+                request.timeout = Math.Max(2, (int)Math.Ceiling(timeout.TotalSeconds) + 1);
                 if (headers != null)
                 {
                     foreach (var header in headers)
@@ -73,17 +58,29 @@ namespace TGF.Game.Network.Transport
                 var completion = new TaskCompletionSource<bool>();
                 var operation = request.SendWebRequest();
                 operation.completed += _ => completion.TrySetResult(true);
-                using (cancellationToken.Register(() => completion.TrySetCanceled()))
+                using (var timeoutCancellation =
+                    CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
-                    try
+                    timeoutCancellation.CancelAfter(timeout);
+                    using (timeoutCancellation.Token.Register(() => completion.TrySetCanceled()))
                     {
-                        // 保留 Unity 同步上下文，确保后续 UnityWebRequest API 仍在主线程访问。
-                        await completion.Task;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        request.Abort();
-                        throw;
+                        try
+                        {
+                            // 保留 Unity 同步上下文，确保后续 UnityWebRequest API 仍在主线程访问。
+                            await completion.Task;
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            request.Abort();
+                            if (cancellationToken.IsCancellationRequested)
+                            {
+                                throw new TgfNetworkException(
+                                    TgfNetworkFailure.Cancelled("HTTP protobuf 请求已由调用方取消。"));
+                            }
+
+                            throw new TgfNetworkException(
+                                TgfNetworkFailure.Timeout("HTTP protobuf 请求超过固定超时。"));
+                        }
                     }
                 }
 
@@ -93,7 +90,7 @@ namespace TGF.Game.Network.Transport
                 {
                     var safeMessage = TgfLogRedactor.RedactSensitiveText(request.error ?? "HTTP 传输失败");
                     log.Warning("HTTP请求", safeMessage + "，端点=" + TgfLogRedactor.RedactEndpoint(endpoint));
-                    throw new InvalidOperationException(safeMessage);
+                    throw new TgfNetworkException(TgfNetworkFailure.Transport(safeMessage));
                 }
 
                 return new TgfHttpResponse(request.responseCode, request.downloadHandler.data);

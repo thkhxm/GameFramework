@@ -111,6 +111,32 @@ namespace TGF.Game.Tests.EditMode.Stage6
         }
 
         [Test]
+        public async Task 重复响应只能完成一次原请求且不得破坏会话()
+        {
+            var fixture = CreateConnectedFixture(bufferEcho: true);
+            using (fixture.Client)
+            {
+                await fixture.Client.ConnectAsync(CancellationToken.None);
+                var call = fixture.Client.CallAsync(
+                    TgfProtocolCatalog.GameEcho,
+                    new EchoRequest { RequestId = "duplicate", Payload = ByteString.CopyFromUtf8("唯一结果") },
+                    EchoResponse.Parser,
+                    TimeSpan.FromSeconds(1),
+                    CancellationToken.None);
+
+                await WaitUntilAsync(() => fixture.Server.BufferedEchoRequests.Count == 1, TimeSpan.FromSeconds(1));
+                FakeRequest request = fixture.Server.BufferedEchoRequests[0];
+                fixture.Server.RespondEcho(request);
+                fixture.Server.RespondEcho(request);
+
+                TgfCallResult<EchoResponse> result = await call;
+                Assert.That(result.IsSuccess, Is.True);
+                Assert.That(result.Value.RequestId, Is.EqualTo("duplicate"));
+                Assert.That(fixture.Client.State, Is.EqualTo(TgfNetworkSessionState.Connected));
+            }
+        }
+
+        [Test]
         public async Task 请求超时和调用方取消应产生不同分类()
         {
             var fixture = CreateConnectedFixture(bufferEcho: true);
@@ -165,6 +191,36 @@ namespace TGF.Game.Tests.EditMode.Stage6
                 Assert.That(fixture.Transport.ConnectCount, Is.EqualTo(2));
                 Assert.That(fixture.Server.AuthenticationResumeTokens.Count, Is.GreaterThanOrEqualTo(2));
                 Assert.That(fixture.Server.AuthenticationResumeTokens[1], Is.Not.Empty);
+            }
+        }
+
+        [Test]
+        public async Task 鉴权拒绝与重连耗尽都必须进入故障状态()
+        {
+            var authenticationTransport = new FakeTgfWebSocketTransport();
+            var authenticationServer = new ScriptedTgfServer(authenticationTransport)
+            {
+                AuthenticationErrorCode = TgfProtocolErrorCodes.AuthenticationFailed,
+            };
+            using (var authenticationClient = CreateClient(authenticationTransport))
+            {
+                var exception = Assert.ThrowsAsync<TgfNetworkException>(async () =>
+                    await authenticationClient.ConnectAsync(CancellationToken.None));
+                Assert.That(exception.Failure.Category, Is.EqualTo(TgfFailureCategory.Authentication));
+                Assert.That(authenticationClient.State, Is.EqualTo(TgfNetworkSessionState.Faulted));
+                Assert.That(authenticationServer.AuthenticationResumeTokens, Has.Count.EqualTo(1));
+            }
+
+            var reconnectFixture = CreateConnectedFixture(bufferEcho: false, reconnectAttempts: 2);
+            using (reconnectFixture.Client)
+            {
+                await reconnectFixture.Client.ConnectAsync(CancellationToken.None);
+                reconnectFixture.Transport.FailConnectionsAfterFirst = true;
+                reconnectFixture.Transport.Drop(new IOException("模拟无法恢复的网络切换"));
+                await WaitUntilAsync(
+                    () => reconnectFixture.Client.State == TgfNetworkSessionState.Faulted,
+                    TimeSpan.FromSeconds(1));
+                Assert.That(reconnectFixture.Transport.ConnectCount, Is.EqualTo(3));
             }
         }
 
@@ -355,12 +411,38 @@ namespace TGF.Game.Tests.EditMode.Stage6
                     TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatIntervalMilliseconds)));
                 Assert.That(result.Options.HeartbeatTimeout, Is.EqualTo(
                     TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatTimeoutMilliseconds)));
+                Assert.That(result.Service, Is.InstanceOf<ITgfHttpClient>());
             }
 
             var logText = string.Join("\n", log.Events.Select(value => value.Message));
             Assert.That(logText, Does.Not.Contain("command.example.invalid"));
             Assert.That(logText, Does.Not.Contain("environment.example.invalid"));
             Assert.That(logText, Does.Contain(TgfLogRedactor.RedactedEndpoint));
+        }
+
+        [Test]
+        public void HTTP边界必须拒绝非法端点并区分调用方取消()
+        {
+            var transport = new UnityWebRequestHttpTransport();
+            Assert.ThrowsAsync<ArgumentException>(async () => await transport.PostProtobufAsync(
+                new Uri("ftp://example.invalid/request"),
+                Array.Empty<byte>(),
+                null,
+                TimeSpan.FromSeconds(1),
+                CancellationToken.None));
+
+            using (var cancellation = new CancellationTokenSource())
+            {
+                cancellation.Cancel();
+                var exception = Assert.ThrowsAsync<TgfNetworkException>(async () =>
+                    await transport.PostProtobufAsync(
+                        new Uri("http://127.0.0.1:1/request"),
+                        Array.Empty<byte>(),
+                        null,
+                        TimeSpan.FromSeconds(5),
+                        cancellation.Token));
+                Assert.That(exception.Failure.Category, Is.EqualTo(TgfFailureCategory.Cancelled));
+            }
         }
 
         [Test]
@@ -626,6 +708,8 @@ namespace TGF.Game.Tests.EditMode.Stage6
 
             public bool BufferEcho { get; set; }
 
+            public int AuthenticationErrorCode { get; set; }
+
             public int HeartbeatRequestCount { get; private set; }
 
             public List<FakeRequest> BufferedEchoRequests { get; } = new List<FakeRequest>();
@@ -693,13 +777,20 @@ namespace TGF.Game.Tests.EditMode.Stage6
                         var authentication = AuthenticateRequest.Parser.ParseFrom(request.Payload);
                         AuthenticationResumeTokens.Add(authentication.ResumeToken);
                         authenticationCount++;
+                        var authenticationResult = AuthenticationErrorCode == 0
+                            ? Ok()
+                            : new Result
+                            {
+                                Code = (ErrorCode)AuthenticationErrorCode,
+                                Message = "测试鉴权被拒绝",
+                            };
                         Respond(request, new AuthenticateResponse
                         {
-                            Result = Ok(),
+                            Result = authenticationResult,
                             UserId = authentication.UserId,
                             ResumeToken = "内存恢复值-" + authenticationCount,
                             AuthenticatedUnixMs = 123456789L,
-                        });
+                        }, AuthenticationErrorCode);
                         break;
                     case "session.Heartbeat":
                         HeartbeatRequestCount++;
@@ -756,6 +847,8 @@ namespace TGF.Game.Tests.EditMode.Stage6
 
             public bool BlockEchoSend { get; set; }
 
+            public bool FailConnectionsAfterFirst { get; set; }
+
             public Func<FakeRequest, Task> RequestReceived { get; set; }
 
             public event Action<byte[]> BinaryMessageReceived;
@@ -770,6 +863,11 @@ namespace TGF.Game.Tests.EditMode.Stage6
                     throw new ObjectDisposedException(nameof(FakeTgfWebSocketTransport));
                 }
                 ConnectCount++;
+                if (FailConnectionsAfterFirst && ConnectCount > 1)
+                {
+                    State = TgfWebSocketTransportState.Closed;
+                    throw new IOException("模拟重连失败");
+                }
                 State = TgfWebSocketTransportState.Open;
                 return Task.CompletedTask;
             }

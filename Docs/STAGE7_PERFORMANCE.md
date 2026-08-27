@@ -19,6 +19,8 @@
 | Burst | `1.8.30` | `Packages/packages-lock.json` 与官方包 `package.json` | 默认启用 |
 | Collections | `6.5.0` | `Packages/packages-lock.json` 与 Unity 6.5 内置官方包 `package.json` | 提供 Native 容器 |
 | Test Framework | `1.7.0` | `Packages/manifest.json` | EditMode/PlayMode |
+| Memory Profiler | `1.1.12` | `Packages/packages-lock.json` 与包 `package.json` | Windows Player 三份真实 `.snap` 的采集与严格导入 |
+| Profile Analyzer | `1.4.0` | `Packages/packages-lock.json` 与包 `package.json` | 从真实 `.raw` 生成 `.pdata` 并分析多帧 CPU/GC |
 | A* Pathfinding Project Pro | 要求 `5.4.6`，资产缺失 | 框架指南与官方稳定版变更记录 | `availability=false` |
 | Entities | 未安装、未解析 | `manifest.json` 与 `packages-lock.json` | 默认关闭 |
 
@@ -27,6 +29,8 @@
 - [Burst 1.8 官方手册](https://docs.unity3d.com/Packages/com.unity.burst@1.8/manual/index.html)
 - [Unity 6.5 C# Job System 手册](https://docs.unity3d.com/6000.5/Documentation/Manual/job-system.html)
 - [Unity 6.5 Profiler 手册](https://docs.unity3d.com/6000.5/Documentation/Manual/Profiler.html)
+- [Memory Profiler 1.1 官方手册](https://docs.unity3d.com/Packages/com.unity.memoryprofiler@1.1/manual/index.html)
+- [Profile Analyzer 1.4.0 官方手册](https://docs.unity3d.com/Packages/com.unity.performance.profile-analyzer@1.4/manual/index.html)
 - [A* Pathfinding Project 官方稳定版变更记录](https://arongranberg.com/astar/documentation/stable/changelog.html)
 
 本仓库没有合法 A* Pro 文件，因此适配门禁不读取插件类型、不使用动态反射探测，也不会伪造
@@ -166,7 +170,8 @@ FlowField 从共享目标反向计算积分代价，再为每个可达单元格�
 菜单 `TGF/阶段7/运行一万对象基准` 或 CLI 方法
 `TGF.Game.Editor.Stage7.Stage7BenchmarkRunner.RunForCli` 生成
 `Logs/Stage7/benchmark-report.json`。报告包含固定种子、对象数、预热次数、每轮采样、两侧中位数、
-快照哈希、包版本和 Burst 开关。
+快照哈希、包版本、Burst 开关和当前四十位 Git 修订号。生成报告前必须保持 Git 工作区干净；
+最终目标 Player 指标必须与该基准来自同一修订号。
 
 门禁不是硬编码“必须小于若干毫秒”的不稳定指标。它要求：
 
@@ -261,3 +266,66 @@ TGF.Game.Editor.Stage7.Stage7StaticValidator.ValidateForCli
 
 Editor 证据只用于确定性与明显退化门禁；Windows、Android、iOS 与 WebGL 的目标 Player 数据仍须
 按 `Docs/PERFORMANCE_AOT.md` 归档真实原始文件，未取得时保持“未采样”而不声称通过。
+
+### 11.1 Windows IL2CPP Player 采集闭环
+
+Windows 的目标 Player 验收由 `Stage7PlayerCaptureController` 与
+`Stage7PlayerEvidenceImporter` 组成。控制器只在 Windows Development Player 收到
+`-tgfStage7Capture` 时创建，拒绝 Editor、其他平台、非 Development Build 或未声明
+Autoconnect Profiler 的运行。它将：
+
+1. 把 Unity 原始 Profiler 写入 `stage7-player.raw`；
+2. 用真实 `JobsBurstPerformanceService` 连续执行固定一万对象工作负载，至少 300 帧预热后采样 300 帧，
+   避免 Bootstrap、YooAsset 与启动渲染的噪声混入稳态；
+3. 对每个测量帧用 `Profiler.EmitFrameMetaData` 写入不可重复的采集身份与连续序号；导入端只接受
+   同一身份的 `0..299` 原始帧索引连续区间，绝不以 `Time.frameCount` 推断 Profiler 帧；
+4. 依次以 `.tmpsnap` 写入稳态、峰值、服务 Shutdown 后的三份 `.snap`，每一次必须由 Memory
+   Profiler 回调确认后原子改名；请求前若 Player 已连接 Editor 则直接失败，防止快照流向 Editor；
+5. 为每份快照写入采集身份、构建配置、构建号和 Git 修订的 Memory Profiler 元数据；
+6. 停止二进制日志后等待原始文件长度稳定，再写入 Player 实际设备、系统、Unity 版本、构建配置、
+   Git 修订、帧范围和采集时间元数据；
+7. 成功时才写 `[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]` 并退出。
+
+编辑器导入器严格锁定 `com.unity.memoryprofiler` `1.1.12` 与
+`com.unity.performance.profile-analyzer` `1.4.0`。它反射调用固定版本的
+`ProfilerDriver.LoadProfile`、`RawFrameDataView.GetFrameMetaData`、`ProfilerWindowInterface.PullFromProfiler`、
+`ProfileData.Save`/`ProfileData.Load`、
+`FileReader.Open`、`CachedSnapshot.PostProcess` 和 `AllMemorySummaryModelBuilder.Build`：任意方法、
+字段、包版本、会话身份、线程数据、快照读取或帧范围不匹配都失败。Worker 指标只取 Job.Worker 中
+`ApplySimulationCommandsJob` 与 `CopyHashMapToStatesJob` 两个必需 Stage7 Job 每帧耗时的最大值，
+并在 JSON 中保留两个中位数分项；不会把整个 Job.Worker 根时间冒充工作负载时间。导入器绝不从文本日志、Editor 基准或
+人工填写的数值推导目标 Player 指标。
+
+本轮 Windows Development 工程验收基线在采样前固定如下。它只适用于本机 Windows 目标 Player，
+不是其他平台的产品性能预算；执行入口允许以显式更严格参数覆盖，但禁止在结果失败后放宽。
+
+| 指标 | 固定基线 |
+|---|---:|
+| 主线程中位数 | `<= 16.667 ms` |
+| 渲染线程中位数 | `<= 16.667 ms` |
+| Stage7 Worker 中位数 | `<= 4.0 ms` |
+| 稳态 GC Alloc | `<= 1024 bytes/frame` |
+| Native 峰值 | `<= 1500000000 bytes` |
+| Shutdown 后 Native | `<= 1000000000 bytes` |
+
+执行入口如下；未提供预算参数时使用上表基线：
+
+```powershell
+pwsh -File Tools/Stage7/Invoke-Stage7WindowsPlayerCapture.ps1 `
+  -PlayerPath Builds/Development/Windows/TGFFramework.exe `
+  -BuildProfile development-windows `
+  -BuildReportPath Artifacts/BuildReports/development-windows.json
+```
+
+采集 Player 必须由构建入口在 `TGF_CONNECT_PROFILER=1` 时生成；该设置会让
+`FrameworkBuildCommand` 添加 `BuildOptions.ConnectWithProfiler`。普通 Development Player 不满足
+这一前置条件，不能把命令行参数本身当作已经连接 Profiler 的证明。编排会读取构建报告并严格要求
+`profileId`、`connectWithProfiler=true`、`sourceRevision` 与当前 HEAD 相同，`buildNumber`、
+`buildManifestSha256` 已存在，且报告中的
+`actualOutputPath`（兼容现有 `outputPath`）精确等于传入 Player；字段缺失或任一身份不匹配即失败。
+
+该编排不会传入 `-nographics`，以确保能分析真实 Render Thread；它只接受具备同名 `_Data` 目录的
+Windows Player，采集文件必须新建于
+`Artifacts/Stage7/Windows/<时间戳>/`，并生成 `.raw`、`.pdata`、三份 `.snap`、
+`target-metrics.json`、`analysis-summary.json` 和最终 `performance-evidence.json`。没有由
+实际 Player 生成的上述文件时，Windows 目标性能仍为“未采样”。

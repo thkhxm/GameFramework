@@ -122,8 +122,8 @@ namespace TGF.Game.Bootstrap
                 identityProvider);
             var config = new YooAssetConfigService(
                 resources,
-                identity.ConfigVersion,
-                identity.ConfigContentSha256);
+                identity,
+                identityProvider);
             var platform = new UnityPlatformService(log, identity.Channel);
             var networkResult = TgfRuntimeNetworkFactory.CreateFromProcess(
                 identity,

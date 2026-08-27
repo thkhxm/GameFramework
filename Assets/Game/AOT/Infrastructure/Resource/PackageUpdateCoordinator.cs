@@ -23,7 +23,7 @@ namespace TGF.Game.Resource
         public string Version { get; }
     }
 
-    public interface IPackageUpdateBackend
+    internal interface IPackageUpdateBackend
     {
         string GetActiveVersion(ResourcePackageId packageId);
 
@@ -71,21 +71,130 @@ namespace TGF.Game.Resource
     }
 
     /// <summary>
+    /// Resource 程序集内部的 ConfigPackage 与 ContentPackage 事务还原点。
+    /// </summary>
+    internal sealed class ConfigContentResourceTransactionContext
+    {
+        internal ConfigContentResourceTransactionContext(
+            string configPackageVersion,
+            string contentPackageVersion,
+            string targetConfigPackageVersion,
+            string targetContentPackageVersion,
+            string baselineResourceIdentityVersion,
+            PackageVersionLedgerTransactionSnapshot ledgerSnapshot)
+        {
+            ConfigPackageVersion = configPackageVersion ?? string.Empty;
+            ContentPackageVersion = contentPackageVersion ?? string.Empty;
+            TargetConfigPackageVersion = targetConfigPackageVersion ?? string.Empty;
+            TargetContentPackageVersion = targetContentPackageVersion ?? string.Empty;
+            BaselineResourceIdentityVersion = baselineResourceIdentityVersion ?? string.Empty;
+            LedgerSnapshot = ledgerSnapshot ?? throw new ArgumentNullException(nameof(ledgerSnapshot));
+        }
+
+        internal string ConfigPackageVersion { get; }
+
+        internal string ContentPackageVersion { get; }
+
+        internal string TargetConfigPackageVersion { get; }
+
+        internal string TargetContentPackageVersion { get; }
+
+        internal string BaselineResourceIdentityVersion { get; }
+
+        internal PackageVersionLedgerTransactionSnapshot LedgerSnapshot { get; }
+
+        internal string ResourceIdentityVersion { get; set; }
+    }
+
+    /// <summary>
+    /// 不向程序集外暴露的受控事务主机。它在同一资源写门禁内覆盖激活、配置校验与精确恢复。
+    /// </summary>
+    internal interface IConfigContentPackageTransactionHost : IConfigPackageActivationVerifier
+    {
+        UniTask<T> ExecuteConfigContentTransactionAsync<T>(
+            IReadOnlyList<PackageUpdateRequest> requests,
+            Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                captureConfigBaselineAsync,
+            Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask<T>>
+                validateAndPublishAsync,
+            Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                restoreConfigBaselineAsync,
+            CancellationToken token);
+    }
+
+    /// <summary>
+    /// 在等待资源写门禁之前拒绝嵌套的 ConfigPackage 与 ContentPackage 事务。
+    /// 若先等待同一门禁，身份回调等同步重入路径可能造成自我等待。
+    /// </summary>
+    internal sealed class ConfigContentTransactionReentrancyGuard
+    {
+        private readonly AsyncLocal<int> currentContextDepth = new AsyncLocal<int>();
+        private int active;
+
+        internal bool IsActive => Volatile.Read(ref active) == 1;
+
+        internal bool IsEnteredByCurrentContext => currentContextDepth.Value > 0;
+
+        internal IDisposable Enter()
+        {
+            if (IsEnteredByCurrentContext)
+            {
+                throw new InvalidOperationException(
+                    "ConfigPackage 与 ContentPackage 事务在同一异步上下文中发生重入。"
+                    + "拒绝等待自身持有的资源写门禁。");
+            }
+
+            if (Interlocked.CompareExchange(ref active, 1, 0) != 0)
+            {
+                throw new InvalidOperationException(
+                    "ConfigPackage 与 ContentPackage 事务发生重入，拒绝等待自身持有的资源写门禁。");
+            }
+
+            currentContextDepth.Value = 1;
+            return new Lease(this);
+        }
+
+        private void Exit()
+        {
+            currentContextDepth.Value = 0;
+            Interlocked.Exchange(ref active, 0);
+        }
+
+        private sealed class Lease : IDisposable
+        {
+            private ConfigContentTransactionReentrancyGuard owner;
+
+            internal Lease(ConfigContentTransactionReentrancyGuard owner)
+            {
+                this.owner = owner ?? throw new ArgumentNullException(nameof(owner));
+            }
+
+            public void Dispose()
+            {
+                ConfigContentTransactionReentrancyGuard current = Interlocked.Exchange(
+                    ref owner,
+                    null);
+                current?.Exit();
+            }
+        }
+    }
+
+    /// <summary>
     /// 在资源服务全局写门禁内完成整组清单切换与下载校验，再一次性提交版本指针。
     /// 任一失败会恢复全部已切换清单，业务加载不会观察到中间组合。
     /// </summary>
-    public sealed class PackageUpdateCoordinator
+    internal sealed class PackageUpdateCoordinator
     {
         private readonly IPackageUpdateBackend backend;
         private readonly PackageVersionLedger ledger;
 
-        public PackageUpdateCoordinator(IPackageUpdateBackend backend, PackageVersionLedger ledger)
+        internal PackageUpdateCoordinator(IPackageUpdateBackend backend, PackageVersionLedger ledger)
         {
             this.backend = backend ?? throw new ArgumentNullException(nameof(backend));
             this.ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         }
 
-        public async UniTask<PackageUpdateResult> UpdateAtomicAsync(
+        internal async UniTask<PackageUpdateResult> UpdateAtomicAsync(
             IReadOnlyList<PackageUpdateRequest> requests,
             IProgress<float> progress,
             CancellationToken token)
@@ -166,7 +275,7 @@ namespace TGF.Game.Resource
             }
         }
 
-        public async UniTask RollbackAsync(ResourcePackageId id, CancellationToken token)
+        internal async UniTask RollbackAsync(ResourcePackageId id, CancellationToken token)
         {
             var version = ledger.RequireRollbackVersion(id);
             var baseline = backend.GetActiveVersion(id);

@@ -22,11 +22,29 @@ namespace TGF.Game.Performance.Jobs
             bool hasScheduledWork,
             long publishedSequence,
             long canceledWorkCount)
+            : this(
+                persistentContainerCount,
+                pendingBatchCount,
+                hasScheduledWork,
+                publishedSequence,
+                0,
+                canceledWorkCount)
+        {
+        }
+
+        public JobsPerformanceDiagnostics(
+            int persistentContainerCount,
+            int pendingBatchCount,
+            bool hasScheduledWork,
+            long publishedSequence,
+            int publishedEntityCount,
+            long canceledWorkCount)
         {
             PersistentContainerCount = persistentContainerCount;
             PendingBatchCount = pendingBatchCount;
             HasScheduledWork = hasScheduledWork;
             PublishedSequence = publishedSequence;
+            PublishedEntityCount = publishedEntityCount;
             CanceledWorkCount = canceledWorkCount;
         }
 
@@ -37,6 +55,8 @@ namespace TGF.Game.Performance.Jobs
         public bool HasScheduledWork { get; }
 
         public long PublishedSequence { get; }
+
+        public int PublishedEntityCount { get; }
 
         public long CanceledWorkCount { get; }
     }
@@ -60,6 +80,7 @@ namespace TGF.Game.Performance.Jobs
         private bool hasActiveJob;
         private bool disposed;
         private long sequence;
+        private int publishedEntityCount;
         private long canceledWorkCount;
 
         public bool EntitiesEnabled => false;
@@ -77,6 +98,7 @@ namespace TGF.Game.Performance.Jobs
                         pending.Count,
                         hasActiveJob,
                         sequence,
+                        publishedEntityCount,
                         canceledWorkCount);
                 }
             }
@@ -113,7 +135,7 @@ namespace TGF.Game.Performance.Jobs
             lock (syncRoot)
             {
                 EnsureInitialized("Performance.Submit");
-                pending.Enqueue(new SimulationCommandBatch(commands.CopyCommands()));
+                pending.Enqueue(commands);
             }
         }
 
@@ -175,7 +197,23 @@ namespace TGF.Game.Performance.Jobs
             lock (syncRoot)
             {
                 EnsureInitialized("Performance.GetLatestSnapshot");
-                return new SimulationSnapshot(latest.Sequence, latest.CopyEntities());
+                if (latest != null && latest.Sequence == sequence)
+                {
+                    return latest;
+                }
+
+                var entities = new SimulationEntitySnapshot[orderedStates.Length];
+                for (var index = 0; index < orderedStates.Length; index++)
+                {
+                    NativeSimulationState state = orderedStates[index];
+                    entities[index] = new SimulationEntitySnapshot(
+                        state.EntityId,
+                        state.Position.x,
+                        state.Position.y);
+                }
+
+                latest = SimulationSnapshot.CreateFromOwnedArray(sequence, entities);
+                return latest;
             }
         }
 
@@ -206,6 +244,7 @@ namespace TGF.Game.Performance.Jobs
                 }
 
                 sequence = 0;
+                publishedEntityCount = 0;
                 latest = new SimulationSnapshot(0, Array.Empty<SimulationEntitySnapshot>());
             }
         }
@@ -303,17 +342,9 @@ namespace TGF.Game.Performance.Jobs
                 hasActiveJob = true;
                 CompleteActiveJob();
 
-                var entities = new SimulationEntitySnapshot[orderedStates.Length];
-                for (var index = 0; index < orderedStates.Length; index++)
-                {
-                    NativeSimulationState state = orderedStates[index];
-                    entities[index] = new SimulationEntitySnapshot(
-                        state.EntityId,
-                        state.Position.x,
-                        state.Position.y);
-                }
-
-                latest = new SimulationSnapshot(++sequence, entities);
+                sequence++;
+                publishedEntityCount = orderedStates.Length;
+                latest = null;
             }
             finally
             {
@@ -366,6 +397,7 @@ namespace TGF.Game.Performance.Jobs
 
             latest = new SimulationSnapshot(0, Array.Empty<SimulationEntitySnapshot>());
             sequence = 0;
+            publishedEntityCount = 0;
             IsInitialized = false;
         }
 

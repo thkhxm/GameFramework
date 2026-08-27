@@ -2,7 +2,11 @@
   "name": "TGF.Game.Tests.PlayMode.Stage4",
   "rootNamespace": "TGF.Game.Tests.PlayMode.Stage4",
   "references": [
+    "TGF.Game.Audio.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
     "TGF.Game.Presentation.AOT",
+    "TGF.Game.Resource.AOT",
     "UniTask",
     "Unity.InputSystem",
     "Unity.InputSystem.TestFramework",

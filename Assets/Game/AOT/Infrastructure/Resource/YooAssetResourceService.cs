@@ -15,7 +15,9 @@ namespace TGF.Game.Resource
     /// <summary>
     /// YooAsset 2.3.19 的六包资源服务。业务层只能持有框架租约，不能取得 YooAsset 句柄。
     /// </summary>
-    public sealed class YooAssetResourceService : IResourceService, IPackageUpdateBackend
+    public sealed class YooAssetResourceService :
+        IResourceService,
+        IConfigPackageActivationVerifier
     {
         private readonly Dictionary<ResourcePackageId, ResourcePackage> packages =
             new Dictionary<ResourcePackageId, ResourcePackage>();
@@ -31,8 +33,13 @@ namespace TGF.Game.Resource
         private readonly ILogService log;
         private readonly IBuildIdentityProvider identityProvider;
         private readonly PackageUpdateCoordinator updateCoordinator;
+        private readonly IConfigContentPackageTransactionHost
+            configContentTransactionHost;
         private readonly SemaphoreSlim packageMutationGate = new SemaphoreSlim(1, 1);
         private readonly SemaphoreSlim lifecycleGate = new SemaphoreSlim(1, 1);
+        private readonly ConfigContentTransactionReentrancyGuard
+            configContentTransactionReentrancyGuard =
+                new ConfigContentTransactionReentrancyGuard();
         private bool ownsYooAssets;
         private bool isShuttingDown;
         private bool isFaulted;
@@ -47,7 +54,10 @@ namespace TGF.Game.Resource
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
             this.log = log ?? throw new ArgumentNullException(nameof(log));
             this.identityProvider = identityProvider;
-            updateCoordinator = new PackageUpdateCoordinator(this, settings.VersionLedger);
+            updateCoordinator = new PackageUpdateCoordinator(
+                new PackageUpdateBackend(this),
+                settings.VersionLedger);
+            configContentTransactionHost = new ConfigContentTransactionHostAdapter(this);
         }
 
         public bool IsInitialized { get; private set; }
@@ -58,7 +68,24 @@ namespace TGF.Game.Resource
 
         public int PendingSceneReleaseCount => pendingSceneReleaseCount;
 
-        public PackageVersionLedger VersionLedger => settings.VersionLedger;
+        /// <summary>
+        /// 仅用于读取当前与上一稳定版本，程序集外不能取得账本写入能力。
+        /// </summary>
+        public IPackageVersionReader VersionLedger => settings.VersionLedger;
+
+        internal IBuildIdentityProvider IdentityProvider => identityProvider;
+
+        internal ILogService Log => log;
+
+        internal IConfigContentPackageTransactionHost ConfigContentTransactionHost =>
+            configContentTransactionHost;
+
+        public string GetActivePackageVersion(ResourcePackageId packageId)
+        {
+            return activePackageVersions.TryGetValue(packageId, out var version)
+                ? version
+                : string.Empty;
+        }
 
         public async UniTask InitializeAsync(CancellationToken token)
         {
@@ -146,8 +173,23 @@ namespace TGF.Game.Resource
                     exception);
             }
 
+            return await LoadAssetCoreAsync<T>(id, location, token, false);
+        }
+
+        private async UniTask<AssetLease<T>> LoadAssetCoreAsync<T>(
+            AssetId id,
+            ResourceLocation location,
+            CancellationToken token,
+            bool packageMutationGateAlreadyHeld)
+            where T : UnityEngine.Object
+        {
+            token.ThrowIfCancellationRequested();
             AssetHandle handle;
-            await packageMutationGate.WaitAsync(token);
+            if (!packageMutationGateAlreadyHeld)
+            {
+                await packageMutationGate.WaitAsync(token);
+            }
+
             try
             {
                 EnsureInitialized("Resource.LoadAsset");
@@ -156,7 +198,10 @@ namespace TGF.Game.Resource
             }
             finally
             {
-                packageMutationGate.Release();
+                if (!packageMutationGateAlreadyHeld)
+                {
+                    packageMutationGate.Release();
+                }
             }
             try
             {
@@ -258,29 +303,32 @@ namespace TGF.Game.Resource
             CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+
+            ResourcePackageId id;
+            try
+            {
+                id = ResourcePackageCatalog.ParsePackageName(plan.PackageName);
+            }
+            catch (ArgumentException exception)
+            {
+                throw ResourceFailure(
+                    "Resource.Download",
+                    FrameworkErrorCode.InvalidArgument,
+                    exception.Message,
+                    exception);
+            }
+
+            EnsureOrdinaryPackageMutationAllowed(id, "Resource.Download");
+            EnsureNoConfigContentTransactionReentrancy("Resource.Download");
             EnsureInitialized("Resource.Download");
             await packageMutationGate.WaitAsync(token);
             try
             {
                 EnsureInitialized("Resource.Download");
-                if (plan == null)
-                {
-                    throw new ArgumentNullException(nameof(plan));
-                }
-
-                ResourcePackageId id;
-                try
-                {
-                    id = ResourcePackageCatalog.ParsePackageName(plan.PackageName);
-                }
-                catch (ArgumentException exception)
-                {
-                    throw ResourceFailure(
-                        "Resource.Download",
-                        FrameworkErrorCode.InvalidArgument,
-                        exception.Message,
-                        exception);
-                }
 
                 if (string.IsNullOrWhiteSpace(plan.Version))
                 {
@@ -328,13 +376,88 @@ namespace TGF.Game.Resource
                     throw;
                 }
             }
+            catch (OperationCanceledException)
+            {
+                log.Warning(
+                    "Resource.Update",
+                    "DownloadCancelled",
+                    $"资源下载被调用方取消；package={plan?.PackageName ?? string.Empty}；version={plan?.Version ?? string.Empty}。");
+                throw;
+            }
+            catch (Exception exception)
+            {
+                log.Error(
+                    exception,
+                    "Resource.Update",
+                    "DownloadFailed",
+                    plan?.PackageName ?? string.Empty);
+                throw;
+            }
             finally
             {
                 packageMutationGate.Release();
             }
         }
 
-        public async UniTask<PackageUpdateResult> UpdateAtomicAsync(
+        public UniTask<PackageUpdateResult> UpdateAtomicAsync(
+            IReadOnlyList<PackageUpdateRequest> requests,
+            IProgress<float> progress,
+            CancellationToken token)
+        {
+            EnsureOrdinaryPackageRequestsAllowed(requests, "Resource.UpdateAtomic");
+            EnsureNoConfigContentTransactionReentrancy("Resource.UpdateAtomic");
+            return UpdateAtomicCoreAsync(requests, progress, token);
+        }
+
+        /// <summary>
+        /// ConfigPackage 必须经由配置与普通资源组合事务切换，不能由一般资源 API 单独激活。
+        /// 此方法仅供同程序集测试验证公共入口的拒绝规则。
+        /// </summary>
+        internal static void EnsureOrdinaryPackageMutationAllowed(
+            ResourcePackageId packageId,
+            string operation)
+        {
+            if (packageId != ResourcePackageId.Config)
+            {
+                return;
+            }
+
+            throw ResourceFailure(
+                operation,
+                FrameworkErrorCode.InvalidArgument,
+                "ConfigPackage 不允许通过一般资源更新、下载或回滚入口操作；必须使用配置与普通资源组合事务。");
+        }
+
+        internal static void EnsureOrdinaryPackageRequestsAllowed(
+            IReadOnlyList<PackageUpdateRequest> requests,
+            string operation)
+        {
+            if (requests == null)
+            {
+                return;
+            }
+
+            for (var index = 0; index < requests.Count; index++)
+            {
+                EnsureOrdinaryPackageMutationAllowed(requests[index].PackageId, operation);
+            }
+        }
+
+        private void EnsureNoConfigContentTransactionReentrancy(string operation)
+        {
+            if (!configContentTransactionReentrancyGuard.IsEnteredByCurrentContext)
+            {
+                return;
+            }
+
+            throw ResourceFailure(
+                operation,
+                FrameworkErrorCode.LifecycleFailure,
+                "配置与内容事务的同步身份回调不允许重入一般资源写操作；"
+                + "已在等待全局资源门禁前拒绝，避免自我死锁。");
+        }
+
+        private async UniTask<PackageUpdateResult> UpdateAtomicCoreAsync(
             IReadOnlyList<PackageUpdateRequest> requests,
             IProgress<float> progress,
             CancellationToken token)
@@ -348,17 +471,30 @@ namespace TGF.Game.Resource
                 if (result.Succeeded)
                 {
                     UpdateIdentityFromLedgerIfComplete();
+
+                    log.Information(
+                        "Resource.Update",
+                        "AtomicUpdateSucceeded",
+                        $"六包原子更新完成；requestCount={requests?.Count ?? 0}。");
                     return result;
                 }
 
                 if (result.RolledBack)
                 {
+                    log.Warning(
+                        "Resource.Update",
+                        "AtomicUpdateRolledBack",
+                        $"六包原子更新失败并已回滚；package={result.FailedPackage}。");
                     return result;
                 }
 
                 if (await TryActivateCompleteFallbackAsync(CancellationToken.None))
                 {
                     UpdateIdentityFromLedgerIfComplete();
+                    log.Warning(
+                        "Resource.Update",
+                        "AtomicUpdateFallbackActivated",
+                        $"六包原子更新失败，已激活完整回退组合；package={result.FailedPackage}。");
                     return PackageUpdateResult.Failed(
                         result.FailedPackage ?? ResourcePackageCatalog.OrderedIds[0],
                         true,
@@ -381,8 +517,294 @@ namespace TGF.Game.Resource
             }
         }
 
+        private async UniTask<T> ExecuteConfigContentTransactionAsync<T>(
+                IReadOnlyList<PackageUpdateRequest> requests,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                    captureConfigBaselineAsync,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask<T>>
+                    validateAndPublishAsync,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                    restoreConfigBaselineAsync,
+                CancellationToken token)
+        {
+            if (captureConfigBaselineAsync == null)
+            {
+                throw new ArgumentNullException(nameof(captureConfigBaselineAsync));
+            }
+
+            if (validateAndPublishAsync == null)
+            {
+                throw new ArgumentNullException(nameof(validateAndPublishAsync));
+            }
+
+            if (restoreConfigBaselineAsync == null)
+            {
+                throw new ArgumentNullException(nameof(restoreConfigBaselineAsync));
+            }
+
+            token.ThrowIfCancellationRequested();
+            ConfigContentResourceTransactionContext baseline = null;
+            var configBaselineCaptured = false;
+            IDisposable transactionLease = configContentTransactionReentrancyGuard.Enter();
+            var mutationGateAcquired = false;
+            try
+            {
+                await packageMutationGate.WaitAsync(token);
+                mutationGateAcquired = true;
+
+                EnsureInitialized("Resource.ConfigContentTransaction");
+                baseline = CaptureConfigContentTransactionBaseline(requests);
+                await captureConfigBaselineAsync(baseline, token);
+                configBaselineCaptured = true;
+
+                PackageUpdateResult update = await updateCoordinator.UpdateAtomicAsync(
+                    requests,
+                    null,
+                    token);
+                if (!update.Succeeded)
+                {
+                    throw new InvalidOperationException(
+                        "ConfigPackage 与 ContentPackage 原子激活失败。",
+                        update.Failure);
+                }
+
+                VerifyConfigContentActiveVersions(
+                    baseline.TargetConfigPackageVersion,
+                    baseline.TargetContentPackageVersion,
+                    "远端资源包激活后");
+                baseline.ResourceIdentityVersion = GetResourceIdentityVersionFromLedger();
+                if (string.IsNullOrWhiteSpace(baseline.ResourceIdentityVersion))
+                {
+                    throw new InvalidOperationException(
+                        "ConfigPackage 与 ContentPackage 已激活，但资源账本无法计算完整身份版本。");
+                }
+
+                return await validateAndPublishAsync(baseline, token);
+            }
+            catch (Exception exception)
+            {
+                Exception resourceRestoreFailure = null;
+                Exception configRestoreFailure = null;
+                if (baseline != null)
+                {
+                    try
+                    {
+                        await RestoreConfigContentTransactionBaselineAsync(baseline);
+                    }
+                    catch (Exception restoreException)
+                    {
+                        resourceRestoreFailure = restoreException;
+                    }
+
+                    if (configBaselineCaptured)
+                    {
+                        try
+                        {
+                            await restoreConfigBaselineAsync(baseline, CancellationToken.None);
+                        }
+                        catch (Exception restoreException)
+                        {
+                            configRestoreFailure = restoreException;
+                        }
+                    }
+                }
+
+                if (resourceRestoreFailure != null || configRestoreFailure != null)
+                {
+                    var failures = new List<Exception> { exception };
+                    if (resourceRestoreFailure != null)
+                    {
+                        failures.Add(resourceRestoreFailure);
+                    }
+
+                    if (configRestoreFailure != null)
+                    {
+                        failures.Add(configRestoreFailure);
+                    }
+
+                    EnterFaultedState(
+                        new AggregateException(failures),
+                        "Resource.ConfigContentTransaction",
+                        "ConfigPackage 与 ContentPackage 事务失败且无法恢复精确起点。");
+                    throw new AggregateException(
+                        "ConfigPackage 与 ContentPackage 事务失败，且无法恢复精确起点。",
+                        failures);
+                }
+
+                log.Warning(
+                    "Resource.ConfigContentTransaction",
+                    "ConfigContentTransactionRolledBack",
+                    "ConfigPackage 与 ContentPackage 事务被拒绝，资源清单、账本与配置快照已恢复到事务起点。");
+
+                throw;
+            }
+            finally
+            {
+                if (mutationGateAcquired)
+                {
+                    packageMutationGate.Release();
+                }
+
+                transactionLease.Dispose();
+            }
+        }
+
+        internal async UniTask<AssetLease<TextAsset>>
+            LoadConfigAssetDuringConfigContentTransactionAsync(
+                AssetId id,
+                CancellationToken token)
+        {
+            if (!configContentTransactionReentrancyGuard.IsEnteredByCurrentContext)
+            {
+                throw new InvalidOperationException(
+                    "ConfigPackage 内部读取只能在已持有全局资源写门禁的事务中执行。");
+            }
+
+            ResourceLocation location = ResourcePackageCatalog.Route(id);
+            if (location.PackageId != ResourcePackageId.Config)
+            {
+                throw new InvalidOperationException("配置事务期间只允许读取 ConfigPackage。");
+            }
+
+            return await LoadAssetCoreAsync<TextAsset>(id, location, token, true);
+        }
+
+        private ConfigContentResourceTransactionContext
+            CaptureConfigContentTransactionBaseline(
+                IReadOnlyList<PackageUpdateRequest> requests)
+        {
+            if (requests == null || requests.Count != 2)
+            {
+                throw new ArgumentException(
+                    "ConfigPackage 与 ContentPackage 事务必须且只能包含两个更新请求。",
+                    nameof(requests));
+            }
+
+            string targetConfigVersion = null;
+            string targetContentVersion = null;
+            for (var index = 0; index < requests.Count; index++)
+            {
+                PackageUpdateRequest request = requests[index];
+                if (request.PackageId == ResourcePackageId.Config
+                    && targetConfigVersion == null)
+                {
+                    targetConfigVersion = request.Version;
+                    continue;
+                }
+
+                if (request.PackageId == ResourcePackageId.Content
+                    && targetContentVersion == null)
+                {
+                    targetContentVersion = request.Version;
+                    continue;
+                }
+
+                throw new ArgumentException(
+                    "ConfigPackage 与 ContentPackage 事务请求包含重复或无关资源包。",
+                    nameof(requests));
+            }
+
+            if (string.IsNullOrWhiteSpace(targetConfigVersion)
+                || string.IsNullOrWhiteSpace(targetContentVersion))
+            {
+                throw new ArgumentException(
+                    "ConfigPackage 与 ContentPackage 事务缺少目标版本。",
+                    nameof(requests));
+            }
+
+            string baselineResourceIdentityVersion = GetResourceIdentityVersionFromLedger();
+            if (string.IsNullOrWhiteSpace(baselineResourceIdentityVersion))
+            {
+                throw new InvalidOperationException(
+                    "ConfigPackage 与 ContentPackage 事务起点缺少完整资源账本身份。");
+            }
+
+            return new ConfigContentResourceTransactionContext(
+                RequireActivePackageVersion(ResourcePackageId.Config),
+                RequireActivePackageVersion(ResourcePackageId.Content),
+                targetConfigVersion,
+                targetContentVersion,
+                baselineResourceIdentityVersion,
+                settings.VersionLedger.CaptureTransactionSnapshot());
+        }
+
+        private async UniTask RestoreConfigContentTransactionBaselineAsync(
+            ConfigContentResourceTransactionContext baseline)
+        {
+            Exception manifestRestoreFailure = null;
+            try
+            {
+                await ActivateManifestAsync(
+                    ResourcePackageId.Content,
+                    baseline.ContentPackageVersion,
+                    CancellationToken.None);
+                await ActivateManifestAsync(
+                    ResourcePackageId.Config,
+                    baseline.ConfigPackageVersion,
+                    CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                manifestRestoreFailure = exception;
+            }
+
+            Exception ledgerRestoreFailure = null;
+            try
+            {
+                settings.VersionLedger.RestoreTransactionSnapshot(baseline.LedgerSnapshot);
+            }
+            catch (Exception exception)
+            {
+                ledgerRestoreFailure = exception;
+            }
+
+            if (manifestRestoreFailure != null || ledgerRestoreFailure != null)
+            {
+                var failures = new List<Exception>();
+                if (manifestRestoreFailure != null)
+                {
+                    failures.Add(manifestRestoreFailure);
+                }
+
+                if (ledgerRestoreFailure != null)
+                {
+                    failures.Add(ledgerRestoreFailure);
+                }
+
+                throw new AggregateException(
+                    "ConfigPackage 与 ContentPackage 事务无法精确恢复资源清单或账本。",
+                    failures);
+            }
+
+            VerifyConfigContentActiveVersions(
+                baseline.ConfigPackageVersion,
+                baseline.ContentPackageVersion,
+                "事务回滚后");
+        }
+
+        private void VerifyConfigContentActiveVersions(
+            string configPackageVersion,
+            string contentPackageVersion,
+            string phase)
+        {
+            if (!string.Equals(
+                    GetActivePackageVersion(ResourcePackageId.Config),
+                    configPackageVersion,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    GetActivePackageVersion(ResourcePackageId.Content),
+                    contentPackageVersion,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    phase + " ConfigPackage 或 ContentPackage 的活动清单版本不一致。");
+            }
+        }
+
         public async UniTask RollbackAsync(ResourcePackageId id, CancellationToken token)
         {
+            EnsureOrdinaryPackageMutationAllowed(id, "Resource.Rollback");
+            EnsureNoConfigContentTransactionReentrancy("Resource.Rollback");
             EnsureInitialized("Resource.Rollback");
             await packageMutationGate.WaitAsync(token);
             try
@@ -392,9 +814,19 @@ namespace TGF.Game.Resource
                 {
                     await updateCoordinator.RollbackAsync(id, token);
                     UpdateIdentityFromLedgerIfComplete();
+                    var active = settings.VersionLedger.Get(id);
+                    log.Information(
+                        "Resource.Update",
+                        "RollbackSucceeded",
+                        $"资源包显式回滚完成；package={id}；version={active.currentVersion}。");
                 }
                 catch (Exception exception)
                 {
+                    log.Error(
+                        exception,
+                        "Resource.Update",
+                        "RollbackFailed",
+                        id.ToString());
                     if (await TryActivateCompleteFallbackAsync(CancellationToken.None))
                     {
                         UpdateIdentityFromLedgerIfComplete();
@@ -533,29 +965,6 @@ namespace TGF.Game.Resource
                 isShuttingDown = false;
                 lifecycleGate.Release();
             }
-        }
-
-        async UniTask IPackageUpdateBackend.ActivateManifestAsync(
-            ResourcePackageId packageId,
-            string version,
-            CancellationToken token)
-        {
-            await ActivateManifestAsync(packageId, version, token);
-        }
-
-        string IPackageUpdateBackend.GetActiveVersion(ResourcePackageId packageId)
-        {
-            return activePackageVersions.TryGetValue(packageId, out var version)
-                ? version
-                : string.Empty;
-        }
-
-        async UniTask IPackageUpdateBackend.DownloadAndVerifyAsync(
-            ResourcePackageId packageId,
-            IProgress<float> progress,
-            CancellationToken token)
-        {
-            await DownloadPackageAsync(packageId, null, progress, token);
         }
 
         private async UniTask InitializePackageAsync(ResourcePackageId id, CancellationToken token)
@@ -814,6 +1223,15 @@ namespace TGF.Game.Resource
                 return;
             }
 
+            string version = GetResourceIdentityVersionFromLedger();
+            if (!string.IsNullOrWhiteSpace(version))
+            {
+                UpdateResourceIdentity(version);
+            }
+        }
+
+        private string GetResourceIdentityVersionFromLedger()
+        {
             var versions = new string[ResourcePackageCatalog.OrderedIds.Count];
             for (var index = 0; index < ResourcePackageCatalog.OrderedIds.Count; index++)
             {
@@ -822,7 +1240,7 @@ namespace TGF.Game.Resource
                     .currentVersion;
                 if (string.IsNullOrWhiteSpace(versions[index]))
                 {
-                    return;
+                    return string.Empty;
                 }
             }
 
@@ -835,8 +1253,7 @@ namespace TGF.Game.Resource
 
             if (allEqual)
             {
-                UpdateResourceIdentity(first);
-                return;
+                return first;
             }
 
             var canonical = new StringBuilder(256);
@@ -849,7 +1266,7 @@ namespace TGF.Game.Resource
             }
 
             var aggregate = Sha256Utility.Compute(Encoding.UTF8.GetBytes(canonical.ToString()));
-            UpdateResourceIdentity("mixed-" + aggregate.Substring(0, 24));
+            return "mixed-" + aggregate.Substring(0, 24);
         }
 
         private void UpdateResourceIdentity(string version)
@@ -1202,6 +1619,77 @@ namespace TGF.Game.Resource
             return inner == null
                 ? new FrameworkOperationException(operation, failure)
                 : new FrameworkOperationException(operation, failure, inner);
+        }
+
+        /// <summary>
+        /// 仅在 Resource 程序集内把清单切换能力交给更新协调器，外部无法取得此适配器。
+        /// </summary>
+        private sealed class PackageUpdateBackend : IPackageUpdateBackend
+        {
+            private readonly YooAssetResourceService owner;
+
+            public PackageUpdateBackend(YooAssetResourceService owner)
+            {
+                this.owner = owner ?? throw new ArgumentNullException(nameof(owner));
+            }
+
+            public string GetActiveVersion(ResourcePackageId packageId)
+            {
+                return owner.GetActivePackageVersion(packageId);
+            }
+
+            public async UniTask ActivateManifestAsync(
+                ResourcePackageId packageId,
+                string version,
+                CancellationToken token)
+            {
+                await owner.ActivateManifestAsync(packageId, version, token);
+            }
+
+            public async UniTask DownloadAndVerifyAsync(
+                ResourcePackageId packageId,
+                IProgress<float> progress,
+                CancellationToken token)
+            {
+                await owner.DownloadPackageAsync(packageId, null, progress, token);
+            }
+        }
+
+        /// <summary>
+        /// 仅在 Resource 程序集内把长事务入口交给受控协调器，避免公开类型直接实现内部事务接口。
+        /// </summary>
+        private sealed class ConfigContentTransactionHostAdapter :
+            IConfigContentPackageTransactionHost
+        {
+            private readonly YooAssetResourceService owner;
+
+            public ConfigContentTransactionHostAdapter(YooAssetResourceService owner)
+            {
+                this.owner = owner ?? throw new ArgumentNullException(nameof(owner));
+            }
+
+            public string GetActivePackageVersion(ResourcePackageId packageId)
+            {
+                return owner.GetActivePackageVersion(packageId);
+            }
+
+            public async UniTask<T> ExecuteConfigContentTransactionAsync<T>(
+                IReadOnlyList<PackageUpdateRequest> requests,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                    captureConfigBaselineAsync,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask<T>>
+                    validateAndPublishAsync,
+                Func<ConfigContentResourceTransactionContext, CancellationToken, UniTask>
+                    restoreConfigBaselineAsync,
+                CancellationToken token)
+            {
+                return await owner.ExecuteConfigContentTransactionAsync(
+                    requests,
+                    captureConfigBaselineAsync,
+                    validateAndPublishAsync,
+                    restoreConfigBaselineAsync,
+                    token);
+            }
         }
 
         private readonly struct AssetLeaseRecord

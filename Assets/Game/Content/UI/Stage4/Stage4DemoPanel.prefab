@@ -151,7 +151,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.UI.ReusableListView
   scrollRect: {fileID: 3465031519574079060}
   content: {fileID: 670415066359325760}
-  itemTemplate: {fileID: 6731597601878879907}
+  itemTemplate: {fileID: 5673667004915858186}
   itemHeight: 72
   extraBuffer: 2
 --- !u!1 &1182989200117333882
@@ -201,7 +201,7 @@ GameObject:
   - component: {fileID: 4811817196469794498}
   - component: {fileID: 9219099306899577649}
   - component: {fileID: 8277808409794708188}
-  - component: {fileID: 6731597601878879907}
+  - component: {fileID: 5673667004915858186}
   m_Layer: 0
   m_Name: ItemTemplate
   m_TagString: Untagged
@@ -268,7 +268,7 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &6731597601878879907
+--- !u!114 &5673667004915858186
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -277,7 +277,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 3194603510838222376}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 179004fca9063df49b56e185d19ce6e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.UI.ReusableListItemView
   primaryLabel: {fileID: 8677342719928767333}
@@ -439,8 +439,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u914D\u7F6E\u8BE6\u60C5"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 0}
+  m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -576,8 +576,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u9053\u5177"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 0}
+  m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -713,8 +713,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u9636\u6BB5 4 \xB7 \u914D\u7F6E\u4E0E\u8868\u73B0\u5C42"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 0}
+  m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

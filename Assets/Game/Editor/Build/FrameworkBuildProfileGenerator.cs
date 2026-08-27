@@ -111,7 +111,7 @@ namespace TGF.Game.Editor.Build
             EditorUtility.SetDirty(profile);
         }
 
-        private static InstalledPlatformInfo ResolveInstalledPlatform(
+        internal static InstalledPlatformInfo ResolveInstalledPlatform(
             FrameworkBuildTarget target,
             IReadOnlyList<InstalledPlatformInfo> installed)
         {
@@ -134,7 +134,7 @@ namespace TGF.Game.Editor.Build
                 $"{target} 匹配到多个 BuildProfile 平台：{string.Join(", ", matches.Select(platform => platform.displayName))}。");
         }
 
-        private static bool MatchesTarget(FrameworkBuildTarget target, string displayName)
+        internal static bool MatchesTarget(FrameworkBuildTarget target, string displayName)
         {
             if (string.IsNullOrWhiteSpace(displayName))
             {

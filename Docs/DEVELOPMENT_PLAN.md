@@ -2,134 +2,113 @@
 
 ## 1. 项目目标
 
-本项目以 Unity `6000.5.10f1` 为固定编辑器基线，构建一套面向中小型至中大型 2D 游戏的长期维护框架。最终结果必须同时满足以下目标：
+本项目以 Unity `6000.5.10f1` 为固定编辑器基线，构建一套面向中小型至中大型 2D 游戏的长期维护框架。最终结果必须同时满足：
 
 1. 以 IL2CPP 和稳定 AOT 层承载启动、资源、平台、网络传输、存档、日志与性能内核。
 2. 以 HybridCLR 提供可控的业务代码热更新，以 YooAsset 提供独立的资源、配置和代码包更新。
-3. 以 GameObject/MonoBehaviour 和纯 C# 作为默认开发主线，只在性能证据支持时迁移计算到 Jobs/Burst。
+3. 以 GameObject/MonoBehaviour 和纯 C# 为默认开发主线，只在性能证据支持时把批量计算迁移到 Jobs/Burst。
 4. 保持 HotUpdate 到 AOT 的单向依赖，禁止 AOT 引用 HotUpdate 具体类型。
-5. Entities 默认关闭；只有明确需求和性能报告同时成立时，才建立独立 AOT World。
-6. 所有阶段均提供可运行结果、自动验证、中文文档和可追踪的 Git 提交。
+5. Entities 默认关闭；只有明确需求、性能证据、官方版本核验和专用 ADR 同时成立时，才建立独立 AOT World。
+6. 所有阶段提供可运行结果、自动验证、中文文档、可追踪提交和可回滚产物。
 
-## 2. 当前已确认基线
+目标不会因授权资产、设备或平台环境缺失而缩小。外部条件不足时保留完整验收项并明确阻塞，不以替代品冒充通过。
+
+## 2. 已确认基线
 
 核验日期：2026-08-27。
 
-| 项目 | 当前结果 | 规划影响 |
-|---|---|---|
-| Unity CLI | `1.0.0-beta.5`，本机可执行 | 官方仍标记为实验性；脚本必须以本机 `--help` 和结构化输出为准 |
-| Unity Editor | `6000.5.10f1`，路径已确认 | 与指南评估基线一致，作为首个锁定版本 |
-| 已安装平台模块 | Windows、Android、WebGL | 先在本机完成这三个目标的基础验证；iOS 保留为跨平台门禁 |
-| 项目模板 | Universal 2D `6.1.5` | 作为 URP 2D 项目种子，避免手工拼装渲染基线 |
-| 当前仓库 | 已生成 Universal 2D 最小项目并完成首次无界面编译 | 继续完成阶段 0 依赖与目标平台验证，再进入大规模框架代码生成 |
+| 项目 | 当前结果 | 约束 |
+| --- | --- | --- |
+| Unity CLI | `1.0.0-beta.5`，本机可执行 | 官方仍标记为实验性；入口校验精确版本并使用结构化退出码 |
+| Unity Editor | `6000.5.10f1` | 所有 Profile、包和生成物以该完整补丁版本为基线 |
+| 平台模块 | Windows IL2CPP、Android + SDK/NDK/JDK、WebGL、iOS Build Support | Windows 可构建四个 Unity 目标；iOS 最终签名/设备门禁必须转入 macOS/Xcode |
+| 项目模板 | Universal 2D `6.1.5` | 仅作为 URP 2D 种子；实际包版本以 manifest/lock 为准 |
+| 性能工具 | Memory Profiler `1.1.12`、Profile Analyzer `1.4.0` | manifest/lock 已精确一致；Editor 导入、目标采样和证据仍须分别核验 |
 
 完整依赖状态见 [VERSION_MATRIX.md](VERSION_MATRIX.md)。
 
 ## 3. 不可降级的架构门禁
 
 - AOT 程序集不得引用 `TGF.Game.HotUpdate.*`。
-- HotUpdate 程序集不得引用 `Unity.Entities`、`Unity.Entities.Graphics`、`Unity.Burst`、`Unity.Jobs`、`Unity.Collections` 或 `TGF.Game.Performance.Entities.AOT`。
-- HotUpdate 与性能层之间只交换普通命令、DTO 和只读快照，不暴露 `Entity`、`World`、原生容器或 `JobHandle`。
-- 不引入第三方 DI 容器；所有服务只在 Composition Root 中显式装配。
-- YooAsset 是唯一主资源系统，不并行引入 Addressables。
-- 新框架异步 API 统一使用 UniTask，并要求取消、错误分类和生命周期收口。
-- 所有第三方依赖在接入前必须确认准确版本、官方来源、安装方式与兼容限制。
-- 付费资产未提供时只能记录合法接入步骤和阻塞状态，不得伪造、替代或重新分发。
+- HotUpdate 程序集不得引用 Entities、Burst、Jobs、Collections、Mathematics 或性能实现程序集。
+- HotUpdate 与性能层只交换普通命令、DTO 和只读快照，不暴露 `Entity`、`World`、原生容器或 `JobHandle`。
+- 不引入第三方 DI 容器；所有服务只在 `BootstrapCompositionRoot` 显式装配。
+- YooAsset 是唯一主资源系统；Localization 的间接 Addressables 依赖不授权业务直接使用 Addressables。
+- 新框架异步 API 使用 UniTask，并覆盖取消、错误分类和生命周期收口。
+- Build Profile 编译符号、运行时 `BuildManifest.json` 和实际平台必须三方一致；任何漂移都 fail closed。
+- 所有第三方依赖先确认准确版本、官方来源、安装方式与兼容限制。
+- 付费资产未提供时只保留合法接入门禁和阻塞状态，不伪造、替换或重新分发。
 
-## 4. 阶段规划与完成定义
+## 4. 阶段目标与当前实现
 
-### 阶段 0：兼容性矩阵
+下表的“已落地”只描述仓库实现，不替代本轮最终运行证据。测试数量、Player 构建和冒烟结论必须从 `Artifacts/` 与 `Logs/` 读取。
 
-目标：在生成框架代码前，证明固定版本组合可安装、可编译、可生成、可构建。
+| 阶段 | 完成定义 | 当前实现 | 尚需本轮或外部证据 |
+| --- | --- | --- | --- |
+| 0 兼容矩阵 | 固定版本可安装、编译、生成、构建 | Editor/CLI/模块、包清单、锁定脚本和官方来源记录已建立 | 四目标 IL2CPP 与平台冒烟；授权资产门禁 |
+| 1 项目骨架 | Bootstrap → Launcher、asmdef、项目设置、架构扫描 | URP 2D、Input、TMP、两个永久场景、架构 fail-closed 扫描已落地 | 纳入最终全量回归 |
+| 2 AOT 基础 | Contracts、Foundation、GameContext、日志、状态机、组合根 | 服务生命周期、错误分类、结构化身份和显式装配已落地 | 纳入最终全量回归与 Player 启动 |
+| 3 资源/热更新 | 六包、Generate All、元数据、下载、版本、回滚 | 六个真实 HotUpdate 程序集、六个 YooAsset 包、CodePackage、账本和回滚已落地 | 四目标 Generate All/SBP；同一 Player v1/v2 代码替换 |
+| 4 配置/表现 | Luban、UI、输入、摄像机、动画、Tween 边界 | Luban 确定性生成、uGUI/TMP Panel、Input、Cinemachine、2D Animation 和内置表现 Tween 已落地 | DOTween Pro/Core 合法资产接入仍受阻塞 |
+| 5 存档/本地化 | AOT 安全存档、迁移、原子写入、语言表、伪本地化 | MessagePack 源生成、CRC、临时文件/备份恢复、两版迁移、YooAsset StringTable 与 Noto Sans SC 门禁已落地 | 纳入最终全量回归与 IL2CPP 裁剪验证 |
+| 6 TGF 网络 | 契约生成、AOT HTTP/WebSocket、HotUpdate handler | TGF `v2.2.0` 契约、Google.Protobuf、桌面/Android/WebGL 传输、真实运行时工厂和明确未配置分支已落地 | 真实参考服联调和各 Player 平台链接验证 |
+| 7 Jobs/Burst | 性能 Facade、真实批量样例、可复现报告 | 默认 Jobs/Burst 服务、空间查询、确定性快照和严格性能证据脚本已落地 | Editor 基准与真实目标设备 Profiler/Memory/Profile Analyzer 数据 |
+| 8 可选 Entities | 默认关闭且不改变 HotUpdate 协议 | 独立受 define 约束的 AOT 边界和关闭门禁已落地；内置 Grid A*/FlowField 提供默认寻路 | A* Pro 合法资产受阻塞；Entities 未满足启用前提，按设计不安装 |
+| 9 CI/发布 | 干净生成、测试、构建、冒烟、归档、回滚 | 六 Profile、双清单、完整构建入口、四平台冒烟脚本、矩阵 CI、LFS 和逐文件哈希归档已落地 | 执行全部目标并保存最终证据；外部设备门禁按平台完成 |
 
-交付物：
+## 5. 发布准备与运行时身份
 
-- `Docs/VERSION_MATRIX.md`。
-- Universal 2D 最小项目及固定的 `Packages/manifest.json`、`Packages/packages-lock.json`。
-- Unity、CLI、官方包和第三方依赖的官方来源记录。
-- Windows、Android、WebGL 的基础构建记录；iOS 的 macOS 构建门禁和执行环境说明。
-- HybridCLR Generate/All、YooAsset Editor/Player、IL2CPP 冒烟验证记录。
-- DOTween Pro 与 A* Pro 的授权资产可用性记录。
+一次发布使用唯一 `PackageVersion`，顺序固定为：
 
-退出条件：所有必选项均为“通过”；任何失败项都有可复现证据、替代版本建议和明确决策，不得静默换版。
+```text
+HybridCLR Generate All
+→ 生成 BuildManifest
+→ 生成 CodePackage 与六包 YooAsset SBP
+→ 交叉校验版本/摘要
+→ 构建 IL2CPP Player
+→ 执行平台冒烟
+→ 归档 Player、包、清单、报告和日志
+```
 
-### 阶段 1：项目骨架
+`BuildManifest.json` 同时进入 BootstrapPackage 与 StreamingAssets。Player 在创建日志服务前读取并校验清单，再按 Profile 选择 Offline、Host 或 Web 资源模式，按 Development/Production 选择服务器环境，并把构建、资源、代码、配置和协议组合写入日志与崩溃身份。TGF 端点解析优先级为命令行、进程环境、BuildManifest；合法端点创建真实客户端，缺失端点只允许得到明确的未配置网络服务。
 
-目标：建立可打开、可编译、可从 Bootstrap 进入 Launcher 的最小框架。
+详细流程见 [BUILD.md](../BUILD.md)、[RESOURCE_PIPELINE.md](RESOURCE_PIPELINE.md) 与 [HOT_UPDATE.md](HOT_UPDATE.md)。
 
-交付物：目录、命名空间、asmdef、URP 2D、Input System、TMP、项目设置、Git/LFS、Bootstrap/Launcher 场景、架构依赖扫描器和 `ProjectSettingsBaseline.md`。
+## 6. 目标平台策略
 
-退出条件：Editor 无编译错误；Bootstrap 能进入 Launcher；运行时代码全部位于 asmdef；依赖扫描负向测试通过。
+- Windows：首个完整 IL2CPP、同一 Player 代码替换和本机启动冒烟主线。
+- Android：生成 Development APK 与 Release AAB；最终冒烟必须在显式选择的已授权物理设备执行。
+- WebGL：独立 Web 资源模式、浏览器 WebSocket `.jslib`、本地 HTTP 和 Playwright/Chromium 冒烟。
+- iOS：Windows 生成并静态校验 Xcode 工程；macOS/Xcode 完成签名编译、真实设备冒烟和性能采样。
 
-### 阶段 2：AOT 基础设施
+## 7. 提交与质量策略
 
-目标：完成 Contracts、Foundation、GameContext、日志、时间、轻量状态机和显式 Composition Root。
+每个可核验阶段在相关编译、测试、生成物和目标门禁通过后创建中文 Git 提交，再继续下一阶段。阶段内允许提交独立可复核的基础设施，但不得用占位、模拟成功或降低阈值代替交付。
 
-退出条件：核心服务可在无 HotUpdate 具体程序集引用的情况下启动、关闭并由 EditMode 测试覆盖。
-
-### 阶段 3：资源与热更新链路
-
-目标：打通 YooAsset 包管理与 HybridCLR 代码加载、补充元数据、版本校验、下载、重试和回滚。
-
-退出条件：真实 IL2CPP Player 在不重建 Player 的前提下加载更新后的 CodePackage；错误版本组合会被拒绝；所有 Handle/Lease 有可验证释放路径。
-
-### 阶段 4：配置、UI 和表现
-
-目标：接入 Luban、uGUI/TMP Panel、Input、Cinemachine、2D Animation 和合法提供的 DOTween Pro。
-
-退出条件：配置可重复生成且工作区干净；Panel 生命周期、输入命令化、摄像机适配和动画释放均有测试。
-
-### 阶段 5：存档与本地化
-
-目标：实现 MessagePack AOT 安全存档、schema 迁移、原子写入、Localization 表与伪本地化。
-
-退出条件：至少两版 schema 往返迁移通过；损坏存档可恢复；默认语言离线可用；伪本地化检查可执行。
-
-### 阶段 6：TGF 网络集成
-
-目标：基于服务端真实契约生成 DTO、消息号、错误码和协议清单，并实现 AOT HTTP/WebSocket 与 HotUpdate handler 分层。
-
-退出条件：握手、鉴权、心跳、超时、取消、乱序、重连、非法帧和版本不兼容测试通过。
-
-### 阶段 7：Jobs/Burst 性能层
-
-目标：建立 Performance Contracts/Facade，并实现一个真实可测的批量计算样例。
-
-退出条件：性能基线报告可复现；HotUpdate DLL 依赖扫描确认不包含 Burst、Jobs、Collections 或 Entities。
-
-### 阶段 8：可选 Entities AOT
-
-目标：仅在用户明确需求与阶段 7 性能证据同时成立时，增加可关闭、可替换的独立 Entities World。
-
-退出条件：关闭 Entities 后无需修改 HotUpdate 协议即可编译运行；启用与关闭两种路径均通过测试。
-
-### 阶段 9：CI、文档与总验收
-
-目标：完成干净环境中的生成、测试、IL2CPP、资源构建、产物归档、发布与故障排查链路。
-
-退出条件：指南全部验收项通过，交付清单完整，关键架构决策都有 ADR，CI 产物可追踪且可回滚。
-
-## 5. 目标平台策略
-
-- Windows：本机首个完整 IL2CPP 冒烟与开发主线。
-- Android：本机完成开发/发布 Profile、IL2CPP 构建和设备冒烟。
-- WebGL：本机完成构建，并单独验证线程、文件系统、包体和热更新限制。
-- iOS：保持最终验收范围不变；在 macOS/Xcode 执行环境完成最终构建与设备验证，Windows 只负责可共享的代码和配置检查。
-
-## 6. 提交与质量策略
-
-每个阶段只在满足退出条件后标记完成并创建中文 Git 提交。阶段内允许提交可独立复核的基础设施或验证证据，但不得用“临时实现”“演示占位”代替阶段交付。每次阶段提交前至少执行：
+阶段提交前至少执行：
 
 1. Unity Editor 编译检查。
-2. 与变更相关的 EditMode/PlayMode 测试。
-3. 架构依赖扫描。
-4. 包锁定与生成物一致性检查。
-5. 目标平台风险对应的构建或冒烟验证。
+2. 相关 EditMode/PlayMode 和架构依赖扫描。
+3. 包锁、NuGet、Luban、TGF 等受影响生成物的一致性检查。
+4. 受影响目标的 HybridCLR/YooAsset/IL2CPP 构建。
+5. 平台对应冒烟或明确的外部阻塞证据。
+6. 文档、清单、日志和归档路径复核。
 
-## 7. 当前执行顺序
+## 8. 当前收口顺序
 
-1. 完成 Unity CLI、Editor、模板和全部依赖的官方来源核验。
-2. 通过 Universal 2D 模板创建最小 Unity 项目，并提交包清单与锁文件。
-3. 运行首次 Editor 编译，记录模板实际包版本与指南建议版本的差异。
-4. 逐项接入并验证阶段 0 的必选依赖，先开源依赖，后处理需授权资产。
-5. 阶段 0 门禁通过并提交后，再开始阶段 1 目录、asmdef 和场景骨架。
+1. 核验新增性能包的 manifest/lock、Editor 导入和无界面编译。
+2. 重新生成阶段 3–5 资产、六个 Build Profile 和双份运行时清单，确认工作区无未预期漂移。
+3. 执行包锁、NuGet、Luban 正式输出、TGF 契约/静态编译、架构扫描及全部 EditMode/PlayMode。
+4. 按 Windows、Android、WebGL、iOS 目标分别执行 HybridCLR Generate All、六包 SBP、发布相容校验和 IL2CPP 构建。
+5. 执行 Windows 与 WebGL 本机冒烟、Android 物理设备冒烟、iOS 工程结构门禁；macOS/Xcode/iOS 设备部分在可用环境继续，目标保持不变。
+6. 执行 Jobs/Burst 基准并保存真实目标性能证据；没有设备数据的平台保持未采样。
+7. 归档完整产物并按阶段创建中文提交；只依据实际日志和报告更新最终验收结论。
+
+## 9. 当前外部阻塞
+
+- DOTween Pro `1.0.430` / Core `1.3.030` 合法授权资产。
+- A* Pathfinding Project Pro `5.4.6` 合法授权资产。
+- Android 已授权物理设备。
+- macOS、完整 Xcode、Apple 签名身份和真实 iOS 设备。
+
+这些项目仍属于原规划验收范围；阻塞记录不是范围删减或通过声明。

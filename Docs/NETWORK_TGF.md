@@ -92,7 +92,7 @@ TGF `v2.2.0` 的 `WSResponse.zip=true` 使用 GZip。客户端同时限制压缩
 - Windows、macOS、Linux Editor/Player 与 Android 使用 `ClientWebSocketTransport`，发送真实二进制消息、聚合分片、限制帧长、串行发送并处理远端关闭。
 - WebGL 使用 `WebGlWebSocketTransport` 与 `Assets/Plugins/WebGL/TgfWebSocket.jslib`，直接创建浏览器 WebSocket、发送 ArrayBuffer 并回传 open/message/error/close；创建或发送失败没有假成功回退。
 - 浏览器不允许应用主动构造 WebSocket Ping 控制帧，因此各平台统一用协议应用心跳判定客户端存活。浏览器按规范自动处理服务端 Ping。
-- `UnityWebRequestHttpTransport` 提供 protobuf POST，覆盖桌面、Android 与 WebGL，只接受 `http`/`https` 绝对 URI。
+- `UnityWebRequestHttpTransport` 通过稳定的 `ITgfHttpClient` AOT 契约进入正式 `TgfNetworkService`，提供 protobuf POST，覆盖桌面、Android 与 WebGL，只接受 `http`/`https` 绝对 URI，并把调用方取消、固定超时和传输故障分开分类。当前服务端事实源仅声明 WebSocket 路由，因此 HTTP 端点必须由后续服务端契约或受控配置明确提供，客户端不得把现有 WebSocket 路由臆造为 HTTP API。
 
 HTTPS 页面上的 WebGL 必须使用 `wss://`，否则浏览器会因 mixed content 拒绝。`ws://127.0.0.1:8082/ws` 只用于本地参考服，不代表生产 WSS、证书轮换或公网入口已完成。
 
@@ -115,7 +115,7 @@ pwsh -NoProfile -File Tools/TGF/Test-TGFRuntimeFactoryRsp.ps1
 pwsh -NoProfile -File Tools/TGF/Test-TGFUnityIntegration.ps1 -PrepareOnly
 ```
 
-取得 Unity 独占时段后还必须运行阶段六 EditMode 测试和 `Test-TGFUnityIntegration.ps1`。真实联调覆盖握手、鉴权、应用心跳、Echo、RequestPush 与 NotificationPush；脚本不会打印令牌。最终还要通过 Android IL2CPP、WebGL Player 链接和浏览器冒烟。
+取得 Unity 独占时段后还必须运行阶段六 EditMode 测试和 `Test-TGFUnityIntegration.ps1`。EditMode 故障矩阵覆盖请求乱序与重复、发送/响应超时、调用方取消、鉴权拒绝、恢复重连、重连耗尽、心跳超时、清单/版本不兼容和网关背压；真实联调覆盖握手、鉴权、应用心跳、Echo、RequestPush 与 NotificationPush，脚本不会打印令牌。最终还要通过 Android IL2CPP、WebGL Player 链接和浏览器冒烟。
 
 本文件不预填本轮测试数或联调结论。只有相应退出码、测试报告和日志成功标记存在时才能把门禁更新为通过。
 
