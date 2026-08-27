@@ -168,6 +168,32 @@ namespace TGF.Game.Tests.PlayMode.Stage3
             Assert.That(markers, Is.Empty);
             Assert.That(exitCodes, Is.Empty);
 
+            var startupFailureMarkers = new System.Collections.Generic.List<string>();
+            var startupFailureExitCodes = new System.Collections.Generic.List<int>();
+            var startupFailure = new InvalidOperationException("模拟完整启动链失败。");
+            Assert.That(
+                FrameworkFullSmokeAcceptance.TryFailStartup(
+                    startupFailure,
+                    Array.Empty<string>(),
+                    startupFailureMarkers.Add,
+                    startupFailureExitCodes.Add),
+                Is.False);
+            Assert.That(startupFailureMarkers, Is.Empty);
+            Assert.That(startupFailureExitCodes, Is.Empty);
+            Assert.That(
+                FrameworkFullSmokeAcceptance.TryFailStartup(
+                    startupFailure,
+                    new[] { FrameworkSmokeContract.CommandLineSwitch },
+                    startupFailureMarkers.Add,
+                    startupFailureExitCodes.Add),
+                Is.True);
+            Assert.That(startupFailureMarkers, Is.EqualTo(new[]
+            {
+                FrameworkSmokeContract.FailedLogMarker
+                + " component=BootstrapStartup errorType=InvalidOperationException",
+            }));
+            Assert.That(startupFailureExitCodes, Is.EqualTo(new[] { 1 }));
+
             var probeFailureMarkers = new System.Collections.Generic.List<string>();
             var probeFailureExitCodes = new System.Collections.Generic.List<int>();
             LogAssert.Expect(

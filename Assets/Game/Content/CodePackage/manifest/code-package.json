@@ -5,7 +5,7 @@
     "target": "StandaloneWindows64",
     "unityVersion": "6000.5.10f1",
     "hybridClrVersion": "8.14.1",
-    "aotMetadataFingerprintSha256": "41e7511bb64274454afe9d98af4ac85e99d108b2e10a483fabf0a36caea67794",
+    "aotMetadataFingerprintSha256": "3c2de4eccec0f0d938aacfc800fa2717466a509fe2a2b57bf45bd90e1e2a062e",
     "entryAssembly": "TGF.Game.HotUpdate.Entry",
     "entryType": "TGF.Game.HotUpdate.Entry.FrameworkHotUpdateEntry",
     "files": [
@@ -173,8 +173,8 @@
         {
             "address": "metadata/System.dll",
             "relativePath": "metadata/System.dll.bytes",
-            "sha256": "4f4e10f9b3e01d66f92b09e7f42f4c72f1450f3eade63c1525d516bd3c8a1c2e",
-            "size": 878592,
+            "sha256": "d360365b330920246d5a0b1a82b570f84bfc1a2a6bd1ec54997df0547901c39a",
+            "size": 879104,
             "kind": 2
         },
         {
@@ -187,8 +187,8 @@
         {
             "address": "metadata/TGF.Game.Bootstrap.AOT.dll",
             "relativePath": "metadata/TGF.Game.Bootstrap.AOT.dll.bytes",
-            "sha256": "e1ae03ce994b7c65d665886bef0cf7e9d76a8896c50182857e98e512fa1538a9",
-            "size": 60928,
+            "sha256": "ef0cea60b6b45220e4bc16945d8a7969bf77baba114703c8046771e8bc36c156",
+            "size": 61440,
             "kind": 2
         },
         {
@@ -446,8 +446,8 @@
         {
             "address": "metadata/Unity.TextMeshPro.dll",
             "relativePath": "metadata/Unity.TextMeshPro.dll.bytes",
-            "sha256": "d5fa09ce3c6e0f21b29ccae2f0352d832bf2209eeb4f45721d51a4e3a9a7c687",
-            "size": 276992,
+            "sha256": "3e2d941489eb6215b2a2e1da5f573ac7d5ade7145a6d693c8f9351a2d3247a10",
+            "size": 437760,
             "kind": 2
         },
         {
@@ -516,8 +516,8 @@
         {
             "address": "metadata/UnityEngine.CoreModule.dll",
             "relativePath": "metadata/UnityEngine.CoreModule.dll.bytes",
-            "sha256": "add66d07855851c6cb1e857e9dc5bc0a18f2bb84e133d69f7c9fd1306ca2d2f9",
-            "size": 689664,
+            "sha256": "1811a4d604eba5df91d534820c649e61c9ef89109d1102b018ede4608628d2e7",
+            "size": 690688,
             "kind": 2
         },
         {
@@ -684,8 +684,8 @@
         {
             "address": "metadata/UnityEngine.TextCoreFontEngineModule.dll",
             "relativePath": "metadata/UnityEngine.TextCoreFontEngineModule.dll.bytes",
-            "sha256": "10a439e6ae7d952d1cd1face7db1812c3db1beef6b658bf305b2d7e556ffc417",
-            "size": 30208,
+            "sha256": "7f94a999ed29c7e8615d2c6ebe7a6d4c2508ee65302f91d89642a0e2c0dd8f67",
+            "size": 30720,
             "kind": 2
         },
         {
@@ -698,7 +698,7 @@
         {
             "address": "metadata/UnityEngine.TextRenderingModule.dll",
             "relativePath": "metadata/UnityEngine.TextRenderingModule.dll.bytes",
-            "sha256": "319df9bbf8f408851aadd481deef15ec81327135d32f1a9790ee90985df15a69",
+            "sha256": "b06d03752905980e8eb2d5a71108a714ccc3e65dae8fdc70ed671f2ff4870c6e",
             "size": 15360,
             "kind": 2
         },
@@ -712,7 +712,7 @@
         {
             "address": "metadata/UnityEngine.UI.dll",
             "relativePath": "metadata/UnityEngine.UI.dll.bytes",
-            "sha256": "a69f226310abe2daaf321081e65c3913b1343aea5acd654d9428de3aa500e4b8",
+            "sha256": "8bc046f89cf4a3a573a8e679c727b4cdadb40745063c580e5efc12ebf1aafe3f",
             "size": 246272,
             "kind": 2
         },
@@ -726,8 +726,8 @@
         {
             "address": "metadata/UnityEngine.UIModule.dll",
             "relativePath": "metadata/UnityEngine.UIModule.dll.bytes",
-            "sha256": "74fb16356896a83e97262790db916521f744a3277a0abd5770e6ba0143ddc436",
-            "size": 33280,
+            "sha256": "62d02c13dcd091fec090b7abe2d7ae37303c3d6df2d1993b501b1a068433bfd9",
+            "size": 34304,
             "kind": 2
         },
         {
@@ -789,8 +789,8 @@
         {
             "address": "metadata/UnityEngine.dll",
             "relativePath": "metadata/UnityEngine.dll.bytes",
-            "sha256": "e16f29d7416a2a39a54cc1cb947baf22795fa222634546054a21519de7c6df40",
-            "size": 69120,
+            "sha256": "33f0a8862ff1b289ac08f8f495cb039d2d3a2d5237b1b5241ec3b1f97c2dcfe8",
+            "size": 69632,
             "kind": 2
         },
         {
@@ -803,7 +803,7 @@
         {
             "address": "metadata/mscorlib.dll",
             "relativePath": "metadata/mscorlib.dll.bytes",
-            "sha256": "57cb5724f2f054197589a77e3e2e84910d04b00dcc314b182fcadd32215e2d62",
+            "sha256": "e4023be080303a33d3652bc2c4b2c26a811dccd59c0267550989481bd4040d79",
             "size": 2341888,
             "kind": 2
         },

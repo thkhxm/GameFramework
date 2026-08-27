@@ -188,6 +188,10 @@ ContentPackage 内的预制体不得直接序列化引用 BootstrapPackage、Loc
 BootstrapPackage 保证的默认字体。阶段 4 静态门禁会枚举 ContentPackage 的全部预制体及其
 直接依赖，发现跨包引用即 fail-closed，避免 SBP 隐式复制依赖或生成不可控的包间耦合。
 
+Content-only AssetBundle 中使用的 `Unity.TextMeshPro` 具体组件由
+`Assets/Game/AOT/Presentation/link.xml` 显式保留。阶段 4 静态门禁拒绝缺失或被弱化的
+声明，避免 IL2CPP Player 将只存在于包内预制体上的 `TextMeshProUGUI` 脚本裁掉。
+
 `[FRAMEWORK_SMOKE_FULL_READY]` 只有在以下条件全部满足后才允许写入：Bootstrap 为 `Running`、
 Launcher 已加载并登记、PresentationCompositionRoot 初始化成功、四个 AOT 门面均就绪、
 热更新入口确认已绑定且阶段4面板打开成功。任一缺失或异常都会关闭启动链且不写完整就绪标记。

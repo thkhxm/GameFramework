@@ -19,6 +19,13 @@ namespace TGF.Game.Tests.EditMode.Stage4
         }
 
         [Test]
+        public void AssetBundle中的TMP类型必须进入Player裁剪保留声明()
+        {
+            Assert.DoesNotThrow(
+                Stage4StaticValidator.ValidatePlayerLinkerPreservationOrThrow);
+        }
+
+        [Test]
         public void 输入资产必须包含四个ActionMap且Debug受门禁控制()
         {
             InputActionAsset template = AssetDatabase.LoadAssetAtPath<InputActionAsset>(

@@ -193,6 +193,12 @@ namespace TGF.Game.Bootstrap
                         .ForgetLogged(root.Log, "Bootstrap.StartupFailureShutdown", "Bootstrap");
                 }
             }
+
+            FrameworkFullSmokeAcceptance.TryFailStartup(
+                exception,
+                Environment.GetCommandLineArgs(),
+                Debug.LogError,
+                Application.Quit);
         }
 
         private void BeginLauncherLoad()
@@ -421,6 +427,42 @@ namespace TGF.Game.Bootstrap
             return bootstrapRoot != null
                    && ReferenceEquals(bootstrapRoot.CompositionRoot, root)
                    && bootstrapRoot.IsFullSmokeReady;
+        }
+
+        /// <summary>
+        /// 完整冒烟启动失败时必须立即记录统一失败标记并以非零码退出，避免明确错误退化为超时。
+        /// </summary>
+        public static bool TryFailStartup(
+            Exception exception,
+            IReadOnlyList<string> commandLineArguments,
+            Action<string> writeMarker,
+            Action<int> quit)
+        {
+            if (exception == null)
+            {
+                throw new ArgumentNullException(nameof(exception));
+            }
+
+            if (!HasSmokeArgument(commandLineArguments))
+            {
+                return false;
+            }
+
+            if (writeMarker == null)
+            {
+                throw new ArgumentNullException(nameof(writeMarker));
+            }
+
+            if (quit == null)
+            {
+                throw new ArgumentNullException(nameof(quit));
+            }
+
+            writeMarker(
+                $"{FrameworkSmokeContract.FailedLogMarker} "
+                + $"component=BootstrapStartup errorType={exception.GetType().Name}");
+            quit(1);
+            return true;
         }
 
         private static bool HasSmokeArgument(IReadOnlyList<string> commandLineArguments)

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml;
 using TGF.Game.Audio;
 using TGF.Game.Editor.Stage3;
 using TGF.Game.Presentation.Effects;
@@ -24,6 +25,7 @@ namespace TGF.Game.Editor.Stage4
             "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json";
         private const string ConfigDataPath = "Assets/Game/Content/ConfigPackage/Data";
         private const string Stage4PresentationRoot = "Assets/Game/Content/UI/Stage4";
+        private const string PresentationLinkXmlPath = "Assets/Game/AOT/Presentation/link.xml";
 
         [MenuItem("TGF/阶段4/验证表现层静态门禁")]
         public static void Validate()
@@ -43,6 +45,7 @@ namespace TGF.Game.Editor.Stage4
             ValidateInputAsset();
             ValidateAudioMixer();
             ValidateUiAssets();
+            ValidatePlayerLinkerPreservationOrThrow();
             ValidateContentPackagePrefabDependenciesOrThrow();
             ValidateConfigPackage();
             ValidateGeneratedHeaders();
@@ -51,6 +54,35 @@ namespace TGF.Game.Editor.Stage4
             {
                 throw new InvalidOperationException(
                     "当前仓库没有合法商业 Tween 验证证据，授权门禁不得标记为可用。");
+            }
+        }
+
+        /// <summary>
+        /// ContentPackage 预制体中的 TMP 具体组件不会进入 Player 场景扫描，必须显式阻止 UnityLinker 裁剪。
+        /// </summary>
+        internal static void ValidatePlayerLinkerPreservationOrThrow()
+        {
+            string absolutePath = AbsoluteProjectPath(PresentationLinkXmlPath);
+            if (!File.Exists(absolutePath))
+            {
+                throw new FileNotFoundException(
+                    "阶段4缺少 AssetBundle 表现类型的 Player 裁剪保留声明。",
+                    absolutePath);
+            }
+
+            var document = new XmlDocument();
+            document.Load(absolutePath);
+            XmlElement assembly = document.SelectSingleNode(
+                    "/linker/assembly[@fullname='Unity.TextMeshPro']")
+                as XmlElement;
+            if (assembly == null
+                || !string.Equals(
+                    assembly.GetAttribute("preserve"),
+                    "all",
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "阶段4 link.xml 必须完整保留 Unity.TextMeshPro，防止 ContentPackage 预制体脚本在 Player 中丢失。");
             }
         }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<linker>
+  <!-- ContentPackage 预制体中的 TMP 具体组件不会进入 Player 场景扫描，必须作为链接根保留。 -->
+  <assembly fullname="Unity.TextMeshPro" preserve="all" />
+</linker>
