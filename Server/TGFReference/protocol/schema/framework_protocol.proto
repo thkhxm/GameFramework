@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package framework.protocol.v1;
+
+option go_package = "example.com/tgf/framework-server/internal/api/protocolpb;protocolpb";
+option csharp_namespace = "Framework.Network.Protocol.Generated";
+
+// ErrorCode 定义业务协议错误码。TGF 框架错误码使用负数，本项目业务错误码使用正数。
+enum ErrorCode {
+  ERROR_CODE_OK = 0;
+  ERROR_CODE_PROTOCOL_VERSION_UNSUPPORTED = 1001;
+  ERROR_CODE_MANIFEST_MISMATCH = 1002;
+  ERROR_CODE_INVALID_ARGUMENT = 1003;
+  ERROR_CODE_AUTHENTICATION_FAILED = 1101;
+  ERROR_CODE_UNAUTHENTICATED = 1102;
+  ERROR_CODE_NOT_FOUND = 1404;
+  ERROR_CODE_INTERNAL = 1500;
+}
+
+// Result 是响应负载中的结构化结果，code 必须与 TGF WSResponse.code 保持一致。
+message Result {
+  ErrorCode code = 1;
+  string message = 2;
+}
+
+// HandshakeRequest 协商协议版本并检查客户端清单摘要。
+message HandshakeRequest {
+  uint32 protocol_version = 1;
+  string client_build = 2;
+  string platform = 3;
+  string manifest_sha256 = 4;
+  bytes client_nonce = 5;
+}
+
+// HandshakeResponse 返回服务器协议能力和时间基准。
+message HandshakeResponse {
+  Result result = 1;
+  uint32 negotiated_protocol_version = 2;
+  uint32 minimum_compatible_protocol_version = 3;
+  string manifest_sha256 = 4;
+  string tgf_version = 5;
+  int64 server_unix_ms = 6;
+  uint32 heartbeat_interval_ms = 7;
+  uint32 heartbeat_timeout_ms = 8;
+  bytes client_nonce = 9;
+}
+
+// AuthenticateRequest 携带外部认证系统预先签发的登录令牌。
+message AuthenticateRequest {
+  string user_id = 1;
+  string login_token = 2;
+  string resume_token = 3;
+}
+
+// AuthenticateResponse 返回本次会话的断线续联令牌。
+message AuthenticateResponse {
+  Result result = 1;
+  string user_id = 2;
+  string resume_token = 3;
+  int64 authenticated_unix_ms = 4;
+}
+
+// HeartbeatRequest 是应用层时间同步请求；传输保活仍使用 WebSocket Ping/Pong。
+message HeartbeatRequest {
+  uint64 sequence = 1;
+  int64 client_unix_ms = 2;
+}
+
+// HeartbeatResponse 返回服务器收到请求时的时间。
+message HeartbeatResponse {
+  Result result = 1;
+  uint64 sequence = 2;
+  int64 client_unix_ms = 3;
+  int64 server_unix_ms = 4;
+}
+
+// EchoRequest 是确定性的请求响应联调载荷。
+message EchoRequest {
+  string request_id = 1;
+  bytes payload = 2;
+}
+
+// EchoResponse 原样返回请求标识和载荷。
+message EchoResponse {
+  Result result = 1;
+  string request_id = 2;
+  bytes payload = 3;
+  int64 server_unix_ms = 4;
+}
+
+// RequestPushRequest 请求服务器向当前已登录用户发送一次推送。
+message RequestPushRequest {
+  string client_request_id = 1;
+  string content = 2;
+}
+
+// RequestPushResponse 确认推送已进入当前用户的发送链路。
+message RequestPushResponse {
+  Result result = 1;
+  string client_request_id = 2;
+  uint64 push_sequence = 3;
+}
+
+// NotificationPush 是服务端主动推送载荷。
+message NotificationPush {
+  uint64 sequence = 1;
+  string content = 2;
+  int64 server_unix_ms = 3;
+}

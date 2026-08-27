@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "minimumCompatibleProtocolVersion": 1,
+  "tgfVersion": "v2.2.0",
+  "transport": {
+    "kind": "websocket",
+    "port": 8082,
+    "path": "/ws",
+    "requestEnvelope": "WSMessage",
+    "responseEnvelope": "WSResponse",
+    "heartbeatMode": "websocket-ping-pong",
+    "heartbeatIntervalMs": 5000,
+    "heartbeatTimeoutMs": 15000
+  },
+  "schema": {
+    "files": [
+      "schema/framework_protocol.proto"
+    ],
+    "errorEnum": "framework.protocol.v1.ErrorCode",
+    "goPackage": "example.com/tgf/framework-server/internal/api/protocolpb",
+    "csharpNamespace": "Framework.Network.Protocol.Generated"
+  },
+  "frameworkErrorCodes": [
+    {
+      "name": "TGF_GATE_BUSY",
+      "value": -429,
+      "source": "github.com/thkhxm/tgf/v2/rpc.CodeGateBusy"
+    }
+  ],
+  "routes": [
+    {
+      "symbol": "SessionHandshake",
+      "route": "session.Handshake",
+      "direction": "request_response",
+      "requestMessageId": 1001,
+      "responseMessageId": 1002,
+      "requestType": "framework.protocol.v1.HandshakeRequest",
+      "responseType": "framework.protocol.v1.HandshakeResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "SessionAuthenticate",
+      "route": "session.Authenticate",
+      "direction": "request_response",
+      "requestMessageId": 1011,
+      "responseMessageId": 1012,
+      "requestType": "framework.protocol.v1.AuthenticateRequest",
+      "responseType": "framework.protocol.v1.AuthenticateResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "SessionHeartbeat",
+      "route": "session.Heartbeat",
+      "direction": "request_response",
+      "requestMessageId": 1021,
+      "responseMessageId": 1022,
+      "requestType": "framework.protocol.v1.HeartbeatRequest",
+      "responseType": "framework.protocol.v1.HeartbeatResponse",
+      "requiresAuthentication": false
+    },
+    {
+      "symbol": "GameEcho",
+      "route": "game.Echo",
+      "direction": "request_response",
+      "requestMessageId": 2001,
+      "responseMessageId": 2002,
+      "requestType": "framework.protocol.v1.EchoRequest",
+      "responseType": "framework.protocol.v1.EchoResponse",
+      "requiresAuthentication": true
+    },
+    {
+      "symbol": "GameRequestPush",
+      "route": "game.RequestPush",
+      "direction": "request_response",
+      "requestMessageId": 2011,
+      "responseMessageId": 2012,
+      "requestType": "framework.protocol.v1.RequestPushRequest",
+      "responseType": "framework.protocol.v1.RequestPushResponse",
+      "requiresAuthentication": true
+    },
+    {
+      "symbol": "GameNotificationPush",
+      "route": "game.NotificationPush",
+      "direction": "push",
+      "messageId": 3001,
+      "messageType": "framework.protocol.v1.NotificationPush",
+      "requiresAuthentication": true
+    }
+  ]
+}

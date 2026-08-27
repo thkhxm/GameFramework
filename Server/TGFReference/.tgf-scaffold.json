@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "generator": "v2.2.0",
+  "templateDigest": "2b2c6f6cca8914c7d142ad98e42a21586319e2b3e883b63534770c0b2796cbc8",
+  "module": "example.com/tgf/framework-server",
+  "profile": "single",
+  "data": "none",
+  "protocol": "websocket",
+  "deploy": "local",
+  "security": "dev-generated",
+  "tgfVersion": "v2.2.0"
+}
