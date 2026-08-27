@@ -1,0 +1,21 @@
+{
+  "name": "TGF.Game.Presentation.AOT",
+  "rootNamespace": "TGF.Game.Presentation",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "Unity.Cinemachine",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

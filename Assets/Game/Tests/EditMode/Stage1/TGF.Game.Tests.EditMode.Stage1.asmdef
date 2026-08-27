@@ -1,0 +1,29 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage1",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage1",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Presentation.AOT",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.2D.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

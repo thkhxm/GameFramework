@@ -1,0 +1,18 @@
+{
+  "name": "TGF.Game.Audio.AOT",
+  "rootNamespace": "TGF.Game.Audio",
+  "references": [
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Resource.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

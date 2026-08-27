@@ -1,0 +1,18 @@
+{
+  "name": "TGF.Game.HotUpdate.Entry",
+  "rootNamespace": "TGF.Game.HotUpdate.Entry",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Performance.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

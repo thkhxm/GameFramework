@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.Performance.Pathfinding.AOT",
+  "rootNamespace": "TGF.Game.Performance.Pathfinding",
+  "references": [
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Performance.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

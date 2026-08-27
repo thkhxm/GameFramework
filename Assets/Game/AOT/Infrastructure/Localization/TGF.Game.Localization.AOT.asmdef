@@ -1,0 +1,18 @@
+{
+  "name": "TGF.Game.Localization.AOT",
+  "rootNamespace": "TGF.Game.Localization",
+  "references": [
+    "TGF.Game.Foundation.AOT",
+    "Unity.Localization",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

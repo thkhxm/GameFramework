@@ -1,0 +1,23 @@
+{
+  "name": "TGF.Game.Tests.PlayMode.Stage1",
+  "rootNamespace": "TGF.Game.Tests.PlayMode.Stage1",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Presentation.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

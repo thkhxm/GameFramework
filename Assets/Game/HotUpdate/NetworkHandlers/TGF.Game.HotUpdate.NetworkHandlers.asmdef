@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.HotUpdate.NetworkHandlers",
+  "rootNamespace": "TGF.Game.HotUpdate.NetworkHandlers",
+  "references": [
+    "TGF.Game.HotUpdate.Gameplay",
+    "TGF.Game.Network.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

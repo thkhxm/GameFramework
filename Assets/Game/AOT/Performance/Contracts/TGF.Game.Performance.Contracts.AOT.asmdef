@@ -1,0 +1,16 @@
+{
+  "name": "TGF.Game.Performance.Contracts.AOT",
+  "rootNamespace": "TGF.Game.Performance.Contracts",
+  "references": [
+    "TGF.Game.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

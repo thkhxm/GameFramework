@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.HotUpdate.UI",
+  "rootNamespace": "TGF.Game.HotUpdate.UI",
+  "references": [
+    "TGF.Game.HotUpdate.Gameplay",
+    "TGF.Game.Presentation.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

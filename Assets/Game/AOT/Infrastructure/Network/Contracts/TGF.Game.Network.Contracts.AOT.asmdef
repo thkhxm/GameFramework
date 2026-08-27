@@ -1,0 +1,16 @@
+{
+  "name": "TGF.Game.Network.Contracts.AOT",
+  "rootNamespace": "TGF.Game.Network.Contracts",
+  "references": [
+    "TGF.Game.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

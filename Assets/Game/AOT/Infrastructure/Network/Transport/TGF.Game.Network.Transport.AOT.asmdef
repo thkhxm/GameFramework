@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.Network.Transport.AOT",
+  "rootNamespace": "TGF.Game.Network.Transport",
+  "references": [
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Network.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

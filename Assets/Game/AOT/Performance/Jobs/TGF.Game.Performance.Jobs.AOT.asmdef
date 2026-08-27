@@ -1,0 +1,20 @@
+{
+  "name": "TGF.Game.Performance.Jobs.AOT",
+  "rootNamespace": "TGF.Game.Performance.Jobs",
+  "references": [
+    "TGF.Game.Performance.Contracts.AOT",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Jobs",
+    "Unity.Mathematics"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

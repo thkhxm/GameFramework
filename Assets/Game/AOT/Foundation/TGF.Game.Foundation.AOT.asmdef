@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.Foundation.AOT",
+  "rootNamespace": "TGF.Game.Foundation",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

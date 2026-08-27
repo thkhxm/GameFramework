@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.Telemetry.AOT",
+  "rootNamespace": "TGF.Game.Telemetry",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Logging.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,20 @@
+{
+  "name": "TGF.Game.HotUpdate.Gameplay",
+  "rootNamespace": "TGF.Game.HotUpdate.Gameplay",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.HotUpdate.ConfigGenerated",
+    "TGF.Game.HotUpdate.Entry",
+    "TGF.Game.Network.Contracts.AOT",
+    "TGF.Game.Performance.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

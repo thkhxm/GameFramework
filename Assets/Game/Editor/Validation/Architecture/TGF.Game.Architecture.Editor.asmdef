@@ -1,0 +1,18 @@
+{
+  "name": "TGF.Game.Architecture.Editor",
+  "rootNamespace": "TGF.Game.Editor.Validation.Architecture",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Mono.Cecil.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
