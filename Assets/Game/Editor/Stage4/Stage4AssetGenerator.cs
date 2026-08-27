@@ -55,6 +55,13 @@ namespace TGF.Game.Editor.Stage4
 
         private static UiRoot CreateUiRootPrefab()
         {
+            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(UiRootPrefabPath);
+            if (existing != null)
+            {
+                return existing.GetComponent<UiRoot>()
+                    ?? throw new InvalidOperationException($"UI 根预制体缺少 UiRoot：{UiRootPrefabPath}。");
+            }
+
             var rootObject = new GameObject("Stage4UiRoot", typeof(RectTransform), typeof(UiRoot));
             try
             {
@@ -73,6 +80,11 @@ namespace TGF.Game.Editor.Stage4
 
         private static void CreateDemoPanelPrefab()
         {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(DemoPanelPrefabPath) != null)
+            {
+                return;
+            }
+
             var panel = new GameObject(
                 "Stage4DemoPanel",
                 typeof(RectTransform),
@@ -197,12 +209,29 @@ namespace TGF.Game.Editor.Stage4
 
             CinemachineBrain brain = mainCamera.GetComponent<CinemachineBrain>()
                 ?? mainCamera.gameObject.AddComponent<CinemachineBrain>();
-            composition.Configure(settings, brain);
+
+            var serializedComposition = new SerializedObject(composition);
+            SerializedProperty settingsProperty = serializedComposition.FindProperty("settings")
+                ?? throw new InvalidOperationException("PresentationCompositionRoot 缺少 settings 序列化字段。");
+            SerializedProperty brainProperty = serializedComposition.FindProperty("cameraBrain")
+                ?? throw new InvalidOperationException("PresentationCompositionRoot 缺少 cameraBrain 序列化字段。");
+            if (settingsProperty.objectReferenceValue != settings ||
+                brainProperty.objectReferenceValue != brain)
+            {
+                settingsProperty.objectReferenceValue = settings;
+                brainProperty.objectReferenceValue = brain;
+                serializedComposition.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             Transform bindings = launcherRoot.transform.Find("Stage4Bindings");
             if (bindings != null)
             {
-                UnityEngine.Object.DestroyImmediate(bindings.gameObject);
+                if (scene.isDirty)
+                {
+                    EditorSceneManager.SaveScene(scene);
+                }
+
+                return;
             }
 
             var bindingsObject = new GameObject("Stage4Bindings");

@@ -151,7 +151,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.UI.ReusableListView
   scrollRect: {fileID: 3465031519574079060}
   content: {fileID: 670415066359325760}
-  itemTemplate: {fileID: 7027980663855869246}
+  itemTemplate: {fileID: 6731597601878879907}
   itemHeight: 72
   extraBuffer: 2
 --- !u!1 &1182989200117333882
@@ -201,7 +201,7 @@ GameObject:
   - component: {fileID: 4811817196469794498}
   - component: {fileID: 9219099306899577649}
   - component: {fileID: 8277808409794708188}
-  - component: {fileID: 7027980663855869246}
+  - component: {fileID: 6731597601878879907}
   m_Layer: 0
   m_Name: ItemTemplate
   m_TagString: Untagged
@@ -268,7 +268,7 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &7027980663855869246
+--- !u!114 &6731597601878879907
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
