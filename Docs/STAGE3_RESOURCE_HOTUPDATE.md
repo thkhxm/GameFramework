@@ -1,0 +1,158 @@
+# 阶段 3：资源与热更新链路
+
+## 目标与边界
+
+阶段 3 将 YooAsset `2.3.19` 与 HybridCLR `8.14.1` 接入阶段 2 的稳定 AOT 接口，形成唯一资源与代码更新主线。AOT 只依赖 `IHotUpdateEntry`、固定程序集名和固定类型名，不引用任何 `TGF.Game.HotUpdate.*` 具体程序集；业务代码不得直接调用 Addressables、`Resources.Load` 或 YooAsset 句柄。
+
+版本与官方来源已经在 `Packages/manifest.json`、`Packages/packages-lock.json` 和 `Docs/VERSION_MATRIX.md` 固定：
+
+- YooAsset `2.3.19`：[官方发布页](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19)。
+- HybridCLR `8.14.1`：[官方发布记录](https://github.com/focus-creative-games/hybridclr_unity/blob/main/RELEASELOG.md#8141)。
+- Unity `6000.5.10f1`，YooAsset 实际解析的 Scriptable Build Pipeline 为 `2.6.1`。
+
+## 六包清单与强类型路由
+
+| 强类型包 | YooAsset 包名 | 地址前缀 | 收集目录 | Player 内置规则 |
+|---|---|---|---|---|
+| `Bootstrap` | `BootstrapPackage` | `bootstrap:` | `Assets/Game/Content/BootstrapPackage` | 全部内置，并在六包构建首包清理旧内置目录 |
+| `Code` | `CodePackage` | `code:` | `Assets/Game/Content/CodePackage` | 全部内置，提供离线启动基线 |
+| `Config` | `ConfigPackage` | `config:` | `Assets/Game/Content/ConfigPackage` | 全部内置 |
+| `Localization` | `LocalizationPackage` | `localization:` | `Assets/Game/Content/LocalizationPackage` | 仅 `locale.shared;locale.zh-CN` 内置 |
+| `Content` | `ContentPackage` | `content:` | `Assets/Game/Content/ContentPackage` | 全部内置 |
+| `Platform` | `PlatformPackage` | `platform:` | `Assets/Game/Content/PlatformPackage` | 全部内置 |
+
+YooAsset Builtin 构建会确定性生成 `Assets/StreamingAssets/yoo/`。该目录参与随后 Player 构建并由 CI 随构建证据归档，但属于可重现产物，不进入 Git；`.gitignore` 只忽略该子目录及其 meta，不忽略整个 `Assets/StreamingAssets`。
+
+`ResourcePackageCatalog` 是包名、前缀与目录的唯一来源。运行时地址必须使用 `包前缀:包内相对地址`，例如 `content:Scenes/Stage3LeaseTest`；裸地址、未知前缀和空地址会在进入 YooAsset 前转成分类错误。
+
+业务代码不直接书写上述文本。`Stage3ResourceIdGenerator` 从六包目录确定性生成 `Assets/Game/Generated/Resources/GameResourceIds.Generated.cs`，提供 AOT 安全程序集 `TGF.Game.Generated.Resources.AOT` 中的 `GameAssetIds` 与 `GameSceneIds`。例如租约测试场景只能通过 `GameSceneIds.Content.Scenes_Stage3LeaseTest` 传入资源服务。六包设置生成入口会同步生成该源码，EditorSimulate 与 SBP 的直接构建入口还会再次验证源码未过期。
+
+CodePackage 的 `assemblies/`、`symbols/`、`metadata/` 是按目标平台变化的描述清单载荷，不进入业务 ID；运行时只通过已校验的 `code:manifest/code-package` 解析它们。`PackageMarker.txt` 同样不是业务资产。其余 Bootstrap、Config、Localization、Content 与 Platform 内容按包序、地址序生成，字段冲突直接阻断生成，保证生成 API 可审查、可重复且不会静默改名。
+
+`Stage3YooAssetProjectGenerator` 生成六包收集设置。普通包按目录收集；LocalizationPackage 按 `Tables/Shared`、`Tables/<locale>` 分组，每个语言形成确定性独立 Bundle：
+
+生成器同时创建并校验固定设置资产 `Assets/Game/Settings/Stage3/Resources/YooAssetSettings.asset`：Builtin/缓存根目录名固定为 `yoo`，Manifest 前缀固定为空；缺失、重复或路径漂移都会让门禁失败。
+
+- 共享表标签为 `locale.shared`，同时携带所有已发现的 `locale.<code>` 标签，以覆盖语言表依赖。
+- 中文表标签为 `locale.zh-CN`，英文表标签为 `locale.en`，其他 `Tables/<code>` 自动得到 `locale.<code>`。
+- `Tables/Shared`、`Tables/zh-CN`、`Tables/en` 是构建门禁；缺少任一目录直接失败。
+
+阶段 5 下载语言包时只依赖稳定 `IResourceService`：
+
+```csharp
+var plan = ResourceDownloadPlan.ForTags(
+    "LocalizationPackage",
+    new[] { "locale.shared", $"locale.{localeCode}" });
+await context.Resources.DownloadAsync(plan, progress, token);
+```
+
+`FileCount=0` 与 `TotalBytes=0` 表示由 YooAsset 下载器计算真实缺失量，不代表跳过下载。旧的四参数构造仍保持兼容。
+
+## 四种运行模式
+
+`YooAssetRuntimeSettings` 显式支持：
+
+| 模式 | 文件系统 | 用途 |
+|---|---|---|
+| `EditorSimulate` | `DefaultEditorFileSystem` | 编辑器测试，根目录由阶段 3 Editor 桥提供 |
+| `Offline` | `DefaultBuildinFileSystem` | 没有远端参数的 Player，使用内置六包基线 |
+| `Host` | 内置文件系统 + 缓存文件系统 | Windows/Android 等远端更新模式 |
+| `Web` | WebServer 文件系统 + WebRemote 文件系统 | WebGL 远端模式 |
+
+Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 `Application.absoluteURL`，也可传同名参数。`-stage3FallbackRemoteRoot <url>` 配置备用 CDN，`-stage3StateRoot <path>` 隔离版本账本和演示证据。
+
+远端目录固定为：
+
+```text
+<remoteRoot>/BootstrapPackage/*
+<remoteRoot>/CodePackage/*
+<remoteRoot>/ConfigPackage/*
+<remoteRoot>/LocalizationPackage/*
+<remoteRoot>/ContentPackage/*
+<remoteRoot>/PlatformPackage/*
+```
+
+## 租约与关闭
+
+- `LoadAssetAsync<T>` 只返回 `AssetLease<T>`；租约释放后才释放 YooAsset `AssetHandle`。
+- `LoadSceneAsync` 只返回 `SceneLease`；Additive 场景租约释放会真正等待 `UnloadAsync`。
+- 资源服务分别公开活动资产租约数、活动场景租约数和待完成场景释放数，用于自动验收。
+- `ShutdownAsync` 先释放遗留租约、等待所有已发起的场景清理，再销毁自身创建的六个包和 YooAssets 全局环境。
+- 框架代码没有裸 YooAsset 句柄逃逸路径；取消中的场景句柄同样进入追踪清理。
+
+## 清单更新、稳定指针与回滚
+
+每包版本账本保存 `currentVersion` 和 `previousStableVersion`，采用临时文件写入后原子替换。初次初始化会把真实内置清单登记为稳定基线。
+
+六包远端启动流程为：
+
+```text
+请求每包最新版本
+  → 逐包激活目标 Manifest
+  → YooAsset 下载器校验文件
+  → 全部成功后一次提交六包稳定指针
+  → 任一失败按逆序恢复每包运行中真实基线
+```
+
+取消同样恢复已切换清单。单包显式版本下载只有在下载与校验成功后才提交稳定指针。启动远端失败时依次尝试当前稳定版本、上一稳定版本；代码描述、应用版本、CodePackage 清单版本、长度或 SHA-256 不一致时，在执行热更新代码前拒绝并回滚 CodePackage。
+
+`PackageCacheRetentionPolicy` 是框架唯一允许的版本目录清理入口，当前与上一稳定版本永远不进入可删除集合。框架不调用会绕开保护的 YooAsset 全局缓存清理 API。
+
+## HybridCLR 生成与装载顺序
+
+`Stage3HybridClrGate` 验证：
+
+1. 包版本、已安装本地 libil2cpp 版本均为 `8.14.1`。
+2. 当前 Unity 与安装器兼容。
+3. 固定入口程序集 `TGF.Game.HotUpdate.Entry` 位于热更新清单。
+4. 所有 `.AOT` 程序集和 `TGF.Game.Performance.Entities.AOT` 均不在热更新清单。
+
+Windows、Android、iOS、WebGL 包装命令分别调用 HybridCLR 官方 `PrebuildCommand.GenerateAll()`，并验证热更新 DLL 与裁剪后 AOT 程序集目录都真实生成。iOS 在 Windows 构建机上完成 Generate All、六包 SBP 和后续 Xcode 工程前置生成；证书签名、归档与上架仍必须在 macOS/Xcode 环境完成。
+
+`Stage3CodePackageBuilder` 从目标平台产物重建 CodePackage：
+
+- `assemblies/*.dll.bytes`：热更新 DLL；
+- `symbols/*.pdb.bytes`：开发构建符号；
+- `metadata/*.dll.bytes`：裁剪后 AOT 补充元数据；
+- `manifest/code-package.json`：应用版本、代码版本、固定入口、文件长度、SHA-256 和程序集依赖拓扑。
+
+运行时严格按下列顺序：先加载并校验全部文件，再加载全部 AOT 补充元数据，随后按确定性拓扑加载程序集，最后创建固定入口并调用 `InitializeAsync`、`EnterGameAsync`。错误哈希、未知依赖、重复依赖、循环依赖、错误文件类型或版本不一致都在入口执行前失败。
+
+## Launcher 表现层衔接
+
+Launcher 场景加载完成后，AOT `BootstrapSceneRoot` 直接查找场景中的 `PresentationCompositionRoot` 并调用 `Initialize(compositionRoot.Context)`。依赖方向是 `Bootstrap.AOT → Presentation.AOT → Foundation/Contracts`，不存在 Presentation 反向引用 Bootstrap，也没有反射扫描或服务定位器。阶段 3 热更新状态机不阻塞既有 `Bootstrap → Launcher` 切换。
+
+## 自动测试与验收标记
+
+EditMode 覆盖六包路由、强类型资源 ID 生成确定性与过期门禁、标签计划、当前/上一稳定指针、缓存保护、原子更新成功/失败、回滚、坏哈希、坏拓扑、元数据先于程序集、Localization 标签和 HybridCLR 安装门禁。
+
+PlayMode 使用真实 EditorSimulate 六包覆盖资产租约、Additive 场景卸载、待释放句柄归零，以及默认 Bootstrap 启动真实 YooAsset 与固定热更新入口。
+
+关键标记：
+
+- `[STAGE3_YOOASSET_SETTINGS_OK]`
+- `[STAGE3_RESOURCE_IDS_OK]`
+- `[STAGE3_YOOASSET_EDITOR_SIMULATE_OK]`
+- `[STAGE3_YOOASSET_SBP_OK]`
+- `[STAGE3_HYBRIDCLR_INSTALL_OK]`
+- `[STAGE3_HYBRIDCLR_GENERATE_ALL_OK]`
+- `[STAGE3_HYBRIDCLR_LOAD_OK]`
+- `[STAGE3_REMOTE_ATOMIC_UPDATE_OK]`
+- `[STAGE3_MANIFEST_FALLBACK]`
+- `[STAGE3_CODE_HASH_ROLLBACK]`
+- `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]`
+- `[FRAMEWORK_SMOKE_FULL_READY]`
+
+Launcher 的 `FrameworkSmokeProbe` 只记录 `[FRAMEWORK_SMOKE_READY]`，不再负责退出。仅当 Bootstrap Composition Root 初始化成功、状态为 `Running`、热更新运行时与固定入口均就绪且代码版本非空时，Bootstrap 才在检测到 `-framework-smoke` 后记录 `[FRAMEWORK_SMOKE_FULL_READY]` 并以退出码 0 结束 Player；失败路径不会记录完整就绪标记。
+
+## 本机验证状态
+
+核验日期：2026-08-27，Unity `6000.5.10f1`，Unity CLI `1.0.0-beta.5`。
+
+- 六包设置和强类型资源 ID 重新生成成功，分别记录 `[STAGE3_YOOASSET_SETTINGS_OK]` 与 `[STAGE3_RESOURCE_IDS_OK]`。
+- Windows EditorSimulate 六包构建通过，记录 `[STAGE3_YOOASSET_EDITOR_SIMULATE_OK]`。
+- Stage3 EditMode `49/49`、PlayMode `2/2` 通过，结果文件由严格 NUnit 报告门禁复核。
+- Windows IL2CPP 同一 Player 换码演示通过：Player 只构建一次，随后仅把远端 `CodePackage` 从 `stage3-demo-v1` 切换到 `stage3-demo-v2`；行为从 `hotupdate-code-v1` 变为 `hotupdate-code-v2`，`rebuildBetweenRuns=false`、`playerBuildCount=1`。
+- 本轮 Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，脚本记录 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]`。
+
+正式日志位于 `Logs/Stage3Validation/`，测试结果位于 `TestResults/`；两者是本机可再生证据，不进入 Git。Android、WebGL 与 iOS 的 Generate All、六包 SBP、IL2CPP 和平台冒烟仍由阶段 9 逐目标执行；在对应日志与设备证据产生前不得写成通过。

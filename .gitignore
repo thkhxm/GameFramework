@@ -8,6 +8,14 @@
 /[Rr]ecordings/
 /HybridCLRData/
 
+# Unity Test Runner 异常中断时遗留的随机初始化场景
+/Assets/InitTestScene*.unity
+/Assets/InitTestScene*.unity.meta
+
+# YooAsset Builtin 可重现构建产物；CI 归档但不入库
+/Assets/StreamingAssets/yoo/
+/Assets/StreamingAssets/yoo.meta
+
 # NuGetForUnity 可再生依赖
 /Assets/Packages/
 /Assets/Packages.meta
@@ -15,6 +23,9 @@
 # 本地构建产物
 /[Bb]uild/
 /[Bb]uilds/
+/[Aa]rtifacts/
+/[Bb]undles/
+/Tools/Build/WebGLSmoke/node_modules/
 /[Ee]xportedObj/
 *.apk
 *.aab

@@ -7,5 +7,6 @@ namespace TGF.Game.Contracts
     {
         public const string CommandLineSwitch = "-framework-smoke";
         public const string ReadyLogMarker = "[FRAMEWORK_SMOKE_READY]";
+        public const string FullReadyLogMarker = "[FRAMEWORK_SMOKE_FULL_READY]";
     }
 }

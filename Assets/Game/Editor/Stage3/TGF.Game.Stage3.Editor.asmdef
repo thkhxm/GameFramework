@@ -1,0 +1,27 @@
+{
+  "name": "TGF.Game.Stage3.Editor",
+  "rootNamespace": "TGF.Game.Editor.Stage3",
+  "references": [
+    "TGF.Game.Build.Editor",
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Resource.AOT",
+    "HybridCLR.Editor",
+    "YooAsset",
+    "YooAsset.Editor",
+    "Unity.ScriptableBuildPipeline.Editor",
+    "Unity.ScriptableBuildPipeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

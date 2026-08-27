@@ -1,0 +1,34 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage3",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage3",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Generated.Resources.AOT",
+    "TGF.Game.HotUpdate.Activities",
+    "TGF.Game.HotUpdate.Entry",
+    "TGF.Game.HotUpdate.Gameplay",
+    "TGF.Game.Resource.AOT",
+    "TGF.Game.Stage3.Editor",
+    "UniTask",
+    "YooAsset",
+    "YooAsset.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

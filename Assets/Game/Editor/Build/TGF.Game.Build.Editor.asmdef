@@ -1,0 +1,23 @@
+{
+  "name": "TGF.Game.Build.Editor",
+  "rootNamespace": "TGF.Game.Editor.Build",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Network.Contracts.AOT",
+    "TGF.Game.Resource.AOT",
+    "HybridCLR.Runtime",
+    "YooAsset"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

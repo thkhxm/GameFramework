@@ -1,0 +1,1 @@
+阶段三 CodePackage 原子代码包内容标记；实际 DLL、PDB、AOT 元数据与版本描述由生成器重现。

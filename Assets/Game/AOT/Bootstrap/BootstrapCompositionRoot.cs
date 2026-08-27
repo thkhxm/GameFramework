@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using TGF.Game.Audio;
@@ -8,6 +8,8 @@ using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.Localization;
 using TGF.Game.Logging;
+using TGF.Game.Network.Transport;
+using TGF.Game.Performance.Jobs;
 using TGF.Game.Platform;
 using TGF.Game.Resource;
 using TGF.Game.Save;
@@ -35,6 +37,7 @@ namespace TGF.Game.Bootstrap
         private readonly IReadOnlyList<IFrameworkService> servicesInStartOrder;
         private readonly BootstrapPipeline pipeline;
         private readonly BootstrapContext bootstrapContext;
+        private readonly IHotUpdateRuntime hotUpdate;
 
         public BootstrapCompositionRoot(
             ILogService log,
@@ -47,7 +50,8 @@ namespace TGF.Game.Bootstrap
             ILocalizationService localization,
             IAudioService audio,
             IPerformanceService performance,
-            ITelemetryService telemetry)
+            ITelemetryService telemetry,
+            IHotUpdateRuntime hotUpdate = null)
         {
             Log = log ?? throw new ArgumentNullException(nameof(log));
             Telemetry = telemetry ?? throw new ArgumentNullException(nameof(telemetry));
@@ -77,7 +81,8 @@ namespace TGF.Game.Bootstrap
             };
 
             bootstrapContext = new BootstrapContext(Context, telemetry);
-            pipeline = new BootstrapPipeline(CreateSteps(servicesInStartOrder), log);
+            this.hotUpdate = hotUpdate;
+            pipeline = new BootstrapPipeline(CreateSteps(servicesInStartOrder, hotUpdate), log);
             State = BootstrapLifecycleState.Created;
         }
 
@@ -92,44 +97,65 @@ namespace TGF.Game.Bootstrap
 
         public ITelemetryService Telemetry { get; }
 
+        public IHotUpdateRuntime HotUpdate => hotUpdate;
+
         public BootstrapLifecycleState State { get; private set; }
 
         public BootstrapRunResult LastResult { get; private set; }
 
-        public static BootstrapCompositionRoot CreateDefault()
+        public static BootstrapCompositionRoot CreateDefault(BuildIdentity identity)
         {
-            var identity = new BuildIdentity(
-                string.IsNullOrWhiteSpace(Application.buildGUID)
-                    ? Application.version
-                    : Application.buildGUID,
-                "builtin",
-                "aot",
-                "default");
+            if (identity == null)
+            {
+                throw new ArgumentNullException(nameof(identity));
+            }
+
+            var identityProvider = new AtomicBuildIdentityProvider(identity);
             var log = new UnityStructuredLogService(
-                identity,
-                Debug.isDebugBuild ? LogSeverity.Trace : LogSeverity.Information);
+                identityProvider,
+                BootstrapBuildProfileRuntime.ValidateAndResolveLogSeverity(identity));
+            UnityCrashIdentityReporter.Attach(identityProvider, log);
             var time = new UnityTimeService();
-            var resources = new BootstrapResourceService(log);
-            var config = new MemoryConfigService("stage2-bootstrap");
-            config.Register(new ConfigSnapshot(
-                new ConfigId("framework.bootstrap"),
-                "1",
-                Encoding.UTF8.GetBytes("{\"offlineModeAllowed\":true}")));
-            var network = new DeferredNetworkService();
-            var save = new MemorySaveService();
-            var platform = new UnityPlatformService(log, "default");
-            var localization = new FallbackLocalizationService(log, "zh-CN");
-            localization.RegisterLocale(
-                "zh-CN",
-                new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    { "framework.ready", "框架基础服务已就绪" },
-                    { "framework.failed", "框架基础服务启动失败" },
-                });
+            var resources = new YooAssetResourceService(
+                YooAssetRuntimeSettings.CreateDefault(identity),
+                log,
+                identityProvider);
+            var config = new YooAssetConfigService(
+                resources,
+                identity.ConfigVersion,
+                identity.ConfigContentSha256);
+            var platform = new UnityPlatformService(log, identity.Channel);
+            var networkResult = TgfRuntimeNetworkFactory.CreateFromProcess(
+                identity,
+                platform.Platform,
+                log);
+            if (networkResult.Status == TgfRuntimeNetworkFactoryStatus.InvalidConfiguration)
+            {
+                throw new InvalidDataException(networkResult.Diagnostic);
+            }
+
+            INetworkService network = networkResult.IsConfigured
+                ? networkResult.Service
+                : new TgfUnconfiguredNetworkService(networkResult.Diagnostic, log);
+            var save = new VersionedFileSaveService(
+                new VersionedFileSaveOptions(
+                    Path.Combine(Application.persistentDataPath, "TGF", "Saves"),
+                    1),
+                new SaveMigrationRegistry(),
+                log);
+            var localization = new YooStringTableLocalizationService(
+                resources,
+                log,
+                FrameworkLocalizationCatalog.Create(),
+                FrameworkLocalizationCatalog.DefaultLocaleCode);
             var audio = new UnityAudioService(resources, log);
-            var performance = new ManagedPerformanceService();
+            var performance = new JobsBurstPerformanceService();
             var telemetry = new StructuredTelemetryService(log);
 
+            var hotUpdate = new HotUpdateRuntimeLoader(
+                resources,
+                log,
+                identityProvider: identityProvider);
             return new BootstrapCompositionRoot(
                 log,
                 time,
@@ -141,7 +167,8 @@ namespace TGF.Game.Bootstrap
                 localization,
                 audio,
                 performance,
-                telemetry);
+                telemetry,
+                hotUpdate);
         }
 
         public async UniTask<BootstrapRunResult> InitializeAsync(
@@ -204,6 +231,15 @@ namespace TGF.Game.Bootstrap
             if (State == BootstrapLifecycleState.Running)
             {
                 Context.Performance.Tick(deltaTime);
+                hotUpdate?.Tick(deltaTime);
+            }
+        }
+
+        public void LateTick(float deltaTime)
+        {
+            if (State == BootstrapLifecycleState.Running)
+            {
+                hotUpdate?.LateTick(deltaTime);
             }
         }
 
@@ -221,6 +257,32 @@ namespace TGF.Game.Bootstrap
                 State = BootstrapLifecycleState.ShuttingDown;
                 Exception firstFailure = null;
                 var cancellationObserved = false;
+
+                if (hotUpdate != null && hotUpdate.IsInitialized)
+                {
+                    try
+                    {
+                        await hotUpdate.ShutdownAsync(token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancellationObserved = true;
+                        try
+                        {
+                            await hotUpdate.ShutdownAsync(CancellationToken.None);
+                        }
+                        catch (Exception cleanupException)
+                        {
+                            firstFailure = cleanupException;
+                            Log.Error(cleanupException, "Bootstrap", "Shutdown.HotUpdate");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        firstFailure = exception;
+                        Log.Error(exception, "Bootstrap", "Shutdown.HotUpdate");
+                    }
+                }
 
                 for (var index = servicesInStartOrder.Count - 1; index >= 0; index--)
                 {
@@ -307,7 +369,8 @@ namespace TGF.Game.Bootstrap
         }
 
         private static IReadOnlyList<IBootstrapStep> CreateSteps(
-            IReadOnlyList<IFrameworkService> services)
+            IReadOnlyList<IFrameworkService> services,
+            IHotUpdateRuntime hotUpdate)
         {
             var steps = new List<IBootstrapStep>
             {
@@ -324,6 +387,14 @@ namespace TGF.Game.Bootstrap
                     $"Initialize{service.GetType().Name}",
                     1f,
                     (_, token) => service.InitializeAsync(token)));
+            }
+
+            if (hotUpdate != null)
+            {
+                steps.Add(new DelegateBootstrapStep(
+                    "InitializeHotUpdateRuntime",
+                    2f,
+                    (context, token) => hotUpdate.InitializeAsync(context.Game, token)));
             }
 
             return steps;
@@ -347,6 +418,18 @@ namespace TGF.Game.Bootstrap
 
         private async UniTask ShutdownStartedServicesAsync(CancellationToken token)
         {
+            if (hotUpdate != null && hotUpdate.IsInitialized)
+            {
+                try
+                {
+                    await hotUpdate.ShutdownAsync(token);
+                }
+                catch (Exception exception)
+                {
+                    Log.Error(exception, "Bootstrap", "Rollback.HotUpdate");
+                }
+            }
+
             for (var index = servicesInStartOrder.Count - 1; index >= 0; index--)
             {
                 var service = servicesInStartOrder[index];

@@ -12,14 +12,23 @@ namespace TGF.Game.Logging
     public sealed class UnityStructuredLogService : ILogService
     {
         private readonly LogSeverity minimumSeverity;
+        private readonly IBuildIdentityProvider identityProvider;
 
         public UnityStructuredLogService(BuildIdentity identity, LogSeverity minimumSeverity)
+            : this(new AtomicBuildIdentityProvider(identity), minimumSeverity)
         {
-            Identity = identity ?? throw new ArgumentNullException(nameof(identity));
+        }
+
+        public UnityStructuredLogService(
+            IBuildIdentityProvider identityProvider,
+            LogSeverity minimumSeverity)
+        {
+            this.identityProvider = identityProvider
+                ?? throw new ArgumentNullException(nameof(identityProvider));
             this.minimumSeverity = minimumSeverity;
         }
 
-        public BuildIdentity Identity { get; }
+        public BuildIdentity Identity => identityProvider.Current;
 
         public void Write(StructuredLogEvent logEvent)
         {
@@ -97,14 +106,27 @@ namespace TGF.Game.Logging
 
         private string Format(StructuredLogEvent logEvent)
         {
+            var identity = Identity;
             var builder = new StringBuilder(256);
             builder.Append("[TGF] severity=").Append(logEvent.Severity);
             Append(builder, "category", logEvent.Category);
             Append(builder, "operation", logEvent.Operation);
-            Append(builder, "build", Identity.Build);
-            Append(builder, "resourceVersion", Identity.ResourceVersion);
-            Append(builder, "codeVersion", Identity.CodeVersion);
-            Append(builder, "channel", Identity.Channel);
+            Append(builder, "build", identity.Build);
+            Append(builder, "appVersion", identity.AppVersion);
+            Append(builder, "buildNumber", identity.BuildNumber);
+            Append(builder, "unityVersion", identity.UnityVersion);
+            Append(builder, "profileId", identity.ProfileId);
+            Append(builder, "target", identity.Target);
+            Append(builder, "resourceMode", identity.ResourceMode);
+            Append(builder, "serverEnvironment", identity.ServerEnvironment);
+            Append(builder, "resourceVersion", identity.ResourceVersion);
+            Append(builder, "codeVersion", identity.CodeVersion);
+            Append(builder, "configVersion", identity.ConfigVersion);
+            Append(builder, "configContentSha256", identity.ConfigContentSha256);
+            Append(builder, "protocolVersion", identity.ProtocolVersion.ToString());
+            Append(builder, "sourceRevision", identity.SourceRevision);
+            Append(builder, "manifestSha256", identity.ManifestSha256);
+            Append(builder, "channel", identity.Channel);
             Append(builder, "correlationId", logEvent.CorrelationId);
             Append(builder, "message", logEvent.Message);
 

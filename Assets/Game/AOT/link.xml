@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<linker>
+  <assembly fullname="YooAsset">
+    <type fullname="YooAsset.DefaultEditorFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultBuildinFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultCacheFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebServerFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebRemoteFileSystem" preserve="all" />
+  </assembly>
+</linker>

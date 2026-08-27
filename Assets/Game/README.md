@@ -22,4 +22,4 @@
 
 所有项目程序集都关闭 `autoReferenced` 和不必要的 `unsafe`。AOT 不得引用任何 `TGF.Game.HotUpdate.*`；HotUpdate 不得引用 Entities、Burst、Jobs、Collections 或 `Performance.Entities.AOT`。可选 Entities 模块只有在性能证据和明确需求同时成立后才会创建。
 
-空模块只保留稳定的 asmdef 边界和目录说明，不放置占位类。后续实现必须进入所属程序集，不得回落到 `Assembly-CSharp`。
+尚未启用的扩展模块只保留稳定的 asmdef 边界和目录说明，不放置占位类。进入 HybridCLR 清单的 Gameplay、Activities 等程序集必须包含被真实入口或测试消费的业务实现；后续实现必须进入所属程序集，不得回落到 `Assembly-CSharp`。

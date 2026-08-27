@@ -1,0 +1,16 @@
+{
+  "name": "TGF.Game.Generated.Resources.AOT",
+  "rootNamespace": "TGF.Game.Generated.Resources",
+  "references": [
+    "TGF.Game.Contracts.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

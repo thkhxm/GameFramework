@@ -4,7 +4,8 @@
   "references": [
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
-    "TGF.Game.Performance.Contracts.AOT"
+    "TGF.Game.Performance.Contracts.AOT",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

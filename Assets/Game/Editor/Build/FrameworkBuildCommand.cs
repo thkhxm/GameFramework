@@ -1,0 +1,333 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Profile;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace TGF.Game.Editor.Build
+{
+    /// <summary>
+    /// 阶段九唯一 Player 构建入口；BuildProfile 决定平台与固定语义，凭据只从环境注入。
+    /// </summary>
+    public static class FrameworkBuildCommand
+    {
+        public const string ReadyMarker = "[FRAMEWORK_PLAYER_BUILD_SUCCEEDED]";
+
+        public static void BuildFromCli()
+        {
+            var profileId = ReadCommandLineValue("-tgfBuildProfile", "development-windows");
+            var definition = FrameworkBuildProfileCatalog.GetRequired(profileId);
+            FrameworkBuildProfileGenerator.GenerateAll();
+            FrameworkBuildStaticValidator.Validate();
+            var profile = FrameworkBuildProfileGenerator.FindProfile(definition)
+                ?? throw new InvalidOperationException($"缺少 BuildProfile：{definition.AssetName}。");
+            var outputPath = ResolveOutputPath(
+                ReadCommandLineValue("-tgfBuildOutput", definition.OutputPath));
+
+            var preparedManifest = FrameworkBuildManifestGenerator.ReadAndValidate();
+            ValidatePreparedManifest(definition, preparedManifest);
+            FrameworkReleaseCompatibilityValidator.ValidatePreparedContent(
+                definition,
+                preparedManifest.resourceVersion);
+            using (var scope = new PlayerSettingsScope(definition))
+            {
+                scope.ApplySigningFromEnvironment();
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions
+                {
+                    buildProfile = profile,
+                    locationPathName = outputPath,
+                    options = CreateBuildOptions(definition),
+                });
+                WriteBuildReport(report, definition, outputPath, scope.UnitySigningConfigured);
+                if (report.summary.result != BuildResult.Succeeded)
+                {
+                    throw new InvalidOperationException(
+                        $"{definition.DisplayName} 构建失败：errors={report.summary.totalErrors} warnings={report.summary.totalWarnings}。");
+                }
+
+                Debug.Log(
+                    $"{ReadyMarker} profile={definition.ProfileId} output={outputPath} size={report.summary.totalSize}。");
+            }
+        }
+
+        private static void ValidatePreparedManifest(
+            FrameworkBuildDefinition definition,
+            TGF.Game.Contracts.BuildManifestDocument manifest)
+        {
+            if (!string.Equals(definition.ProfileId, manifest.profileId, StringComparison.Ordinal)
+                || !string.Equals(definition.Target.ToString(), manifest.target, StringComparison.Ordinal)
+                || !string.Equals(
+                    definition.ResourceMode.ToString(),
+                    manifest.resourceMode,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    definition.ServerEnvironment.ToString(),
+                    manifest.serverEnvironment,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    definition.LogLevel.ToString(),
+                    manifest.logLevel,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    "已准备的 BuildManifest 与当前 Build Profile 不一致；禁止在 Player 构建阶段覆盖清单。");
+            }
+        }
+
+        private static BuildOptions CreateBuildOptions(FrameworkBuildDefinition definition)
+        {
+            var options = BuildOptions.DetailedBuildReport;
+            if (definition.DevelopmentBuild)
+            {
+                options |= BuildOptions.Development;
+                options |= BuildOptions.AllowDebugging;
+                if (string.Equals(
+                        Environment.GetEnvironmentVariable("TGF_CONNECT_PROFILER"),
+                        "1",
+                        StringComparison.Ordinal))
+                {
+                    options |= BuildOptions.ConnectWithProfiler;
+                }
+            }
+            else
+            {
+                options |= BuildOptions.CompressWithLz4HC;
+            }
+
+            return options;
+        }
+
+        private static string ResolveOutputPath(string configuredPath)
+        {
+            if (string.IsNullOrWhiteSpace(configuredPath))
+            {
+                throw new ArgumentException("Player 输出路径不能为空。", nameof(configuredPath));
+            }
+
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var output = Path.GetFullPath(Path.IsPathRooted(configuredPath)
+                ? configuredPath
+                : Path.Combine(projectRoot, configuredPath));
+            if (string.Equals(output, projectRoot, StringComparison.OrdinalIgnoreCase)
+                || output.StartsWith(
+                    Path.Combine(projectRoot, "Assets") + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Player 输出不得指向项目根目录或 Assets 目录。");
+            }
+
+            var directory = Path.HasExtension(output) ? Path.GetDirectoryName(output) : output;
+            Directory.CreateDirectory(directory);
+            return output;
+        }
+
+        private static void WriteBuildReport(
+            BuildReport report,
+            FrameworkBuildDefinition definition,
+            string outputPath,
+            bool unitySigningConfigured)
+        {
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            var summary = report.summary;
+            var document = new FrameworkBuildReportDocument
+            {
+                schemaVersion = 1,
+                profileId = definition.ProfileId,
+                displayName = definition.DisplayName,
+                target = definition.Target.ToString(),
+                unityVersion = Application.unityVersion,
+                result = summary.result.ToString(),
+                outputPath = outputPath,
+                totalBytes = summary.totalSize.ToString(),
+                totalSeconds = summary.totalTime.TotalSeconds,
+                totalErrors = summary.totalErrors,
+                totalWarnings = summary.totalWarnings,
+                unitySigningConfigured = unitySigningConfigured,
+                externalSigningRequired = definition.SigningMode == FrameworkSigningMode.ExternalArtifact,
+            };
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var reportDirectory = Path.Combine(projectRoot, "Artifacts", "BuildReports");
+            Directory.CreateDirectory(reportDirectory);
+            var reportPath = Path.Combine(reportDirectory, $"{definition.ProfileId}.json");
+            File.WriteAllText(
+                reportPath,
+                JsonUtility.ToJson(document, true).Replace("\r\n", "\n") + "\n");
+        }
+
+        private static string ReadCommandLineValue(string name, string fallback)
+        {
+            var arguments = Environment.GetCommandLineArgs();
+            for (var index = 0; index < arguments.Length - 1; index++)
+            {
+                if (string.Equals(arguments[index], name, StringComparison.Ordinal))
+                {
+                    return arguments[index + 1];
+                }
+            }
+
+            return fallback;
+        }
+
+        private sealed class PlayerSettingsScope : IDisposable
+        {
+            private readonly FrameworkBuildDefinition definition;
+            private readonly NamedBuildTarget namedTarget;
+            private readonly ScriptingImplementation previousBackend;
+            private readonly ManagedStrippingLevel previousStripping;
+            private readonly Il2CppCompilerConfiguration previousCompilerConfiguration;
+            private readonly bool previousBuildAppBundle;
+            private readonly bool previousUseCustomKeystore;
+            private readonly string previousKeystoreName;
+            private readonly string previousKeystorePass;
+            private readonly string previousKeyaliasName;
+            private readonly string previousKeyaliasPass;
+            private readonly string previousIosTeamId;
+            private readonly bool previousIosAutomaticSigning;
+
+            public PlayerSettingsScope(FrameworkBuildDefinition definition)
+            {
+                this.definition = definition;
+                namedTarget = FrameworkBuildStaticValidator.GetNamedTarget(definition.Target);
+                previousBackend = PlayerSettings.GetScriptingBackend(namedTarget);
+                previousStripping = PlayerSettings.GetManagedStrippingLevel(namedTarget);
+                previousCompilerConfiguration = PlayerSettings.GetIl2CppCompilerConfiguration(namedTarget);
+                previousBuildAppBundle = EditorUserBuildSettings.buildAppBundle;
+                previousUseCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+                previousKeystoreName = PlayerSettings.Android.keystoreName;
+                previousKeystorePass = PlayerSettings.Android.keystorePass;
+                previousKeyaliasName = PlayerSettings.Android.keyaliasName;
+                previousKeyaliasPass = PlayerSettings.Android.keyaliasPass;
+                previousIosTeamId = PlayerSettings.iOS.appleDeveloperTeamID;
+                previousIosAutomaticSigning = PlayerSettings.iOS.appleEnableAutomaticSigning;
+
+                PlayerSettings.SetScriptingBackend(namedTarget, ScriptingImplementation.IL2CPP);
+                PlayerSettings.SetManagedStrippingLevel(namedTarget, ManagedStrippingLevel.Medium);
+                PlayerSettings.SetIl2CppCompilerConfiguration(
+                    namedTarget,
+                    definition.DevelopmentBuild
+                        ? Il2CppCompilerConfiguration.Debug
+                        : Il2CppCompilerConfiguration.Release);
+                EditorUserBuildSettings.buildAppBundle = definition.AndroidAppBundle;
+            }
+
+            public bool UnitySigningConfigured { get; private set; }
+
+            public void ApplySigningFromEnvironment()
+            {
+                switch (definition.SigningMode)
+                {
+                    case FrameworkSigningMode.None:
+                    case FrameworkSigningMode.ExternalArtifact:
+                        UnitySigningConfigured = false;
+                        return;
+                    case FrameworkSigningMode.AndroidEnvironment:
+                        ApplyAndroidSigning();
+                        return;
+                    case FrameworkSigningMode.IosEnvironment:
+                        ApplyIosSigning();
+                        return;
+                    default:
+                        throw new ArgumentOutOfRangeException();
+                }
+            }
+
+            public void Dispose()
+            {
+                PlayerSettings.SetScriptingBackend(namedTarget, previousBackend);
+                PlayerSettings.SetManagedStrippingLevel(namedTarget, previousStripping);
+                PlayerSettings.SetIl2CppCompilerConfiguration(namedTarget, previousCompilerConfiguration);
+                EditorUserBuildSettings.buildAppBundle = previousBuildAppBundle;
+                PlayerSettings.Android.useCustomKeystore = previousUseCustomKeystore;
+                PlayerSettings.Android.keystoreName = previousKeystoreName;
+                PlayerSettings.Android.keystorePass = previousKeystorePass;
+                PlayerSettings.Android.keyaliasName = previousKeyaliasName;
+                PlayerSettings.Android.keyaliasPass = previousKeyaliasPass;
+                PlayerSettings.iOS.appleDeveloperTeamID = previousIosTeamId;
+                PlayerSettings.iOS.appleEnableAutomaticSigning = previousIosAutomaticSigning;
+            }
+
+            private void ApplyAndroidSigning()
+            {
+                var keystorePath = Environment.GetEnvironmentVariable("TGF_ANDROID_KEYSTORE_PATH");
+                var keystorePass = Environment.GetEnvironmentVariable("TGF_ANDROID_KEYSTORE_PASS");
+                var keyaliasName = Environment.GetEnvironmentVariable("TGF_ANDROID_KEYALIAS_NAME");
+                var keyaliasPass = Environment.GetEnvironmentVariable("TGF_ANDROID_KEYALIAS_PASS");
+                if (string.IsNullOrWhiteSpace(keystorePath)
+                    || string.IsNullOrEmpty(keystorePass)
+                    || string.IsNullOrWhiteSpace(keyaliasName)
+                    || string.IsNullOrEmpty(keyaliasPass))
+                {
+                    RequireSigningOrWarn("Android 发布签名环境变量不完整，将生成未正式签名的本地产物。");
+                    PlayerSettings.Android.useCustomKeystore = false;
+                    UnitySigningConfigured = false;
+                    return;
+                }
+
+                var fullPath = Path.GetFullPath(keystorePath);
+                if (!File.Exists(fullPath))
+                {
+                    throw new FileNotFoundException("Android keystore 文件不存在。", fullPath);
+                }
+
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = fullPath;
+                PlayerSettings.Android.keystorePass = keystorePass;
+                PlayerSettings.Android.keyaliasName = keyaliasName;
+                PlayerSettings.Android.keyaliasPass = keyaliasPass;
+                UnitySigningConfigured = true;
+            }
+
+            private void ApplyIosSigning()
+            {
+                var teamId = Environment.GetEnvironmentVariable("TGF_IOS_TEAM_ID");
+                if (string.IsNullOrWhiteSpace(teamId))
+                {
+                    RequireSigningOrWarn("未提供 TGF_IOS_TEAM_ID，将只生成待 macOS/Xcode 签名的工程。");
+                    UnitySigningConfigured = false;
+                    return;
+                }
+
+                PlayerSettings.iOS.appleDeveloperTeamID = teamId.Trim();
+                PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+                UnitySigningConfigured = true;
+            }
+
+            private static void RequireSigningOrWarn(string warning)
+            {
+                if (string.Equals(
+                        Environment.GetEnvironmentVariable("TGF_REQUIRE_RELEASE_SIGNING"),
+                        "1",
+                        StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(warning);
+                }
+
+                Debug.LogWarning($"[FRAMEWORK_RELEASE_SIGNING_SKIPPED] {warning}");
+            }
+        }
+    }
+
+    [Serializable]
+    internal sealed class FrameworkBuildReportDocument
+    {
+        public int schemaVersion;
+        public string profileId = string.Empty;
+        public string displayName = string.Empty;
+        public string target = string.Empty;
+        public string unityVersion = string.Empty;
+        public string result = string.Empty;
+        public string outputPath = string.Empty;
+        public string totalBytes = string.Empty;
+        public double totalSeconds;
+        public int totalErrors;
+        public int totalWarnings;
+        public bool unitySigningConfigured;
+        public bool externalSigningRequired;
+    }
+}
