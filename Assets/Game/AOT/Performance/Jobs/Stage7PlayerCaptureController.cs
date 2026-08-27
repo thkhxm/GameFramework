@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using TGF.Game.Contracts;
 using Unity.Profiling.Memory;
@@ -26,14 +27,21 @@ namespace TGF.Game.Performance.Jobs
         public const string AutoconnectProfilerSwitch = "-tgfStage7AutoconnectProfiler";
         public const string ReadyLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]";
         public const string FailureLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_FAILED]";
+        public const string SnapshotProgressFileName = "snapshot-progress.json";
+        public const int AfterShutdownSettleFrames = 2;
+        public const CaptureFlags SnapshotCaptureFlags =
+            CaptureFlags.ManagedObjects |
+            CaptureFlags.NativeObjects |
+            CaptureFlags.NativeAllocations;
 
         private const int EntityCount = 10_000;
         private const int WarmupFrames = 300;
         private const int MeasurementFrames = 300;
         private const int SnapshotTimeoutFrames = 1_800;
-        private const int RawProfilerFlushTimeoutFrames = 600;
         private const int RequiredStableRawProfilerFrames = 5;
         private const int RawProfilerBufferBytes = 256 * 1024 * 1024;
+        private static readonly TimeSpan RawProfilerFlushTimeout = TimeSpan.FromSeconds(120.0);
+        private static readonly TimeSpan RequiredRawProfilerStableDuration = TimeSpan.FromSeconds(1.0);
         private const string RawProfilerFileName = "stage7-player.raw";
         private const string MetadataFileName = "capture-metadata.json";
         private const string SteadySnapshotFileName = "memory-steady.snap";
@@ -48,14 +56,20 @@ namespace TGF.Game.Performance.Jobs
         private int warmupFrameCount;
         private int measurementFrameCount;
         private int snapshotWaitFrames;
-        private int rawProfilerWaitFrames;
         private int stableRawProfilerFrames;
+        private int shutdownUnityFrame;
         private long previousRawProfilerLength = -1L;
+        private long previousRawProfilerWriteTicks = -1L;
         private bool snapshotRequested;
-        private bool profilerStarted;
         private bool memoryMetadataSubscribed;
         private bool completed;
         private string currentSnapshotName;
+        private string currentSnapshotStartedUtc;
+        private int currentSnapshotSequence;
+        private int snapshotSequence;
+        private DateTimeOffset rawProfilerWaitStartedUtc;
+        private DateTimeOffset rawProfilerStableStartedUtc;
+        private string finalizedRawProfilerSha256;
         private Stage7ProfilerSessionMetadata sessionMetadata;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -121,7 +135,7 @@ namespace TGF.Game.Performance.Jobs
                 PopulateCaptureIdentity();
                 MemoryProfiler.CreatingMetadata += OnCreatingMemorySnapshotMetadata;
                 memoryMetadataSubscribed = true;
-                StartProfiler();
+                StopProfiler();
                 service = new JobsBurstPerformanceService();
                 service.InitializeAsync(default).GetAwaiter().GetResult();
                 metadata.captureStartedUtc = DateTimeOffset.UtcNow.ToString("O");
@@ -153,7 +167,16 @@ namespace TGF.Game.Performance.Jobs
                         }
 
                         break;
+                    case CapturePhase.StartingProfiler:
+                        StartProfiler();
+                        phase = CapturePhase.Measuring;
+                        break;
                     case CapturePhase.Measuring:
+                        if (measurementFrameCount >= MeasurementFrames)
+                        {
+                            throw new InvalidOperationException("阶段七测量帧计数已越过固定上限。");
+                        }
+
                         ExecuteWorkloadFrame();
                         if (measurementFrameCount == 0)
                         {
@@ -162,18 +185,54 @@ namespace TGF.Game.Performance.Jobs
 
                         EmitMeasurementFrameMetadata(measurementFrameCount);
                         measurementFrameCount++;
-                        if (measurementFrameCount >= MeasurementFrames)
+                        if (measurementFrameCount == MeasurementFrames)
                         {
                             metadata.lastMeasurementUnityFrame = Time.frameCount;
-                            RequestSnapshot(CapturePhase.PeakSnapshot, metadata.peakSnapshotPath);
+                            phase = CapturePhase.StoppingProfiler;
                         }
 
                         break;
+                    case CapturePhase.StoppingProfiler:
+                        StopProfiler();
+                        stableRawProfilerFrames = 0;
+                        previousRawProfilerLength = -1L;
+                        previousRawProfilerWriteTicks = -1L;
+                        rawProfilerWaitStartedUtc = DateTimeOffset.UtcNow;
+                        rawProfilerStableStartedUtc = rawProfilerWaitStartedUtc;
+                        phase = CapturePhase.WaitingForRawProfilerFlush;
+                        break;
+                    case CapturePhase.WaitingForRawProfilerFlush:
+                        WaitForRawProfilerFlush();
+                        break;
+                    case CapturePhase.ReadyForPeakSnapshot:
+                        RequestSnapshot(CapturePhase.PeakSnapshot, metadata.peakSnapshotPath);
+                        break;
                     case CapturePhase.ShuttingDown:
-                        service.ShutdownAsync(default).GetAwaiter().GetResult();
-                        service.Dispose();
+                    {
+                        JobsBurstPerformanceService shuttingDownService = service ??
+                            throw new InvalidOperationException("阶段七性能服务在关闭前已丢失。");
                         service = null;
-                        RequestSnapshot(CapturePhase.AfterShutdownSnapshot, metadata.afterShutdownSnapshotPath);
+                        try
+                        {
+                            shuttingDownService.ShutdownAsync(default).GetAwaiter().GetResult();
+                        }
+                        finally
+                        {
+                            shuttingDownService.Dispose();
+                        }
+
+                        shutdownUnityFrame = Time.frameCount;
+                        phase = CapturePhase.SettlingAfterShutdown;
+                        break;
+                    }
+                    case CapturePhase.SettlingAfterShutdown:
+                        if (Time.frameCount - shutdownUnityFrame >= AfterShutdownSettleFrames)
+                        {
+                            RequestSnapshot(
+                                CapturePhase.AfterShutdownSnapshot,
+                                metadata.afterShutdownSnapshotPath);
+                        }
+
                         break;
                     case CapturePhase.WaitingForSnapshot:
                         snapshotWaitFrames++;
@@ -182,9 +241,6 @@ namespace TGF.Game.Performance.Jobs
                             throw new TimeoutException("Memory Profiler 快照回调超时。");
                         }
 
-                        break;
-                    case CapturePhase.FinalizingRawProfiler:
-                        FinalizeRawProfiler();
                         break;
                 }
             }
@@ -196,9 +252,9 @@ namespace TGF.Game.Performance.Jobs
 
         private void OnApplicationQuit()
         {
-            StopProfiler();
-            UnsubscribeMemoryMetadata();
-            DisposeService();
+            TryCleanup(StopProfiler, "关闭 Profiler");
+            TryCleanup(UnsubscribeMemoryMetadata, "取消 Memory Profiler 元数据订阅");
+            TryCleanup(DisposeService, "释放阶段七性能服务");
         }
 
         private void ExecuteWorkloadFrame()
@@ -243,38 +299,75 @@ namespace TGF.Game.Performance.Jobs
                     "阶段七 Player 已连接 Editor，Memory Profiler 快照不会按本地路径落盘，拒绝继续采集。");
             }
 
+            if (Profiler.enabled ||
+                Profiler.enableBinaryLog ||
+                !string.IsNullOrEmpty(Profiler.logFile))
+            {
+                throw new InvalidOperationException(
+                    "Memory Profiler 快照请求期间二进制 Profiler 仍处于活动状态。");
+            }
+
             snapshotRequested = true;
             snapshotWaitFrames = 0;
             currentSnapshotName = Path.GetFileName(path);
+            currentSnapshotSequence = GetExpectedSnapshotSequence(requestedPhase);
+            if (currentSnapshotSequence != snapshotSequence + 1)
+            {
+                throw new InvalidOperationException(
+                    $"Memory Profiler 快照顺序不连续：期望 {snapshotSequence + 1}，实际 {currentSnapshotSequence}。");
+            }
+
+            snapshotSequence = currentSnapshotSequence;
             phase = CapturePhase.WaitingForSnapshot;
             string temporaryPath = Path.ChangeExtension(path, ".tmpsnap");
             DeleteIfExists(temporaryPath);
             DeleteIfExists(path);
+            currentSnapshotStartedUtc = DateTimeOffset.UtcNow.ToString("O");
+            WriteSnapshotProgress(
+                currentSnapshotName,
+                currentSnapshotSequence,
+                "started",
+                currentSnapshotStartedUtc,
+                string.Empty);
+            Debug.Log($"[FRAMEWORK_STAGE7_SNAPSHOT_BEGIN] 开始采集 {currentSnapshotName}。");
+            int requestedSequence = currentSnapshotSequence;
             MemoryProfiler.TakeSnapshot(
                 temporaryPath,
                 (snapshotPath, succeeded) => OnSnapshotCompleted(
                     requestedPhase,
+                    requestedSequence,
                     path,
                     temporaryPath,
                     snapshotPath,
                     succeeded),
-                CaptureFlags.ManagedObjects |
-                CaptureFlags.NativeObjects |
-                CaptureFlags.NativeAllocations |
-                CaptureFlags.NativeAllocationSites);
+                SnapshotCaptureFlags);
         }
 
         private void OnSnapshotCompleted(
             CapturePhase requestedPhase,
+            int requestedSequence,
             string finalPath,
             string temporaryPath,
             string reportedPath,
             bool succeeded)
         {
+            if (completed)
+            {
+                return;
+            }
+
             try
             {
+                if (!snapshotRequested ||
+                    phase != CapturePhase.WaitingForSnapshot ||
+                    currentSnapshotSequence != requestedSequence)
+                {
+                    throw new InvalidOperationException(
+                        $"Memory Profiler 快照回调已过期或顺序错误：{requestedSequence}。");
+                }
+
                 snapshotRequested = false;
-                currentSnapshotName = null;
+                string completedSnapshotName = currentSnapshotName;
                 if (!succeeded)
                 {
                     throw new InvalidOperationException($"Memory Profiler 未成功写入快照：{finalPath}。");
@@ -299,10 +392,21 @@ namespace TGF.Game.Performance.Jobs
                     throw new InvalidOperationException($"Memory Profiler 最终快照为空：{finalPath}。");
                 }
 
+                Debug.Log($"[FRAMEWORK_STAGE7_SNAPSHOT_READY] 已完成 {Path.GetFileName(finalPath)}。");
+                WriteSnapshotProgress(
+                    completedSnapshotName,
+                    currentSnapshotSequence,
+                    "completed",
+                    currentSnapshotStartedUtc,
+                    DateTimeOffset.UtcNow.ToString("O"));
+                currentSnapshotName = null;
+                currentSnapshotStartedUtc = null;
+                currentSnapshotSequence = 0;
+
                 switch (requestedPhase)
                 {
                     case CapturePhase.SteadySnapshot:
-                        phase = CapturePhase.Measuring;
+                        phase = CapturePhase.StartingProfiler;
                         break;
                     case CapturePhase.PeakSnapshot:
                         phase = CapturePhase.ShuttingDown;
@@ -324,11 +428,30 @@ namespace TGF.Game.Performance.Jobs
         {
             metadata.sampleFrameCount = measurementFrameCount;
             metadata.captureEndedUtc = DateTimeOffset.UtcNow.ToString("O");
-            StopProfiler();
-            rawProfilerWaitFrames = 0;
-            stableRawProfilerFrames = 0;
-            previousRawProfilerLength = -1L;
-            phase = CapturePhase.FinalizingRawProfiler;
+            if (metadata.rawProfilerBytes <= 0L ||
+                !File.Exists(metadata.rawProfilerPath) ||
+                new FileInfo(metadata.rawProfilerPath).Length != metadata.rawProfilerBytes ||
+                string.IsNullOrWhiteSpace(finalizedRawProfilerSha256) ||
+                !string.Equals(
+                    metadata.rawProfilerSha256,
+                    finalizedRawProfilerSha256,
+                    StringComparison.Ordinal) ||
+                !string.Equals(
+                    ComputeSha256(metadata.rawProfilerPath),
+                    finalizedRawProfilerSha256,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Profiler 原始日志在内存快照阶段发生大小或内容漂移。");
+            }
+
+            WriteMetadata();
+            UnsubscribeMemoryMetadata();
+            completed = true;
+            Debug.Log(
+                $"{ReadyLogMarker} raw={metadata.rawProfilerPath} frames={measurementFrameCount} " +
+                $"steady={metadata.steadySnapshotPath} peak={metadata.peakSnapshotPath} " +
+                $"shutdown={metadata.afterShutdownSnapshotPath}");
+            Application.Quit(0);
         }
 
         private void StartProfiler()
@@ -352,25 +475,19 @@ namespace TGF.Game.Performance.Jobs
                 Stage7ProfilerCaptureProtocol.StreamId,
                 Stage7ProfilerCaptureProtocol.SessionTag,
                 new[] { sessionMetadata });
-            profilerStarted = true;
         }
 
         private void StopProfiler()
         {
-            if (!profilerStarted)
-            {
-                return;
-            }
-
-            Profiler.enableBinaryLog = false;
             Profiler.enabled = false;
-            profilerStarted = false;
+            Profiler.enableBinaryLog = false;
+            Profiler.logFile = string.Empty;
         }
 
-        private void FinalizeRawProfiler()
+        private void WaitForRawProfilerFlush()
         {
-            rawProfilerWaitFrames++;
-            if (rawProfilerWaitFrames > RawProfilerFlushTimeoutFrames)
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if (now - rawProfilerWaitStartedUtc > RawProfilerFlushTimeout)
             {
                 throw new TimeoutException("Profiler 原始日志在规定时间内未完成写入。");
             }
@@ -380,36 +497,37 @@ namespace TGF.Game.Performance.Jobs
                 return;
             }
 
-            long currentLength = new FileInfo(metadata.rawProfilerPath).Length;
+            var rawProfilerFile = new FileInfo(metadata.rawProfilerPath);
+            long currentLength = rawProfilerFile.Length;
             if (currentLength <= 0L)
             {
                 return;
             }
 
-            if (currentLength == previousRawProfilerLength)
+            long currentWriteTicks = rawProfilerFile.LastWriteTimeUtc.Ticks;
+            if (currentLength == previousRawProfilerLength &&
+                currentWriteTicks == previousRawProfilerWriteTicks)
             {
                 stableRawProfilerFrames++;
             }
             else
             {
                 previousRawProfilerLength = currentLength;
+                previousRawProfilerWriteTicks = currentWriteTicks;
                 stableRawProfilerFrames = 0;
+                rawProfilerStableStartedUtc = now;
             }
 
-            if (stableRawProfilerFrames < RequiredStableRawProfilerFrames)
+            if (stableRawProfilerFrames < RequiredStableRawProfilerFrames ||
+                now - rawProfilerStableStartedUtc < RequiredRawProfilerStableDuration)
             {
                 return;
             }
 
             metadata.rawProfilerBytes = currentLength;
-            WriteMetadata();
-            UnsubscribeMemoryMetadata();
-            completed = true;
-            Debug.Log(
-                $"{ReadyLogMarker} raw={metadata.rawProfilerPath} frames={measurementFrameCount} " +
-                $"steady={metadata.steadySnapshotPath} peak={metadata.peakSnapshotPath} " +
-                $"shutdown={metadata.afterShutdownSnapshotPath}");
-            Application.Quit(0);
+            finalizedRawProfilerSha256 = ComputeSha256(metadata.rawProfilerPath);
+            metadata.rawProfilerSha256 = finalizedRawProfilerSha256;
+            phase = CapturePhase.ReadyForPeakSnapshot;
         }
 
         private void Fail(Exception exception)
@@ -420,6 +538,7 @@ namespace TGF.Game.Performance.Jobs
             }
 
             completed = true;
+            TryCleanup(StopProfiler, "关闭 Profiler");
             metadata ??= new CaptureMetadata();
             metadata.failure = exception.ToString();
             metadata.captureEndedUtc = DateTimeOffset.UtcNow.ToString("O");
@@ -436,9 +555,8 @@ namespace TGF.Game.Performance.Jobs
             }
             finally
             {
-                StopProfiler();
-                UnsubscribeMemoryMetadata();
-                DisposeService();
+                TryCleanup(UnsubscribeMemoryMetadata, "取消 Memory Profiler 元数据订阅");
+                TryCleanup(DisposeService, "释放阶段七性能服务");
             }
 
             Debug.LogError($"{FailureLogMarker} {exception}");
@@ -452,14 +570,60 @@ namespace TGF.Game.Performance.Jobs
                 return;
             }
 
-            service.Dispose();
+            JobsBurstPerformanceService disposingService = service;
             service = null;
+            disposingService.Dispose();
+        }
+
+        private static void TryCleanup(Action cleanup, string description)
+        {
+            try
+            {
+                cleanup();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"阶段七清理失败（{description}）：{exception}");
+            }
         }
 
         private void WriteMetadata()
         {
             string path = Path.Combine(outputDirectory, MetadataFileName);
             File.WriteAllText(path, JsonUtility.ToJson(metadata, true), new UTF8Encoding(false));
+        }
+
+        private void WriteSnapshotProgress(
+            string snapshotName,
+            int sequence,
+            string state,
+            string startedUtc,
+            string completedUtc)
+        {
+            var progress = new SnapshotProgress
+            {
+                schemaVersion = "1",
+                captureId = metadata.captureId,
+                sequence = sequence,
+                snapshot = snapshotName,
+                state = state,
+                startedUtc = startedUtc,
+                completedUtc = completedUtc,
+            };
+            string path = Path.Combine(outputDirectory, SnapshotProgressFileName);
+            string temporaryPath = path + ".tmp";
+            File.WriteAllText(
+                temporaryPath,
+                JsonUtility.ToJson(progress, true),
+                new UTF8Encoding(false));
+            if (File.Exists(path))
+            {
+                File.Replace(temporaryPath, path, null);
+            }
+            else
+            {
+                File.Move(temporaryPath, path);
+            }
         }
 
         private void PopulateCaptureIdentity()
@@ -476,6 +640,33 @@ namespace TGF.Game.Performance.Jobs
                 entityCount = EntityCount,
             };
             metadata.captureId = Convert.ToBase64String(bytes);
+        }
+
+        private static int GetExpectedSnapshotSequence(CapturePhase requestedPhase)
+        {
+            return requestedPhase switch
+            {
+                CapturePhase.SteadySnapshot => 1,
+                CapturePhase.PeakSnapshot => 2,
+                CapturePhase.AfterShutdownSnapshot => 3,
+                _ => throw new InvalidOperationException($"未知快照阶段：{requestedPhase}。"),
+            };
+        }
+
+        private static string ComputeSha256(string path)
+        {
+            using (SHA256 sha256 = SHA256.Create())
+            using (FileStream stream = File.OpenRead(path))
+            {
+                byte[] bytes = sha256.ComputeHash(stream);
+                var builder = new StringBuilder(bytes.Length * 2);
+                foreach (byte value in bytes)
+                {
+                    builder.Append(value.ToString("x2"));
+                }
+
+                return builder.ToString();
+            }
         }
 
         private void EmitMeasurementFrameMetadata(int measurementSequence)
@@ -605,12 +796,16 @@ namespace TGF.Game.Performance.Jobs
         {
             Warmup = 0,
             SteadySnapshot = 1,
-            Measuring = 2,
-            PeakSnapshot = 3,
-            ShuttingDown = 4,
-            AfterShutdownSnapshot = 5,
-            WaitingForSnapshot = 6,
-            FinalizingRawProfiler = 7,
+            StartingProfiler = 2,
+            Measuring = 3,
+            StoppingProfiler = 4,
+            WaitingForRawProfilerFlush = 5,
+            ReadyForPeakSnapshot = 6,
+            PeakSnapshot = 7,
+            ShuttingDown = 8,
+            SettlingAfterShutdown = 9,
+            AfterShutdownSnapshot = 10,
+            WaitingForSnapshot = 11,
         }
 
         [Serializable]
@@ -639,9 +834,22 @@ namespace TGF.Game.Performance.Jobs
             public int lastMeasurementUnityFrame;
             public int sampleFrameCount;
             public long rawProfilerBytes;
+            public string rawProfilerSha256;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;
+        }
+
+        [Serializable]
+        private sealed class SnapshotProgress
+        {
+            public string schemaVersion;
+            public string captureId;
+            public int sequence;
+            public string snapshot;
+            public string state;
+            public string startedUtc;
+            public string completedUtc;
         }
     }
 }

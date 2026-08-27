@@ -328,6 +328,18 @@ namespace TGF.Game.Tests.EditMode.Stage7
                 Stage7PlayerCaptureController.ReadyLogMarker,
                 Is.EqualTo("[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]"));
             Assert.That(
+                Stage7PlayerCaptureController.SnapshotProgressFileName,
+                Is.EqualTo("snapshot-progress.json"));
+            Assert.That(
+                Stage7PlayerCaptureController.AfterShutdownSettleFrames,
+                Is.GreaterThanOrEqualTo(2));
+            Assert.That(
+                Stage7PlayerCaptureController.SnapshotCaptureFlags,
+                Is.EqualTo(
+                    Unity.Profiling.Memory.CaptureFlags.ManagedObjects |
+                    Unity.Profiling.Memory.CaptureFlags.NativeObjects |
+                    Unity.Profiling.Memory.CaptureFlags.NativeAllocations));
+            Assert.That(
                 Stage7BenchmarkRunner.SourceRevisionEnvironmentVariable,
                 Is.EqualTo("TGF_SOURCE_REVISION"));
         }

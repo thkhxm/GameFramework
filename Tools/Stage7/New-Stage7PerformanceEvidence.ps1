@@ -412,12 +412,145 @@ if ($TargetPlatform -ne 'Editor') {
     $metricsFile = Resolve-ExistingFile -Path $MetricsPath -Description '目标平台指标 JSON'
     $profilerFile = Resolve-ExistingFile -Path $ProfilerDataPath -Description 'Unity Profiler 原始数据'
     $analyzerFile = Resolve-ExistingFile -Path $ProfileAnalyzerDataPath -Description 'Profile Analyzer 数据'
-    if ($MemorySnapshotPaths.Count -lt 2) {
+    if ($TargetPlatform -eq 'Windows' -and $MemorySnapshotPaths.Count -ne 3) {
+        throw 'Windows 目标平台证据必须恰好提供稳态、峰值与 Shutdown 后三份 Memory Profiler .snap 快照。'
+    }
+    if ($TargetPlatform -ne 'Windows' -and $MemorySnapshotPaths.Count -lt 2) {
         throw '目标平台证据必须提供至少两个 Memory Profiler .snap 快照。'
     }
     $snapshotFiles = @($MemorySnapshotPaths | ForEach-Object {
         Resolve-ExistingFile -Path $_ -Description 'Memory Profiler 快照'
     })
+    if ($TargetPlatform -eq 'Windows') {
+        $windowsCaptureDirectory = Split-Path -Parent $metricsFile
+        if ([IO.Path]::GetFileName($metricsFile) -cne 'target-metrics.json' -or
+            -not [string]::Equals(
+                [IO.Path]::GetFullPath($profilerFile),
+                [IO.Path]::GetFullPath((Join-Path $windowsCaptureDirectory 'stage7-player.raw')),
+                [StringComparison]::OrdinalIgnoreCase) -or
+            -not [string]::Equals(
+                [IO.Path]::GetFullPath($analyzerFile),
+                [IO.Path]::GetFullPath((Join-Path $windowsCaptureDirectory 'stage7-player.pdata')),
+                [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Windows 目标平台指标、Profiler 原始数据与 Profile Analyzer 数据必须来自同一固定采集目录。'
+        }
+
+        $expectedWindowsSnapshotNames = @(
+            'memory-steady.snap',
+            'memory-peak.snap',
+            'memory-after-shutdown.snap'
+        )
+        $uniqueWindowsSnapshotPaths =
+            [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $uniqueWindowsSnapshotHashes =
+            [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        for ($snapshotIndex = 0; $snapshotIndex -lt $snapshotFiles.Count; $snapshotIndex++) {
+            $snapshotFile = $snapshotFiles[$snapshotIndex]
+            if (-not $uniqueWindowsSnapshotPaths.Add([IO.Path]::GetFullPath($snapshotFile))) {
+                throw 'Windows 目标平台证据不得重复使用同一份 Memory Profiler 快照。'
+            }
+            if ([IO.Path]::GetFileName($snapshotFile) -cne $expectedWindowsSnapshotNames[$snapshotIndex]) {
+                throw "Windows 目标平台快照顺序或名称错误：第 $($snapshotIndex + 1) 份必须为 $($expectedWindowsSnapshotNames[$snapshotIndex])。"
+            }
+            $expectedSnapshotPath = Join-Path `
+                $windowsCaptureDirectory `
+                $expectedWindowsSnapshotNames[$snapshotIndex]
+            if (-not [string]::Equals(
+                    [IO.Path]::GetFullPath($snapshotFile),
+                    [IO.Path]::GetFullPath($expectedSnapshotPath),
+                    [StringComparison]::OrdinalIgnoreCase)) {
+                throw 'Windows 三份 Memory Profiler 快照必须与目标指标位于同一本轮采集目录。'
+            }
+            $snapshotHash = (Get-FileHash -LiteralPath $snapshotFile -Algorithm SHA256).Hash
+            if (-not $uniqueWindowsSnapshotHashes.Add($snapshotHash)) {
+                throw 'Windows 三份 Memory Profiler 快照的内容不得重复。'
+            }
+        }
+
+        $captureMetadataFile = Resolve-ExistingFile `
+            -Path (Join-Path $windowsCaptureDirectory 'capture-metadata.json') `
+            -Description 'Windows Player 采集元数据'
+        $snapshotProgressFile = Resolve-ExistingFile `
+            -Path (Join-Path $windowsCaptureDirectory 'snapshot-progress.json') `
+            -Description 'Windows Player 快照进度'
+        if ((Test-Path `
+                -LiteralPath (Join-Path $windowsCaptureDirectory 'snapshot-timeout.json') `
+                -PathType Leaf) -or
+            @(Get-ChildItem -LiteralPath $windowsCaptureDirectory -Filter '*.tmpsnap' -File).Count -gt 0) {
+            throw 'Windows 采集目录包含快照超时或未完成的临时快照，拒绝生成成功证据。'
+        }
+
+        $captureMetadata = Get-Content -LiteralPath $captureMetadataFile -Raw -Encoding UTF8 |
+            ConvertFrom-Json
+        $snapshotProgress = Get-Content -LiteralPath $snapshotProgressFile -Raw -Encoding UTF8 |
+            ConvertFrom-Json
+        $captureId = [string](Get-RequiredProperty `
+            -Value $captureMetadata `
+            -Name 'captureId' `
+            -Description 'Windows Player 采集元数据')
+        $recordedRawProfilerBytes = [long](Get-RequiredProperty `
+            -Value $captureMetadata `
+            -Name 'rawProfilerBytes' `
+            -Description 'Windows Player 采集元数据')
+        $recordedRawProfilerSha256 = [string](Get-RequiredProperty `
+            -Value $captureMetadata `
+            -Name 'rawProfilerSha256' `
+            -Description 'Windows Player 采集元数据')
+        $actualRawProfilerItem = Get-Item -LiteralPath $profilerFile
+        $actualRawProfilerSha256 =
+            (Get-FileHash -LiteralPath $profilerFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ([string]$captureMetadata.schemaVersion -cne '1' -or
+            [string]::IsNullOrWhiteSpace($captureId) -or
+            $recordedRawProfilerBytes -le 0 -or
+            $actualRawProfilerItem.Length -ne $recordedRawProfilerBytes -or
+            $recordedRawProfilerSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+            $actualRawProfilerSha256 -cne $recordedRawProfilerSha256 -or
+            -not [string]::IsNullOrWhiteSpace([string]$captureMetadata.failure) -or
+            [string]$snapshotProgress.schemaVersion -cne '1' -or
+            [string]$snapshotProgress.captureId -cne $captureId -or
+            [int]$snapshotProgress.sequence -ne 3 -or
+            [string]$snapshotProgress.snapshot -cne 'memory-after-shutdown.snap' -or
+            [string]$snapshotProgress.state -cne 'completed' -or
+            [string]::IsNullOrWhiteSpace([string]$snapshotProgress.startedUtc) -or
+            [string]::IsNullOrWhiteSpace([string]$snapshotProgress.completedUtc)) {
+            throw 'Windows Player 采集元数据与最终三快照进度没有形成同一轮成功闭包。'
+        }
+        $snapshotStartedUtc = [DateTimeOffset]::MinValue
+        $snapshotCompletedUtc = [DateTimeOffset]::MinValue
+        if (-not [DateTimeOffset]::TryParse(
+                [string]$snapshotProgress.startedUtc,
+                [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal,
+                [ref]$snapshotStartedUtc) -or
+            -not [DateTimeOffset]::TryParse(
+                [string]$snapshotProgress.completedUtc,
+                [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal,
+                [ref]$snapshotCompletedUtc) -or
+            $snapshotCompletedUtc -le $snapshotStartedUtc) {
+            throw 'Windows Player 最终快照进度时间范围无效。'
+        }
+
+        $capturePathFields = [ordered]@{
+            rawProfilerPath = 'stage7-player.raw'
+            steadySnapshotPath = 'memory-steady.snap'
+            peakSnapshotPath = 'memory-peak.snap'
+            afterShutdownSnapshotPath = 'memory-after-shutdown.snap'
+        }
+        foreach ($capturePathEntry in $capturePathFields.GetEnumerator()) {
+            $recordedPath = [string](Get-RequiredProperty `
+                -Value $captureMetadata `
+                -Name $capturePathEntry.Key `
+                -Description 'Windows Player 采集元数据')
+            $expectedRecordedPath = Join-Path $windowsCaptureDirectory $capturePathEntry.Value
+            if (-not [string]::Equals(
+                    [IO.Path]::GetFullPath($recordedPath),
+                    [IO.Path]::GetFullPath($expectedRecordedPath),
+                    [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Windows Player 采集元数据路径不是本轮固定文件：$($capturePathEntry.Key)。"
+            }
+        }
+    }
 
     $metrics = Get-Content -LiteralPath $metricsFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if ((Get-RequiredProperty -Value $metrics -Name 'schemaVersion' -Description '目标平台指标') -ne '1') {

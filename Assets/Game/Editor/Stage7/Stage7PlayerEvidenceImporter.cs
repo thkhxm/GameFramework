@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using TGF.Game.Performance.Jobs;
 using UnityEditor;
@@ -69,6 +70,7 @@ namespace TGF.Game.Editor.Stage7
             ValidateMetadata(metadata, directory);
             string rawPath = RequireExactPath(directory, RawProfilerFileName, metadata.rawProfilerPath);
             RequireFile(rawPath);
+            ValidateRawProfilerEvidence(rawPath, metadata);
 
             string profileAnalyzerPath = Path.Combine(directory, ProfileAnalyzerFileName);
             ProfileAnalysisResult profile = ImportProfilerRaw(rawPath, profileAnalyzerPath, metadata);
@@ -831,6 +833,13 @@ namespace TGF.Game.Editor.Stage7
                 metadata.firstMeasurementUnityFrame <= 0 ||
                 metadata.lastMeasurementUnityFrame < metadata.firstMeasurementUnityFrame ||
                 metadata.rawProfilerBytes <= 0 ||
+                string.IsNullOrWhiteSpace(metadata.rawProfilerSha256) ||
+                metadata.rawProfilerSha256.Length != 64 ||
+                !string.Equals(
+                    metadata.rawProfilerSha256,
+                    metadata.rawProfilerSha256.ToLowerInvariant(),
+                    StringComparison.Ordinal) ||
+                metadata.rawProfilerSha256.Any(character => !Uri.IsHexDigit(character)) ||
                 !string.IsNullOrWhiteSpace(metadata.failure))
             {
                 throw new InvalidOperationException("阶段七 Player 采集元数据不满足真实性能采集契约。");
@@ -868,6 +877,38 @@ namespace TGF.Game.Editor.Stage7
                 !PathsEqual(directory, Path.GetDirectoryName(metadata.afterShutdownSnapshotPath)))
             {
                 throw new InvalidOperationException("阶段七 Player 采集文件必须位于本次采集目录中。");
+            }
+        }
+
+        private static void ValidateRawProfilerEvidence(string rawPath, CaptureMetadata metadata)
+        {
+            var rawFile = new FileInfo(rawPath);
+            if (rawFile.Length != metadata.rawProfilerBytes)
+            {
+                throw new InvalidOperationException(
+                    $"Profiler 原始日志长度与 Player 封口元数据不一致：{rawFile.Length} != {metadata.rawProfilerBytes}。");
+            }
+
+            string actualSha256 = ComputeSha256(rawPath);
+            if (!string.Equals(actualSha256, metadata.rawProfilerSha256, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Profiler 原始日志 SHA-256 与 Player 封口元数据不一致。");
+            }
+        }
+
+        private static string ComputeSha256(string path)
+        {
+            using (FileStream stream = File.OpenRead(path))
+            using (SHA256 sha256 = SHA256.Create())
+            {
+                byte[] bytes = sha256.ComputeHash(stream);
+                var builder = new StringBuilder(bytes.Length * 2);
+                foreach (byte value in bytes)
+                {
+                    builder.Append(value.ToString("x2"));
+                }
+
+                return builder.ToString();
             }
         }
 
@@ -1034,6 +1075,7 @@ namespace TGF.Game.Editor.Stage7
             public int lastMeasurementUnityFrame;
             public int sampleFrameCount;
             public long rawProfilerBytes;
+            public string rawProfilerSha256;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;

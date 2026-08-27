@@ -205,8 +205,9 @@ Jobs 中位数 <= max(250 ms, 托管参考中位数 * 12)
 - `Initialize` 后诊断容器数为 `3`，`Shutdown/Dispose` 后必须为 `0`；
 - 取消空间查询后 `ActiveOperationCount` 必须为 `0`；
 - 创建与释放 FlowField 前后 `ActiveFlowFieldCount` 必须回到原值；
-- 已锁定 Unity 官方 Memory Profiler `1.1.12` 与 Profile Analyzer `1.4.0`；目标 Player
-  验收必须归档真实 `.data/.raw`、`.pdata` 与至少两份 `.snap`，不得用 Editor 或占位文件替代。
+- 已锁定 Unity 官方 Memory Profiler `1.1.12` 与 Profile Analyzer `1.4.0`；Windows 目标 Player
+  验收必须归档真实 `.data/.raw`、`.pdata` 与名称、顺序均固定的三份 `.snap`，不得用 Editor、重复文件
+  或占位文件替代；其他目标平台仍至少归档两份真实快照。
 
 ## 8. 指标记录模板
 
@@ -274,17 +275,27 @@ Windows 的目标 Player 验收由 `Stage7PlayerCaptureController` 与
 `-tgfStage7Capture` 时创建，拒绝 Editor、其他平台、非 Development Build 或未声明
 Autoconnect Profiler 的运行。它将：
 
-1. 把 Unity 原始 Profiler 写入 `stage7-player.raw`；
-2. 用真实 `JobsBurstPerformanceService` 连续执行固定一万对象工作负载，至少 300 帧预热后采样 300 帧，
-   避免 Bootstrap、YooAsset 与启动渲染的噪声混入稳态；
+1. 启动后先强制关闭并清空自动连接 Profiler 的日志目标，使预热和内存快照均不与二进制日志写入重叠；
+2. 用真实 `JobsBurstPerformanceService` 连续执行固定一万对象工作负载，至少 300 帧预热后先采集
+   稳态快照，再于下一帧启动 Profiler，并且只记录后续 300 个测量帧；
 3. 对每个测量帧用 `Profiler.EmitFrameMetaData` 写入不可重复的采集身份与连续序号；导入端只接受
    同一身份的 `0..299` 原始帧索引连续区间，绝不以 `Time.frameCount` 推断 Profiler 帧；
-4. 依次以 `.tmpsnap` 写入稳态、峰值、服务 Shutdown 后的三份 `.snap`，每一次必须由 Memory
-   Profiler 回调确认后原子改名；请求前若 Player 已连接 Editor 则直接失败，防止快照流向 Editor；
+4. 第 300 个测量帧完成后的下一帧停止二进制 Profiler 并清空日志目标；同时等待日志长度和最后写入
+   时间至少跨五帧且持续一秒稳定，并固定其 SHA-256，之后才依次以 `.tmpsnap` 写入峰值、服务
+   Shutdown 后的两份 `.snap`；三份快照都必须由 Memory Profiler 回调确认后原子改名，峰值快照完成后
+   才释放性能服务，并跨两个完整帧沉降再请求 Shutdown 后快照；请求前若 Player 已连接 Editor 则直接
+   失败，防止快照流向 Editor；
 5. 为每份快照写入采集身份、构建配置、构建号和 Git 修订的 Memory Profiler 元数据；
-6. 停止二进制日志后等待原始文件长度稳定，再写入 Player 实际设备、系统、Unity 版本、构建配置、
-   Git 修订、帧范围和采集时间元数据；
+6. Shutdown 后快照完成时重新核对二进制日志的长度与 SHA-256 均未漂移，把二者写入 Player 采集
+   元数据；Player 完全退出后，进程外编排和 Unity 导入器还会各自重算一次，之后才写入实际设备、
+   系统、Unity 版本、构建配置、Git 修订、帧范围和采集时间指标；
 7. 成功时才写 `[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]` 并退出。
+
+每次进入 Unity 原生快照调用前，Player 都会把本轮 `captureId`、严格递增的 `sequence` 与开始时间
+原子刷新到 `snapshot-progress.json`；回调成功并完成 `.tmpsnap` 原子晋升后才标记 `completed`。
+进程外编排对单份快照执行 120 秒硬超时，超时会终止 Player、保留部分文件并写入
+`snapshot-timeout.json` 后失败；最终还必须证明序号 3、采集身份与完成元数据一致，绝不把部分
+`.tmpsnap`、重复快照或其他轮次的文件当作性能证据。
 
 编辑器导入器严格锁定 `com.unity.memoryprofiler` `1.1.12` 与
 `com.unity.performance.profile-analyzer` `1.4.0`。它反射调用固定版本的

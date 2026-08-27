@@ -40,6 +40,25 @@ $runtimeTokens = @(
     'BuildNumberSwitch',
     'BuildManifestSha256Switch',
     'MemoryProfiler.TakeSnapshot',
+    'SnapshotCaptureFlags',
+    'AfterShutdownSettleFrames',
+    'SnapshotProgressFileName',
+    'GetExpectedSnapshotSequence',
+    'CapturePhase.SteadySnapshot => 1',
+    'CapturePhase.PeakSnapshot => 2',
+    'CapturePhase.AfterShutdownSnapshot => 3',
+    'captureId = metadata.captureId',
+    'sequence = sequence',
+    'StartingProfiler',
+    'StoppingProfiler',
+    'WaitingForRawProfilerFlush',
+    'ReadyForPeakSnapshot',
+    'RequiredRawProfilerStableDuration',
+    'ComputeSha256(metadata.rawProfilerPath)',
+    'rawProfilerSha256',
+    'Profiler.enabled ||',
+    'Profiler.logFile = string.Empty',
+    'File.Replace(temporaryPath, path, null)',
     'memory-steady.snap',
     'memory-peak.snap',
     'memory-after-shutdown.snap',
@@ -54,6 +73,10 @@ foreach ($token in $runtimeTokens) {
 
 if ($runtimeSource.Contains('buildNumber = Application.version')) {
     throw '阶段7 Player 不得将 Application.version 冒充构建报告中的 buildNumber。'
+}
+
+if ($runtimeSource.Contains('CaptureFlags.NativeAllocationSites')) {
+    throw '阶段7 Player 不得请求普通 Unity Player 无法提供的 NativeAllocationSites。'
 }
 
 if ($runtimeSource -match 'private\s+const\s+int\s+WarmupFrames\s*=\s*30\s*;') {
@@ -100,7 +123,15 @@ $scriptTokens = @(
     'buildNumber',
     'buildManifestSha256',
     'StreamingAssets\tgf\BuildManifest.json',
-    'Assert-EmbeddedBuildManifestIdentity'
+    'Assert-EmbeddedBuildManifestIdentity',
+    'SnapshotTimeoutSeconds',
+    'snapshot-progress.json',
+    'snapshot-timeout.json',
+    'finalSnapshotProgress.captureId',
+    'finalSnapshotProgress.sequence -ne 3',
+    'recordedRawProfilerSha256',
+    'if (-not $process.HasExited)',
+    'Kill($true)'
 )
 foreach ($token in $scriptTokens) {
     if (-not $orchestrator.Contains($token)) {
@@ -142,7 +173,18 @@ foreach ($token in @(
     'rev-parse --verify HEAD',
     '$sourceRevision -cne $benchmarkSourceRevision',
     'budgetChecks',
-    'passed = $allPassed')) {
+    'passed = $allPassed',
+    '$MemorySnapshotPaths.Count -ne 3',
+    'expectedWindowsSnapshotNames',
+    'uniqueWindowsSnapshotPaths',
+    'uniqueWindowsSnapshotHashes',
+    'windowsCaptureDirectory',
+    'capture-metadata.json',
+    'actualRawProfilerSha256',
+    'snapshot-progress.json',
+    'snapshot-timeout.json',
+    "Filter '*.tmpsnap'",
+    'snapshotProgress.sequence -ne 3')) {
     if (-not $evidenceSource.Contains($token)) {
         throw "阶段7证据生成缺少修订号或预算闭环：$token。"
     }
