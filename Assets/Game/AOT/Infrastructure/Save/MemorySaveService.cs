@@ -8,7 +8,7 @@ using TGF.Game.Foundation;
 namespace TGF.Game.Save
 {
     /// <summary>
-    /// 会话期存档实现，保证数据复制所有权；阶段五将替换为版本化原子文件存档。
+    /// 会话期存档实现，保证数据复制所有权；仅用于测试和显式回退场景。
     /// </summary>
     public sealed class MemorySaveService : ISaveService
     {

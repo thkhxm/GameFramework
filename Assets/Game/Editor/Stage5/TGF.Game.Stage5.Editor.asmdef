@@ -1,0 +1,21 @@
+{
+  "name": "TGF.Game.Stage5.Editor",
+  "rootNamespace": "TGF.Game.Editor.Stage5",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Localization.AOT",
+    "TGF.Game.Save.AOT",
+    "Unity.Localization"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

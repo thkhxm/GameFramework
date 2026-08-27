@@ -1,0 +1,26 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage5",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage5",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Localization.AOT",
+    "TGF.Game.Save.AOT",
+    "UniTask",
+    "Unity.Localization"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

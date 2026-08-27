@@ -1,0 +1,12 @@
+{
+  "name": "Noto Sans SC Regular",
+  "upstream": "https://github.com/notofonts/noto-cjk",
+  "tag": "Sans2.004",
+  "commit": "523d033d6cb47f4a80c58a35753646f5c3608a78",
+  "sourcePath": "Sans/SubsetOTF/SC/NotoSansSC-Regular.otf",
+  "gitBlob": "fc0fda9394367c16c1af7555a2ae4d5e2e6a6f02",
+  "size": 8331336,
+  "sha256": "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9",
+  "license": "SIL Open Font License 1.1",
+  "licenseFile": "OFL-1.1.txt"
+}

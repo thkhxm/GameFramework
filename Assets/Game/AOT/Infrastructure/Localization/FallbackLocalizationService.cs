@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using TGF.Game.Contracts;
@@ -8,7 +9,7 @@ using TGF.Game.Foundation;
 namespace TGF.Game.Localization
 {
     /// <summary>
-    /// 默认语言随包可用的字典回退实现，后续由 Unity Localization 适配器替换。
+    /// 默认语言随包可用的字典回退实现，用于资源系统不可用时的最小诊断路径。
     /// </summary>
     public sealed class FallbackLocalizationService : ILocalizationService
     {
@@ -68,6 +69,11 @@ namespace TGF.Game.Localization
 
         public string GetText(string key)
         {
+            return GetText(key, Array.Empty<object>());
+        }
+
+        public string GetText(string key, params object[] arguments)
+        {
             EnsureInitialized("Localization.GetText");
             if (string.IsNullOrWhiteSpace(key))
             {
@@ -77,14 +83,14 @@ namespace TGF.Game.Localization
             if (locales.TryGetValue(CurrentLocale, out var current)
                 && current.TryGetValue(key, out var value))
             {
-                return value;
+                return Format(value, CurrentLocale, arguments);
             }
 
             if (!string.Equals(CurrentLocale, defaultLocale, StringComparison.OrdinalIgnoreCase)
                 && locales.TryGetValue(defaultLocale, out var fallback)
                 && fallback.TryGetValue(key, out value))
             {
-                return value;
+                return Format(value, defaultLocale, arguments);
             }
 
             log.Warning("Localization", "GetText", $"本地化键缺失：{key}。");
@@ -128,6 +134,26 @@ namespace TGF.Game.Localization
                         FrameworkErrorCode.NotInitialized,
                         "本地化服务尚未初始化。"));
             }
+        }
+
+        private static string Format(string value, string localeCode, object[] arguments)
+        {
+            if (arguments == null || arguments.Length == 0)
+            {
+                return value;
+            }
+
+            CultureInfo culture;
+            try
+            {
+                culture = CultureInfo.GetCultureInfo(localeCode);
+            }
+            catch (CultureNotFoundException)
+            {
+                culture = CultureInfo.InvariantCulture;
+            }
+
+            return string.Format(culture, value, arguments);
         }
     }
 }

@@ -187,6 +187,8 @@ namespace TGF.Game.Foundation
 
         string GetText(string key);
 
+        string GetText(string key, params object[] arguments);
+
         UniTask SetLocaleAsync(string localeCode, CancellationToken token);
     }
 

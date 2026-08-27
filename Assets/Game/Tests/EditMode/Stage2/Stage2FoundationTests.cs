@@ -483,6 +483,8 @@ namespace TGF.Game.Tests.EditMode.Stage2
 
             public string GetText(string key) => key;
 
+            public string GetText(string key, params object[] arguments) => key;
+
             public UniTask SetLocaleAsync(string localeCode, CancellationToken token) => UniTask.CompletedTask;
 
             public float GetBusVolume(AudioBus bus) => 1f;
