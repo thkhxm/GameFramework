@@ -1,0 +1,20 @@
+{
+  "name": "TGF.Game.Stage0.Editor",
+  "rootNamespace": "TGF.Game.Editor.Stage0",
+  "references": [
+    "HybridCLR.Editor",
+    "MessagePack.Unity",
+    "NuGetForUnity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

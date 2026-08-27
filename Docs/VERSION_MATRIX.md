@@ -11,6 +11,7 @@
 | 状态 | 含义 |
 |---|---|
 | 已验证 | 已在当前仓库或本机执行相应检查并保存结果 |
+| 部分验证 | 一部分门禁已有当前仓库运行证据，其余明确列出的门禁仍未完成 |
 | 官方确认 | 已从对应版本的官方资料确认，但尚未在当前项目完成全部运行验证 |
 | 待实测 | 候选版本和官方来源已知，仍需在当前项目编译或构建 |
 | 待核验 | 版本、来源或兼容信息尚未完整确认，禁止接入 |
@@ -54,11 +55,11 @@
 
 | 组件 | 指南候选版本 | 当前状态 | 必须完成的验证 | 官方来源 |
 |---|---:|---|---|---|
-| HybridCLR | `8.14.1` | 官方确认 | `8.14.0` 首次支持 Unity `6000.5.x`，但存在安装器分支选择问题；`8.14.1` 已修复。必须固定 `v8.14.1`，再验证安装、Generate/All、补充元数据和 Windows IL2CPP 冒烟 | [官方发布记录](https://github.com/focus-creative-games/hybridclr_unity/blob/main/RELEASELOG.md#8141) |
-| YooAsset | `2.3.19` | 待实测 | 官方 release/tag 已确认，最低 Unity 2019.4；2.3.x 支持表未明确覆盖 Unity 6.5，必须验证 Built-in/SBP、URP 2D 与三平台资源构建 | [官方 2.3.19 发布](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19) |
-| UniTask | `2.5.11` | 官方确认 | 官方 release/tag 和固定 UPM URL 已确认；仍需当前项目编译、WebGL 约束和 IL2CPP 冒烟 | [官方 2.5.11 发布](https://github.com/Cysharp/UniTask/releases/tag/2.5.11) |
-| Luban | `4.11.0` | 官方确认 | 官方 release 与 SHA-256 已确认；要求 .NET SDK 8.0+，生成器不进入 Player；Unity Runtime `1.2.0` 配对仍需实测 | [官方 v4.11.0 发布](https://github.com/focus-creative-games/luban/releases/tag/v4.11.0) |
-| MessagePack-CSharp | `3.1.7` | 官方确认 | 官方 release/tag 已确认；Unity 需 NuGetForUnity 与 UnityClient UPM 两步固定，IL2CPP 必须验证 Source Generator/Resolver，继续禁止 Typeless | [官方 v3.1.7 发布](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v3.1.7) |
+| HybridCLR | `8.14.1` | 部分验证 | 官方 Git tag 已锁定；Installer 已在 Unity `6000.5.10f1` 成功安装本地 il2cpp_plus，设置文件为 `8.14.1`，六个 HotUpdate asmdef 已配置。仍须逐目标执行 Generate/All、补充元数据和真实 IL2CPP 冒烟 | [官方发布记录](https://github.com/focus-creative-games/hybridclr_unity/blob/main/RELEASELOG.md#8141) |
+| YooAsset | `2.3.19` | 部分验证 | 官方 Git tag/commit 已锁定并通过 Editor 编译；其声明的 SBP `1.21.25` 与项目已解析的 SBP `2.6.1` 共存。仍须验证 Built-in/SBP、URP 2D 与三平台资源构建 | [官方 2.3.19 发布](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19) |
+| UniTask | `2.5.11` | 部分验证 | 官方 Git tag/commit 已锁定并通过 Editor 编译；仍须覆盖生命周期取消、WebGL 约束和 IL2CPP 冒烟 | [官方 2.5.11 发布](https://github.com/Cysharp/UniTask/releases/tag/2.5.11) |
+| Luban | `4.11.0` | 已验证 | 官方发布物及 7-Zip 解压器均固定 URL、大小与 SHA-256；Windows 空缓存下载、版本帮助、真实 XML/JSON 生成、外键/范围负向校验和双生成 12 文件一致性已通过。Unity Runtime 固定 `1.2.0`，运行时加载仍随阶段 4 验证 | [官方 v4.11.0 发布](https://github.com/focus-creative-games/luban/releases/tag/v4.11.0) |
+| MessagePack-CSharp | `3.1.7` | 部分验证 | NuGetForUnity `4.5.0` 清洁恢复通过；UnityClient Git tag 已锁定；源生成 Resolver、普通 DTO 与 Unity `Vector3` 在 Editor 中真实往返通过，禁止 Typeless。IL2CPP 裁剪路径仍须验证 | [官方 v3.1.7 发布](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v3.1.7) |
 
 ## 授权资产
 
@@ -90,8 +91,12 @@
 | 0-05 | 创建最小项目并完成首次导入 | 通过 | Universal 2D 种子由 CLI 创建并安全迁入当前仓库 |
 | 0-06 | 包清单与锁文件固定 | 通过 | `Packages/manifest.json` 与 `Packages/packages-lock.json` 已生成；所有顶层直接依赖版本一致 |
 | 0-07 | Editor 首次编译 | 通过 | `unity run` 无界面执行退出 0；未发现 C# 编译失败或致命错误 |
-| 0-08 | 开源依赖兼容性 | 部分完成 | 版本、官方来源和关键限制已核验；项目接入与 IL2CPP 冒烟尚未执行 |
-| 0-09 | 授权资产编译 | 阻塞 | 尚未确认本地合法资产 |
+| 0-08 | 开源依赖兼容性 | 部分完成 | 六个 Git/工具依赖均已固定精确 tag 或版本；Editor 编译、HybridCLR Installer、NuGet 清洁恢复、MessagePack 源生成和 Luban 确定性生成已有实测，目标平台 IL2CPP 仍待执行 |
+| 0-09 | 授权资产编译 | 阻塞 | 已审计项目、Unity 资产缓存和常用本机目录，未找到可合法接入的 DOTween Pro/Core 与 A* Pro；须由用户提供授权资产 |
 | 0-10 | 多平台基础构建 | 未执行 | 先 Windows，随后 Android、WebGL；iOS 需 macOS |
 | 0-11 | Unity 官方包解析与编译 | 通过 | URP `17.5.0`、Input `1.20.0`、2D Animation `15.1.0`、Cinemachine `3.1.7`、Localization `1.5.12`、Burst `1.8.30` 均已锁定并编译 |
 | 0-12 | EditMode 测试运行器 | 通过但无项目覆盖 | 命令退出 0，报告 1 个 Addressables 文档用例通过；阶段 1 必须加入项目自有测试后重新验证 |
+| 0-13 | 依赖锁与 NuGet 清洁恢复 | 通过 | 自动门禁验证所有精确 Git URL、lock hash/depth/source、官方包版本和 MessagePack NuGet 版本；移走本地缓存后的重新恢复通过 |
+| 0-14 | HybridCLR Installer | 通过 | Unity 批处理执行官方 Installer 成功；本地工具链版本记录为 `8.14.1`，官方 `6000.5.x-8.14.0` il2cpp/libil2cpp 分支按安装器清单落盘 |
+| 0-15 | MessagePack 源生成与 Unity 扩展 | 通过（Editor） | 自定义 Generated Resolver 已生成；显式 Key DTO 和 `Vector3` 使用 UntrustedData 安全选项真实序列化往返，日志输出 `[FRAMEWORK_MESSAGEPACK_READY]` |
+| 0-16 | Luban 下载、校验与确定性生成 | 通过（Windows） | `4.11.0+c9f282c...` 帮助输出、8 个 C#、3 个二进制和配置包清单生成通过；负向校验退出 1；双生成总指纹 `f19a2677f0ab98616b6320d8dc01fc1585baa6f620aafc60c0fd846717534221` |

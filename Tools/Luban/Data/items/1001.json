@@ -1,0 +1,6 @@
+{
+  "id": 1001,
+  "nameLocalizationKey": "item.starter_coin.name",
+  "rarity": "Common",
+  "maxStack": 999
+}

@@ -1,0 +1,28 @@
+<module name="Game">
+    <enum name="ItemRarity" comment="道具稀有度">
+        <var name="Common" value="1" comment="普通"/>
+        <var name="Rare" value="2" comment="稀有"/>
+        <var name="Epic" value="3" comment="史诗"/>
+    </enum>
+
+    <bean name="ConfigPackageMetadata" comment="配置包版本元数据">
+        <var name="schemaVersion" type="string" comment="结构版本"/>
+        <var name="dataVersion" type="string" comment="数据版本"/>
+        <var name="minimumClientVersion" type="string" comment="最低客户端版本"/>
+    </bean>
+    <table name="TbConfigPackageMetadata" value="ConfigPackageMetadata" mode="one" input="package_metadata.json" comment="配置包版本元数据表"/>
+
+    <bean name="ItemConfig" comment="道具配置">
+        <var name="id" type="int#(range=[1, 2147483647])" comment="稳定唯一标识"/>
+        <var name="nameLocalizationKey" type="string" comment="本地化名称键"/>
+        <var name="rarity" type="ItemRarity" comment="稀有度"/>
+        <var name="maxStack" type="int#(range=[1, 999])" comment="最大堆叠数"/>
+    </bean>
+    <table name="TbItemConfig" value="ItemConfig" input="items" comment="道具配置表"/>
+
+    <bean name="StarterLoadout" comment="新玩家初始配置">
+        <var name="starterItemId" type="int#ref=Game.TbItemConfig" comment="初始道具标识"/>
+        <var name="starterItemCount" type="int#(range=[1, 999])" comment="初始道具数量"/>
+    </bean>
+    <table name="TbStarterLoadout" value="StarterLoadout" mode="one" input="starter_loadout.json" comment="新玩家初始配置表"/>
+</module>

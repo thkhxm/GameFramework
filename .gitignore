@@ -6,6 +6,11 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
+/HybridCLRData/
+
+# NuGetForUnity 可再生依赖
+/Assets/Packages/
+/Assets/Packages.meta
 
 # 本地构建产物
 /[Bb]uild/
