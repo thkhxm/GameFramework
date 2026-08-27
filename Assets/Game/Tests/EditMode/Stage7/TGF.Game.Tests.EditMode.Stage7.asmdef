@@ -1,0 +1,30 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage7",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage7",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Performance.Contracts.AOT",
+    "TGF.Game.Performance.Jobs.AOT",
+    "TGF.Game.Performance.Pathfinding.AOT",
+    "TGF.Game.Stage7.Editor",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

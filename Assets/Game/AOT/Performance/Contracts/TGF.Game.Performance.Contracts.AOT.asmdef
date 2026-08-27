@@ -2,7 +2,8 @@
   "name": "TGF.Game.Performance.Contracts.AOT",
   "rootNamespace": "TGF.Game.Performance.Contracts",
   "references": [
-    "TGF.Game.Contracts.AOT"
+    "TGF.Game.Contracts.AOT",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

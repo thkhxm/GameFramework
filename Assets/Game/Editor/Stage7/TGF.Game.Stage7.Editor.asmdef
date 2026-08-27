@@ -1,0 +1,27 @@
+{
+  "name": "TGF.Game.Stage7.Editor",
+  "rootNamespace": "TGF.Game.Editor.Stage7",
+  "references": [
+    "TGF.Game.Architecture.Editor",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Performance.Contracts.AOT",
+    "TGF.Game.Performance.Jobs.AOT",
+    "TGF.Game.Performance.Pathfinding.AOT",
+    "UniTask",
+    "Unity.Burst"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Mono.Cecil.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

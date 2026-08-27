@@ -1,0 +1,26 @@
+{
+  "name": "TGF.Game.Tests.PlayMode.Stage7",
+  "rootNamespace": "TGF.Game.Tests.PlayMode.Stage7",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Performance.Contracts.AOT",
+    "TGF.Game.Performance.Jobs.AOT",
+    "TGF.Game.Performance.Pathfinding.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

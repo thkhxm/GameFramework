@@ -10,13 +10,15 @@ namespace TGF.Game.Editor.Validation.Architecture
 {
     public static class ArchitectureDependencyScan
     {
+        public const string ReadyMarker = "[FRAMEWORK_ARCHITECTURE_SCAN_READY]";
+
         [MenuItem("TGF/验证/架构依赖扫描")]
         public static void RunFromMenu()
         {
             var diagnostics = ScanProject();
             if (diagnostics.Count == 0)
             {
-                Debug.Log("架构依赖扫描通过：ARCH001-ARCH008 均未发现违规。");
+                Debug.Log($"{ReadyMarker} 架构依赖扫描通过：ARCH001-ARCH008 均未发现违规。");
                 return;
             }
 
@@ -31,7 +33,7 @@ namespace TGF.Game.Editor.Validation.Architecture
                 throw CreateBuildFailure(diagnostics);
             }
 
-            Debug.Log("架构依赖扫描通过：ARCH001-ARCH008 均未发现违规。");
+            Debug.Log($"{ReadyMarker} 架构依赖扫描通过：ARCH001-ARCH008 均未发现违规。");
         }
 
         public static IReadOnlyList<ArchitectureDiagnostic> ScanProject()

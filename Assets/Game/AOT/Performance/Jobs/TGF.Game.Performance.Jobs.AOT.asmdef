@@ -2,7 +2,10 @@
   "name": "TGF.Game.Performance.Jobs.AOT",
   "rootNamespace": "TGF.Game.Performance.Jobs",
   "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
     "TGF.Game.Performance.Contracts.AOT",
+    "UniTask",
     "Unity.Burst",
     "Unity.Collections",
     "Unity.Jobs",
