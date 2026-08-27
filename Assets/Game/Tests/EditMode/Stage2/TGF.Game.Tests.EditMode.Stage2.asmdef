@@ -1,0 +1,28 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage2",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage2",
+  "references": [
+    "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Resource.AOT",
+    "TGF.Game.Save.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

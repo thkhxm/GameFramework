@@ -2,6 +2,7 @@
   "name": "TGF.Game.Audio.AOT",
   "rootNamespace": "TGF.Game.Audio",
   "references": [
+    "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
     "TGF.Game.Resource.AOT",
     "UniTask"

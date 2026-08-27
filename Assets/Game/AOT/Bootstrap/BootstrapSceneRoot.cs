@@ -1,5 +1,9 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using TGF.Game.Contracts;
+using TGF.Game.Foundation;
 
 namespace TGF.Game.Bootstrap
 {
@@ -13,15 +17,20 @@ namespace TGF.Game.Bootstrap
         private static BootstrapSceneRoot instance;
 
         private AsyncOperation launcherLoadOperation;
+        private BootstrapCompositionRoot compositionRoot;
+        private CancellationTokenSource lifetimeCancellation;
 
         public static BootstrapSceneRoot Instance => instance;
 
         public bool IsLauncherLoadPending => launcherLoadOperation != null && !launcherLoadOperation.isDone;
 
+        public BootstrapCompositionRoot CompositionRoot => compositionRoot;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
             instance = null;
+            BootstrapCompositionRoot.ResetCurrentBoundary();
         }
 
         private void Awake()
@@ -34,6 +43,20 @@ namespace TGF.Game.Bootstrap
 
             instance = this;
             DontDestroyOnLoad(gameObject);
+            compositionRoot = BootstrapCompositionRoot.CreateDefault();
+            if (!BootstrapCompositionRoot.TryAttachCurrent(compositionRoot))
+            {
+                throw new FrameworkOperationException(
+                    "Bootstrap.AttachCompositionRoot",
+                    new FrameworkFailure(
+                        FrameworkErrorCategory.Lifecycle,
+                        FrameworkErrorCode.AlreadyInitialized,
+                        "检测到重复的 Bootstrap Composition Root。"));
+            }
+
+            lifetimeCancellation = new CancellationTokenSource();
+            compositionRoot.InitializeAsync(lifetimeCancellation.Token)
+                .ForgetLogged(compositionRoot.Log, "Bootstrap.Initialize", "Bootstrap");
             BeginLauncherLoad();
         }
 
@@ -42,6 +65,34 @@ namespace TGF.Game.Bootstrap
             if (instance == this)
             {
                 instance = null;
+            }
+
+            if (compositionRoot != null)
+            {
+                ShutdownCompositionRootAsync(compositionRoot, lifetimeCancellation)
+                    .ForgetLogged(compositionRoot.Log, "Bootstrap.Shutdown", "Bootstrap");
+                compositionRoot = null;
+                lifetimeCancellation = null;
+            }
+            else
+            {
+                lifetimeCancellation?.Dispose();
+                lifetimeCancellation = null;
+            }
+        }
+
+        private static async UniTask ShutdownCompositionRootAsync(
+            BootstrapCompositionRoot root,
+            CancellationTokenSource lifetime)
+        {
+            try
+            {
+                lifetime?.Cancel();
+                await root.ShutdownAsync(CancellationToken.None);
+            }
+            finally
+            {
+                lifetime?.Dispose();
             }
         }
 

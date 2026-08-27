@@ -2,6 +2,7 @@
   "name": "TGF.Game.Localization.AOT",
   "rootNamespace": "TGF.Game.Localization",
   "references": [
+    "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
     "Unity.Localization",
     "UniTask"

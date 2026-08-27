@@ -2,6 +2,7 @@
   "name": "TGF.Game.Save.AOT",
   "rootNamespace": "TGF.Game.Save",
   "references": [
+    "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
     "UniTask"
   ],

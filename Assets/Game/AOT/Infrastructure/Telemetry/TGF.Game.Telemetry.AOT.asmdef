@@ -3,7 +3,9 @@
   "rootNamespace": "TGF.Game.Telemetry",
   "references": [
     "TGF.Game.Contracts.AOT",
-    "TGF.Game.Logging.AOT"
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Logging.AOT",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

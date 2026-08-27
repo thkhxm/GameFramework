@@ -2,6 +2,7 @@
   "name": "TGF.Game.Platform.AOT",
   "rootNamespace": "TGF.Game.Platform",
   "references": [
+    "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
     "UniTask"
   ],
