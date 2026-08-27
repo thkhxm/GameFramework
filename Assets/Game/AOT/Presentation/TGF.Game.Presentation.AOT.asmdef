@@ -4,7 +4,9 @@
   "references": [
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
+    "UniTask",
     "Unity.Cinemachine",
+    "Unity.2D.Animation.Runtime",
     "Unity.InputSystem",
     "Unity.TextMeshPro",
     "UnityEngine.UI"

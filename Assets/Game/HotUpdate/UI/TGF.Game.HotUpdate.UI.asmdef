@@ -2,8 +2,10 @@
   "name": "TGF.Game.HotUpdate.UI",
   "rootNamespace": "TGF.Game.HotUpdate.UI",
   "references": [
+    "TGF.Game.HotUpdate.ConfigGenerated",
     "TGF.Game.HotUpdate.Gameplay",
-    "TGF.Game.Presentation.AOT"
+    "TGF.Game.Presentation.AOT",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

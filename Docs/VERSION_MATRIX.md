@@ -99,4 +99,4 @@
 | 0-13 | 依赖锁与 NuGet 清洁恢复 | 通过 | 自动门禁验证所有精确 Git URL、lock hash/depth/source、官方包版本和 MessagePack NuGet 版本；移走本地缓存后的重新恢复通过 |
 | 0-14 | HybridCLR Installer | 通过 | Unity 批处理执行官方 Installer 成功；本地工具链版本记录为 `8.14.1`，官方 `6000.5.x-8.14.0` il2cpp/libil2cpp 分支按安装器清单落盘 |
 | 0-15 | MessagePack 源生成与 Unity 扩展 | 通过（Editor） | 自定义 Generated Resolver 已生成；显式 Key DTO 和 `Vector3` 使用 UntrustedData 安全选项真实序列化往返，日志输出 `[FRAMEWORK_MESSAGEPACK_READY]` |
-| 0-16 | Luban 下载、校验与确定性生成 | 通过（Windows） | `4.11.0+c9f282c...` 帮助输出、8 个 C#、3 个二进制和配置包清单生成通过；负向校验退出 1；双生成总指纹 `f19a2677f0ab98616b6320d8dc01fc1585baa6f620aafc60c0fd846717534221` |
+| 0-16 | Luban 下载、校验与确定性生成 | 通过（Windows） | `4.11.0+c9f282c...` 帮助输出、8 个 C#、3 个二进制和配置包清单生成通过；负向校验退出 1；生成头中文化并清除行尾空白后的双生成总指纹 `87ec12ba127c3eb3ced24ffc23cd2ddf3111a2382eba5d5a116ba2b3b988c79a` |

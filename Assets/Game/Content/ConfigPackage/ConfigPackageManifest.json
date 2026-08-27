@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1",
+  "dataVersion": "1.0.0",
+  "minimumClientVersion": "0.1.0",
+  "generator": {
+    "name": "Luban",
+    "version": "4.11.0",
+    "commit": "c9f282c853502946852052cd1e145b1ea4825997",
+    "archiveSha256": "899703281bcca3e22d78c44045fb08ac05a72abb29428650a149eca612779892"
+  },
+  "files": [
+    {
+      "path": "game_tbconfigpackagemetadata.bytes",
+      "size": 15,
+      "sha256": "d8d2c749d157d34cf1eebb65fa5bbefd9456f50625f9a1b4f886343648a98008"
+    },
+    {
+      "path": "game_tbitemconfig.bytes",
+      "size": 58,
+      "sha256": "650f8927bfba49911a29ff93d385426a981ba6309f39a372808cdf8c0558eab9"
+    },
+    {
+      "path": "game_tbstarterloadout.bytes",
+      "size": 4,
+      "sha256": "c27e4275030cd377b8bbb6d391764c9a3c5f081b55699ceada993767a63b2be6"
+    }
+  ],
+  "contentHash": "0d60097c6ec7117644aea1b9426f45fbc2bd3afa6b0e5747ea7f21a269c1fe66"
+}

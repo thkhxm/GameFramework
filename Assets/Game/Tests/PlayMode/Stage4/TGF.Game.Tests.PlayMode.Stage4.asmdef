@@ -1,0 +1,27 @@
+{
+  "name": "TGF.Game.Tests.PlayMode.Stage4",
+  "rootNamespace": "TGF.Game.Tests.PlayMode.Stage4",
+  "references": [
+    "TGF.Game.Presentation.AOT",
+    "UniTask",
+    "Unity.InputSystem",
+    "Unity.InputSystem.TestFramework",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Unity.2D.Animation.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

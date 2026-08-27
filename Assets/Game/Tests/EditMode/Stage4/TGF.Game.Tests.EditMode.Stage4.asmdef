@@ -1,0 +1,33 @@
+{
+  "name": "TGF.Game.Tests.EditMode.Stage4",
+  "rootNamespace": "TGF.Game.Tests.EditMode.Stage4",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.Presentation.AOT",
+    "TGF.Game.HotUpdate.ConfigGenerated",
+    "TGF.Game.Stage4.Editor",
+    "UniTask",
+    "Unity.Cinemachine",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Unity.2D.Animation.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

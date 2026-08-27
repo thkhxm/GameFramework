@@ -133,7 +133,7 @@ pwsh -NoLogo -NoProfile -File Tools/Luban/Scripts/Test-LubanDeterminism.ps1
 - `--help` 输出版本为 `Luban 4.11.0+c9f282c853502946852052cd1e145b1ea4825997`。
 - 最小真实配置成功生成 8 个 C# 文件、3 个 `.bytes` 文件和 1 个配置包清单。
 - 配置数据内容哈希为 `0d60097c6ec7117644aea1b9426f45fbc2bd3afa6b0e5747ea7f21a269c1fe66`。
-- 连续两次生成的 12 个文件完全一致，完整输出指纹为 `f19a2677f0ab98616b6320d8dc01fc1585baa6f620aafc60c0fd846717534221`。
+- 连续两次生成的 12 个文件完全一致；生成头已确定性中文化并清除行尾空白，完整输出指纹为 `87ec12ba127c3eb3ced24ffc23cd2ddf3111a2382eba5d5a116ba2b3b988c79a`。
 - 无效外键与越界数量均被识别，`--validationFailAsError` 返回退出码 `1`。
 
 Windows 已完成完整实跑。macOS/Linux 的发布物和哈希已经官方接口核验并写入清单，但当前 Windows 主机无法替代相应系统的实际执行证据；跨平台 CI 必须分别运行上述质量门。

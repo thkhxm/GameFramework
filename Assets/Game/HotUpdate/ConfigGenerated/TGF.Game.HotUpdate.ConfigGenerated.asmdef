@@ -2,7 +2,10 @@
   "name": "TGF.Game.HotUpdate.ConfigGenerated",
   "rootNamespace": "TGF.Game.HotUpdate.ConfigGenerated",
   "references": [
-    "TGF.Game.Contracts.AOT"
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "Luban.Runtime",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
