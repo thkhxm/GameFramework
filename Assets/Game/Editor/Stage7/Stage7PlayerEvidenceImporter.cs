@@ -26,6 +26,7 @@ namespace TGF.Game.Editor.Stage7
         public const string CaptureDirectoryEnvironmentVariable = "TGF_STAGE7_CAPTURE_DIRECTORY";
         public const string ImportReadyLogMarker = "[FRAMEWORK_STAGE7_PLAYER_EVIDENCE_IMPORTED]";
         private const string MetadataFileName = "capture-metadata.json";
+        private const string SnapshotProgressFileName = "snapshot-progress.json";
         private const string RawProfilerFileName = "stage7-player.raw";
         private const string ProfileAnalyzerFileName = "stage7-player.pdata";
         private const string MetricsFileName = "target-metrics.json";
@@ -68,6 +69,9 @@ namespace TGF.Game.Editor.Stage7
             ValidateApiContract();
             var metadata = LoadMetadata(RequireFile(directory, MetadataFileName));
             ValidateMetadata(metadata, directory);
+            var snapshotProgress = LoadSnapshotProgress(
+                RequireFile(directory, SnapshotProgressFileName));
+            ValidateSnapshotProgress(snapshotProgress, metadata);
             string rawPath = RequireExactPath(directory, RawProfilerFileName, metadata.rawProfilerPath);
             RequireFile(rawPath);
             ValidateRawProfilerEvidence(rawPath, metadata);
@@ -821,13 +825,24 @@ namespace TGF.Game.Editor.Stage7
         private static void ValidateMetadata(CaptureMetadata metadata, string directory)
         {
             if (metadata == null ||
-                !string.Equals(metadata.schemaVersion, "1", StringComparison.Ordinal) ||
+                !string.Equals(
+                    metadata.schemaVersion,
+                    Stage7PlayerCaptureController.CaptureMetadataSchemaVersion,
+                    StringComparison.Ordinal) ||
                 !string.Equals(metadata.platform, "Windows", StringComparison.Ordinal) ||
                 !string.Equals(metadata.unityVersion, Application.unityVersion, StringComparison.Ordinal) ||
                 !metadata.developmentBuild ||
                 !metadata.autoconnectProfiler ||
                 metadata.entityCount != 10_000 ||
                 metadata.requestedMeasurementFrames < 300 ||
+                metadata.configuredAfterPeakSettleFrames !=
+                    Stage7PlayerCaptureController.AfterPeakSettleFrames ||
+                metadata.configuredAfterShutdownSettleFrames !=
+                    Stage7PlayerCaptureController.AfterShutdownSettleFrames ||
+                !IsFinitePositive(metadata.configuredAfterShutdownSettleSeconds) ||
+                Math.Abs(
+                    metadata.configuredAfterShutdownSettleSeconds -
+                    Stage7PlayerCaptureController.AfterShutdownSettleSeconds) > 0.000001 ||
                 metadata.sampleFrameCount < metadata.requestedMeasurementFrames ||
                 string.IsNullOrWhiteSpace(metadata.captureId) ||
                 metadata.firstMeasurementUnityFrame <= 0 ||
@@ -840,6 +855,14 @@ namespace TGF.Game.Editor.Stage7
                     metadata.rawProfilerSha256.ToLowerInvariant(),
                     StringComparison.Ordinal) ||
                 metadata.rawProfilerSha256.Any(character => !Uri.IsHexDigit(character)) ||
+                metadata.peakSnapshotCompletedUnityFrame <= 0 ||
+                metadata.shutdownCompletedUnityFrame <= 0 ||
+                metadata.afterShutdownSnapshotRequestedUnityFrame <= 0 ||
+                metadata.actualAfterShutdownSettleFrames <= 0 ||
+                !IsFinitePositive(metadata.peakSnapshotCompletedRealtimeSeconds) ||
+                !IsFinitePositive(metadata.shutdownCompletedRealtimeSeconds) ||
+                !IsFinitePositive(metadata.afterShutdownSnapshotRequestedRealtimeSeconds) ||
+                !IsFinitePositive(metadata.actualAfterShutdownSettleSeconds) ||
                 !string.IsNullOrWhiteSpace(metadata.failure))
             {
                 throw new InvalidOperationException("阶段七 Player 采集元数据不满足真实性能采集契约。");
@@ -862,13 +885,42 @@ namespace TGF.Game.Editor.Stage7
                 throw new InvalidOperationException("sourceRevision 必须是至少 40 位十六进制修订号。");
             }
 
-            if (!DateTimeOffset.TryParse(metadata.captureStartedUtc, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal, out DateTimeOffset started) ||
-                !DateTimeOffset.TryParse(metadata.captureEndedUtc, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal, out DateTimeOffset ended) ||
-                ended <= started)
+            if (!TryParseRoundtrip(metadata.captureStartedUtc, out DateTimeOffset started) ||
+                !TryParseRoundtrip(metadata.peakSnapshotCompletedUtc, out DateTimeOffset peakCompleted) ||
+                !TryParseRoundtrip(metadata.shutdownCompletedUtc, out DateTimeOffset shutdownCompleted) ||
+                !TryParseRoundtrip(
+                    metadata.afterShutdownSnapshotRequestedUtc,
+                    out DateTimeOffset afterShutdownRequested) ||
+                !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset ended) ||
+                peakCompleted <= started ||
+                shutdownCompleted <= peakCompleted ||
+                afterShutdownRequested <= shutdownCompleted ||
+                ended <= afterShutdownRequested)
             {
-                throw new InvalidOperationException("阶段七 Player 采集元数据时间范围无效。");
+                throw new InvalidOperationException("阶段七 Player 采集元数据的 UTC 审计时间顺序无效。");
+            }
+
+            int peakToShutdownFrames =
+                metadata.shutdownCompletedUnityFrame -
+                metadata.peakSnapshotCompletedUnityFrame;
+            int afterShutdownFrames =
+                metadata.afterShutdownSnapshotRequestedUnityFrame -
+                metadata.shutdownCompletedUnityFrame;
+            double afterShutdownSeconds =
+                metadata.afterShutdownSnapshotRequestedRealtimeSeconds -
+                metadata.shutdownCompletedRealtimeSeconds;
+            if (peakToShutdownFrames < metadata.configuredAfterPeakSettleFrames ||
+                metadata.shutdownCompletedRealtimeSeconds <=
+                    metadata.peakSnapshotCompletedRealtimeSeconds ||
+                metadata.afterShutdownSnapshotRequestedRealtimeSeconds <=
+                    metadata.shutdownCompletedRealtimeSeconds ||
+                afterShutdownFrames != metadata.actualAfterShutdownSettleFrames ||
+                afterShutdownFrames < metadata.configuredAfterShutdownSettleFrames ||
+                Math.Abs(afterShutdownSeconds - metadata.actualAfterShutdownSettleSeconds) > 0.001 ||
+                afterShutdownSeconds < metadata.configuredAfterShutdownSettleSeconds)
+            {
+                throw new InvalidOperationException(
+                    "阶段七 Player 的峰值回调退场或关闭后单调时钟冷却证据不足。");
             }
 
             if (!PathsEqual(directory, Path.GetDirectoryName(metadata.rawProfilerPath)) ||
@@ -877,6 +929,78 @@ namespace TGF.Game.Editor.Stage7
                 !PathsEqual(directory, Path.GetDirectoryName(metadata.afterShutdownSnapshotPath)))
             {
                 throw new InvalidOperationException("阶段七 Player 采集文件必须位于本次采集目录中。");
+            }
+        }
+
+        private static void ValidateSnapshotProgress(
+            SnapshotProgress progress,
+            CaptureMetadata metadata)
+        {
+            if (progress == null ||
+                !string.Equals(
+                    progress.schemaVersion,
+                    Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
+                    StringComparison.Ordinal) ||
+                !string.Equals(progress.captureId, metadata.captureId, StringComparison.Ordinal) ||
+                progress.sequence != 3 ||
+                !string.Equals(progress.snapshot, "memory-after-shutdown.snap", StringComparison.Ordinal) ||
+                !string.Equals(progress.state, "completed", StringComparison.Ordinal) ||
+                !string.Equals(
+                    progress.startedUtc,
+                    metadata.afterShutdownSnapshotRequestedUtc,
+                    StringComparison.Ordinal) ||
+                progress.configuredAfterPeakSettleFrames !=
+                    metadata.configuredAfterPeakSettleFrames ||
+                progress.configuredAfterShutdownSettleFrames !=
+                    metadata.configuredAfterShutdownSettleFrames ||
+                !IsFinitePositive(progress.configuredAfterShutdownSettleSeconds) ||
+                Math.Abs(
+                    progress.configuredAfterShutdownSettleSeconds -
+                    metadata.configuredAfterShutdownSettleSeconds) > 0.000001 ||
+                !string.Equals(
+                    progress.peakSnapshotCompletedUtc,
+                    metadata.peakSnapshotCompletedUtc,
+                    StringComparison.Ordinal) ||
+                progress.peakSnapshotCompletedUnityFrame !=
+                    metadata.peakSnapshotCompletedUnityFrame ||
+                !IsFinitePositive(progress.peakSnapshotCompletedRealtimeSeconds) ||
+                Math.Abs(
+                    progress.peakSnapshotCompletedRealtimeSeconds -
+                    metadata.peakSnapshotCompletedRealtimeSeconds) > 0.001 ||
+                !string.Equals(
+                    progress.shutdownCompletedUtc,
+                    metadata.shutdownCompletedUtc,
+                    StringComparison.Ordinal) ||
+                progress.shutdownCompletedUnityFrame !=
+                    metadata.shutdownCompletedUnityFrame ||
+                !IsFinitePositive(progress.shutdownCompletedRealtimeSeconds) ||
+                Math.Abs(
+                    progress.shutdownCompletedRealtimeSeconds -
+                    metadata.shutdownCompletedRealtimeSeconds) > 0.001 ||
+                !string.Equals(
+                    progress.afterShutdownSnapshotRequestedUtc,
+                    metadata.afterShutdownSnapshotRequestedUtc,
+                    StringComparison.Ordinal) ||
+                progress.afterShutdownSnapshotRequestedUnityFrame !=
+                    metadata.afterShutdownSnapshotRequestedUnityFrame ||
+                !IsFinitePositive(progress.afterShutdownSnapshotRequestedRealtimeSeconds) ||
+                Math.Abs(
+                    progress.afterShutdownSnapshotRequestedRealtimeSeconds -
+                    metadata.afterShutdownSnapshotRequestedRealtimeSeconds) > 0.001 ||
+                progress.actualAfterShutdownSettleFrames !=
+                    metadata.actualAfterShutdownSettleFrames ||
+                !IsFinitePositive(progress.actualAfterShutdownSettleSeconds) ||
+                Math.Abs(
+                    progress.actualAfterShutdownSettleSeconds -
+                    metadata.actualAfterShutdownSettleSeconds) > 0.001 ||
+                !TryParseRoundtrip(progress.completedUtc, out DateTimeOffset completed) ||
+                !TryParseRoundtrip(progress.startedUtc, out DateTimeOffset requested) ||
+                !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset captureEnded) ||
+                completed <= requested ||
+                captureEnded < completed)
+            {
+                throw new InvalidOperationException(
+                    "阶段七最终快照进度没有与采集元数据形成同一轮冷却证据闭包。");
             }
         }
 
@@ -917,6 +1041,24 @@ namespace TGF.Game.Editor.Stage7
             CaptureMetadata metadata = JsonUtility.FromJson<CaptureMetadata>(File.ReadAllText(path, Encoding.UTF8));
             return metadata ?? throw new InvalidOperationException("无法解析阶段七 Player 采集元数据 JSON。");
         }
+
+        private static SnapshotProgress LoadSnapshotProgress(string path)
+        {
+            SnapshotProgress progress =
+                JsonUtility.FromJson<SnapshotProgress>(File.ReadAllText(path, Encoding.UTF8));
+            return progress ?? throw new InvalidOperationException("无法解析阶段七快照进度 JSON。");
+        }
+
+        private static bool TryParseRoundtrip(string value, out DateTimeOffset result) =>
+            DateTimeOffset.TryParseExact(
+                value,
+                "O",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out result);
+
+        private static bool IsFinitePositive(double value) =>
+            value > 0.0 && !double.IsNaN(value) && !double.IsInfinity(value);
 
         private static void RequirePackageVersion(string packageName, string expectedVersion)
         {
@@ -1070,15 +1212,55 @@ namespace TGF.Game.Editor.Stage7
             public int entityCount;
             public int warmupFrames;
             public int requestedMeasurementFrames;
+            public int configuredAfterPeakSettleFrames;
+            public int configuredAfterShutdownSettleFrames;
+            public double configuredAfterShutdownSettleSeconds;
             public string captureId;
             public int firstMeasurementUnityFrame;
             public int lastMeasurementUnityFrame;
             public int sampleFrameCount;
             public long rawProfilerBytes;
             public string rawProfilerSha256;
+            public string peakSnapshotCompletedUtc;
+            public int peakSnapshotCompletedUnityFrame;
+            public double peakSnapshotCompletedRealtimeSeconds;
+            public string shutdownCompletedUtc;
+            public int shutdownCompletedUnityFrame;
+            public double shutdownCompletedRealtimeSeconds;
+            public string afterShutdownSnapshotRequestedUtc;
+            public int afterShutdownSnapshotRequestedUnityFrame;
+            public double afterShutdownSnapshotRequestedRealtimeSeconds;
+            public int actualAfterShutdownSettleFrames;
+            public double actualAfterShutdownSettleSeconds;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;
+        }
+
+        [Serializable]
+        private sealed class SnapshotProgress
+        {
+            public string schemaVersion;
+            public string captureId;
+            public int sequence;
+            public string snapshot;
+            public string state;
+            public string startedUtc;
+            public string completedUtc;
+            public int configuredAfterPeakSettleFrames;
+            public int configuredAfterShutdownSettleFrames;
+            public double configuredAfterShutdownSettleSeconds;
+            public string peakSnapshotCompletedUtc;
+            public int peakSnapshotCompletedUnityFrame;
+            public double peakSnapshotCompletedRealtimeSeconds;
+            public string shutdownCompletedUtc;
+            public int shutdownCompletedUnityFrame;
+            public double shutdownCompletedRealtimeSeconds;
+            public string afterShutdownSnapshotRequestedUtc;
+            public int afterShutdownSnapshotRequestedUnityFrame;
+            public double afterShutdownSnapshotRequestedRealtimeSeconds;
+            public int actualAfterShutdownSettleFrames;
+            public double actualAfterShutdownSettleSeconds;
         }
 
         [Serializable]

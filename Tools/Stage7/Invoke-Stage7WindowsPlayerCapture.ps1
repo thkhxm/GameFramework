@@ -42,6 +42,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+. (Join-Path $PSScriptRoot 'Stage7WindowsPlayerCaptureProcess.ps1')
+
 function Require-Path {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
@@ -183,116 +185,6 @@ function Assert-EmbeddedBuildManifestIdentity {
     }
 }
 
-function Invoke-PlayerCapture {
-    param(
-        [Parameter(Mandatory = $true)][string]$ExecutablePath,
-        [Parameter(Mandatory = $true)][string[]]$Arguments,
-        [Parameter(Mandatory = $true)][string]$StandardOutputPath,
-        [Parameter(Mandatory = $true)][string]$StandardErrorPath,
-        [Parameter(Mandatory = $true)][string]$SnapshotProgressPath,
-        [Parameter(Mandatory = $true)][string]$SnapshotTimeoutReportPath,
-        [Parameter(Mandatory = $true)][int]$Timeout,
-        [Parameter(Mandatory = $true)][int]$SnapshotTimeout
-    )
-
-    $startInfo = [Diagnostics.ProcessStartInfo]::new()
-    $startInfo.FileName = $ExecutablePath
-    $startInfo.UseShellExecute = $false
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-    $startInfo.CreateNoWindow = $true
-    foreach ($argument in $Arguments) {
-        [void]$startInfo.ArgumentList.Add($argument)
-    }
-
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $startInfo
-    if (-not $process.Start()) {
-        throw 'Windows Player 无法启动。'
-    }
-
-    $standardOutput = $process.StandardOutput.ReadToEndAsync()
-    $standardError = $process.StandardError.ReadToEndAsync()
-    $processStartedUtc = [DateTimeOffset]::UtcNow
-    try {
-        while (-not $process.WaitForExit(1000)) {
-            $now = [DateTimeOffset]::UtcNow
-            if (($now - $processStartedUtc).TotalSeconds -gt $Timeout) {
-                $process.Kill($true)
-                $process.WaitForExit()
-                throw "Windows Player 采集超过 $Timeout 秒仍未退出。"
-            }
-
-            if (-not (Test-Path -LiteralPath $SnapshotProgressPath -PathType Leaf)) {
-                continue
-            }
-
-            $progress = $null
-            try {
-                $progress = Get-Content -LiteralPath $SnapshotProgressPath -Raw -Encoding UTF8 |
-                    ConvertFrom-Json
-            }
-            catch {
-                $progress = $null
-            }
-            if ($null -eq $progress -or
-                [string]$progress.schemaVersion -cne '1' -or
-                [string]$progress.state -cne 'started') {
-                continue
-            }
-
-            try {
-                $startedUtc = [DateTimeOffset]::ParseExact(
-                    [string]$progress.startedUtc,
-                    'O',
-                    [Globalization.CultureInfo]::InvariantCulture)
-            }
-            catch {
-                continue
-            }
-            if (($now - $startedUtc).TotalSeconds -le $SnapshotTimeout) {
-                continue
-            }
-
-            $process.Kill($true)
-            $process.WaitForExit()
-            [ordered]@{
-                schemaVersion = 1
-                captureId = [string]$progress.captureId
-                sequence = [int]$progress.sequence
-                snapshot = [string]$progress.snapshot
-                state = 'timed-out'
-                timeoutSeconds = $SnapshotTimeout
-                playerProcessId = $process.Id
-                startedUtc = $startedUtc.ToString('O')
-                detectedUtc = $now.ToString('O')
-            } | ConvertTo-Json -Depth 4 |
-                Set-Content -LiteralPath $SnapshotTimeoutReportPath -Encoding UTF8
-            throw "Memory Profiler 快照 $([string]$progress.snapshot) 超过 $SnapshotTimeout 秒仍未完成，已终止本轮 Player。"
-        }
-
-        $standardOutput.GetAwaiter().GetResult() | Set-Content -LiteralPath $StandardOutputPath -Encoding UTF8
-        $standardError.GetAwaiter().GetResult() | Set-Content -LiteralPath $StandardErrorPath -Encoding UTF8
-        if ($process.ExitCode -ne 0) {
-            throw "Windows Player 采集失败，退出码：$($process.ExitCode)。"
-        }
-    }
-    finally {
-        try {
-            if (-not $process.HasExited) {
-                $process.Kill($true)
-                $process.WaitForExit()
-            }
-        }
-        catch {
-            Write-Warning "阶段7 Player 异常清理未能确认进程树已退出：$($_.Exception.Message)"
-        }
-        finally {
-            $process.Dispose()
-        }
-    }
-}
-
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
 $projectVersionPath = Require-Path -Path (Join-Path $resolvedProject 'ProjectSettings\ProjectVersion.txt') -Description 'Unity 项目版本文件'
 $resolvedPlayer = Require-Path -Path $PlayerPath -Description 'Windows Player'
@@ -392,13 +284,13 @@ foreach ($file in $requiredFiles) {
     }
 }
 
-$finalSnapshotProgress = Get-Content -LiteralPath $snapshotProgress -Raw -Encoding UTF8 |
-    ConvertFrom-Json
-$captureMetadata = Get-Content `
+$finalSnapshotProgressJson = Get-Content -LiteralPath $snapshotProgress -Raw -Encoding UTF8
+$finalSnapshotProgress = ConvertFrom-Stage7Json -Json $finalSnapshotProgressJson
+$captureMetadataJson = Get-Content `
     -LiteralPath (Join-Path $resolvedOutput 'capture-metadata.json') `
     -Raw `
-    -Encoding UTF8 |
-    ConvertFrom-Json
+    -Encoding UTF8
+$captureMetadata = ConvertFrom-Stage7Json -Json $captureMetadataJson
 $rawProfilerItem = Get-Item -LiteralPath (Join-Path $resolvedOutput 'stage7-player.raw')
 $recordedRawProfilerBytes = [long]$captureMetadata.rawProfilerBytes
 $recordedRawProfilerSha256 = [string]$captureMetadata.rawProfilerSha256
@@ -410,7 +302,7 @@ if ($recordedRawProfilerBytes -le 0 -or
     $actualRawProfilerSha256 -cne $recordedRawProfilerSha256) {
     throw '阶段7 Player 退出后的 Profiler 原始日志与封口长度或 SHA-256 不一致。'
 }
-if ([string]$finalSnapshotProgress.schemaVersion -cne '1' -or
+if ([string]$finalSnapshotProgress.schemaVersion -cne '2' -or
     [string]::IsNullOrWhiteSpace([string]$finalSnapshotProgress.captureId) -or
     [string]$finalSnapshotProgress.captureId -cne [string]$captureMetadata.captureId -or
     [int]$finalSnapshotProgress.sequence -ne 3 -or
@@ -419,19 +311,16 @@ if ([string]$finalSnapshotProgress.schemaVersion -cne '1' -or
     [string]::IsNullOrWhiteSpace([string]$finalSnapshotProgress.completedUtc)) {
     throw '阶段7 Player 的最终快照进度不是已完成的 Shutdown 后快照。'
 }
-$snapshotStartedUtc = [DateTimeOffset]::MinValue
-$snapshotCompletedUtc = [DateTimeOffset]::MinValue
-if (-not [DateTimeOffset]::TryParse(
-        [string]$finalSnapshotProgress.startedUtc,
-        [Globalization.CultureInfo]::InvariantCulture,
-        [Globalization.DateTimeStyles]::AssumeUniversal,
-        [ref]$snapshotStartedUtc) -or
-    -not [DateTimeOffset]::TryParse(
-        [string]$finalSnapshotProgress.completedUtc,
-        [Globalization.CultureInfo]::InvariantCulture,
-        [Globalization.DateTimeStyles]::AssumeUniversal,
-        [ref]$snapshotCompletedUtc) -or
-    $snapshotCompletedUtc -le $snapshotStartedUtc) {
+$cooldownEvidence = Assert-Stage7CaptureCooldownEvidence `
+    -Metadata $captureMetadata `
+    -Progress $finalSnapshotProgress
+$snapshotStartedUtc = ConvertTo-Stage7DateTimeOffset `
+    -Value $finalSnapshotProgress.startedUtc `
+    -Description '阶段7 Player 最终快照开始时间'
+$snapshotCompletedUtc = ConvertTo-Stage7DateTimeOffset `
+    -Value $finalSnapshotProgress.completedUtc `
+    -Description '阶段7 Player 最终快照完成时间'
+if ($snapshotCompletedUtc -le $snapshotStartedUtc) {
     throw '阶段7 Player 的最终快照进度时间范围无效。'
 }
 

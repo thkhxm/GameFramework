@@ -28,7 +28,11 @@ namespace TGF.Game.Performance.Jobs
         public const string ReadyLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]";
         public const string FailureLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_FAILED]";
         public const string SnapshotProgressFileName = "snapshot-progress.json";
-        public const int AfterShutdownSettleFrames = 2;
+        public const string CaptureMetadataSchemaVersion = "2";
+        public const string SnapshotProgressSchemaVersion = "2";
+        public const int AfterPeakSettleFrames = 1;
+        public const int AfterShutdownSettleFrames = 120;
+        public const double AfterShutdownSettleSeconds = 2.0;
         public const CaptureFlags SnapshotCaptureFlags =
             CaptureFlags.ManagedObjects |
             CaptureFlags.NativeObjects |
@@ -57,7 +61,6 @@ namespace TGF.Game.Performance.Jobs
         private int measurementFrameCount;
         private int snapshotWaitFrames;
         private int stableRawProfilerFrames;
-        private int shutdownUnityFrame;
         private long previousRawProfilerLength = -1L;
         private long previousRawProfilerWriteTicks = -1L;
         private bool snapshotRequested;
@@ -102,7 +105,7 @@ namespace TGF.Game.Performance.Jobs
                 workload = CreateWorkload();
                 metadata = new CaptureMetadata
                 {
-                    schemaVersion = "1",
+                    schemaVersion = CaptureMetadataSchemaVersion,
                     platform = "Windows",
                     unityVersion = Application.unityVersion,
                     deviceModel = SystemInfo.deviceModel,
@@ -120,6 +123,9 @@ namespace TGF.Game.Performance.Jobs
                     entityCount = EntityCount,
                     warmupFrames = WarmupFrames,
                     requestedMeasurementFrames = MeasurementFrames,
+                    configuredAfterPeakSettleFrames = AfterPeakSettleFrames,
+                    configuredAfterShutdownSettleFrames = AfterShutdownSettleFrames,
+                    configuredAfterShutdownSettleSeconds = AfterShutdownSettleSeconds,
                 };
                 if (!metadata.developmentBuild)
                 {
@@ -207,6 +213,14 @@ namespace TGF.Game.Performance.Jobs
                     case CapturePhase.ReadyForPeakSnapshot:
                         RequestSnapshot(CapturePhase.PeakSnapshot, metadata.peakSnapshotPath);
                         break;
+                    case CapturePhase.SettlingAfterPeak:
+                        if (Time.frameCount - metadata.peakSnapshotCompletedUnityFrame >=
+                            AfterPeakSettleFrames)
+                        {
+                            phase = CapturePhase.ShuttingDown;
+                        }
+
+                        break;
                     case CapturePhase.ShuttingDown:
                     {
                         JobsBurstPerformanceService shuttingDownService = service ??
@@ -221,12 +235,22 @@ namespace TGF.Game.Performance.Jobs
                             shuttingDownService.Dispose();
                         }
 
-                        shutdownUnityFrame = Time.frameCount;
+                        metadata.shutdownCompletedUtc = DateTimeOffset.UtcNow.ToString("O");
+                        metadata.shutdownCompletedUnityFrame = Time.frameCount;
+                        metadata.shutdownCompletedRealtimeSeconds =
+                            Time.realtimeSinceStartupAsDouble;
                         phase = CapturePhase.SettlingAfterShutdown;
                         break;
                     }
                     case CapturePhase.SettlingAfterShutdown:
-                        if (Time.frameCount - shutdownUnityFrame >= AfterShutdownSettleFrames)
+                    {
+                        int settledFrames =
+                            Time.frameCount - metadata.shutdownCompletedUnityFrame;
+                        double settledSeconds =
+                            Time.realtimeSinceStartupAsDouble -
+                            metadata.shutdownCompletedRealtimeSeconds;
+                        if (settledFrames >= AfterShutdownSettleFrames &&
+                            settledSeconds >= AfterShutdownSettleSeconds)
                         {
                             RequestSnapshot(
                                 CapturePhase.AfterShutdownSnapshot,
@@ -234,6 +258,7 @@ namespace TGF.Game.Performance.Jobs
                         }
 
                         break;
+                    }
                     case CapturePhase.WaitingForSnapshot:
                         snapshotWaitFrames++;
                         if (snapshotWaitFrames > SnapshotTimeoutFrames)
@@ -323,6 +348,20 @@ namespace TGF.Game.Performance.Jobs
             DeleteIfExists(temporaryPath);
             DeleteIfExists(path);
             currentSnapshotStartedUtc = DateTimeOffset.UtcNow.ToString("O");
+            if (requestedPhase == CapturePhase.AfterShutdownSnapshot)
+            {
+                metadata.afterShutdownSnapshotRequestedUtc = currentSnapshotStartedUtc;
+                metadata.afterShutdownSnapshotRequestedUnityFrame = Time.frameCount;
+                metadata.afterShutdownSnapshotRequestedRealtimeSeconds =
+                    Time.realtimeSinceStartupAsDouble;
+                metadata.actualAfterShutdownSettleFrames =
+                    metadata.afterShutdownSnapshotRequestedUnityFrame -
+                    metadata.shutdownCompletedUnityFrame;
+                metadata.actualAfterShutdownSettleSeconds =
+                    metadata.afterShutdownSnapshotRequestedRealtimeSeconds -
+                    metadata.shutdownCompletedRealtimeSeconds;
+            }
+
             WriteSnapshotProgress(
                 currentSnapshotName,
                 currentSnapshotSequence,
@@ -393,12 +432,21 @@ namespace TGF.Game.Performance.Jobs
                 }
 
                 Debug.Log($"[FRAMEWORK_STAGE7_SNAPSHOT_READY] 已完成 {Path.GetFileName(finalPath)}。");
+                string completedUtc = DateTimeOffset.UtcNow.ToString("O");
+                if (requestedPhase == CapturePhase.PeakSnapshot)
+                {
+                    metadata.peakSnapshotCompletedUtc = completedUtc;
+                    metadata.peakSnapshotCompletedUnityFrame = Time.frameCount;
+                    metadata.peakSnapshotCompletedRealtimeSeconds =
+                        Time.realtimeSinceStartupAsDouble;
+                }
+
                 WriteSnapshotProgress(
                     completedSnapshotName,
                     currentSnapshotSequence,
                     "completed",
                     currentSnapshotStartedUtc,
-                    DateTimeOffset.UtcNow.ToString("O"));
+                    completedUtc);
                 currentSnapshotName = null;
                 currentSnapshotStartedUtc = null;
                 currentSnapshotSequence = 0;
@@ -409,7 +457,7 @@ namespace TGF.Game.Performance.Jobs
                         phase = CapturePhase.StartingProfiler;
                         break;
                     case CapturePhase.PeakSnapshot:
-                        phase = CapturePhase.ShuttingDown;
+                        phase = CapturePhase.SettlingAfterPeak;
                         break;
                     case CapturePhase.AfterShutdownSnapshot:
                         CompleteCapture();
@@ -602,13 +650,29 @@ namespace TGF.Game.Performance.Jobs
         {
             var progress = new SnapshotProgress
             {
-                schemaVersion = "1",
+                schemaVersion = SnapshotProgressSchemaVersion,
                 captureId = metadata.captureId,
                 sequence = sequence,
                 snapshot = snapshotName,
                 state = state,
                 startedUtc = startedUtc,
                 completedUtc = completedUtc,
+                configuredAfterPeakSettleFrames = metadata.configuredAfterPeakSettleFrames,
+                configuredAfterShutdownSettleFrames = metadata.configuredAfterShutdownSettleFrames,
+                configuredAfterShutdownSettleSeconds = metadata.configuredAfterShutdownSettleSeconds,
+                peakSnapshotCompletedUtc = metadata.peakSnapshotCompletedUtc,
+                peakSnapshotCompletedUnityFrame = metadata.peakSnapshotCompletedUnityFrame,
+                peakSnapshotCompletedRealtimeSeconds = metadata.peakSnapshotCompletedRealtimeSeconds,
+                shutdownCompletedUtc = metadata.shutdownCompletedUtc,
+                shutdownCompletedUnityFrame = metadata.shutdownCompletedUnityFrame,
+                shutdownCompletedRealtimeSeconds = metadata.shutdownCompletedRealtimeSeconds,
+                afterShutdownSnapshotRequestedUtc = metadata.afterShutdownSnapshotRequestedUtc,
+                afterShutdownSnapshotRequestedUnityFrame =
+                    metadata.afterShutdownSnapshotRequestedUnityFrame,
+                afterShutdownSnapshotRequestedRealtimeSeconds =
+                    metadata.afterShutdownSnapshotRequestedRealtimeSeconds,
+                actualAfterShutdownSettleFrames = metadata.actualAfterShutdownSettleFrames,
+                actualAfterShutdownSettleSeconds = metadata.actualAfterShutdownSettleSeconds,
             };
             string path = Path.Combine(outputDirectory, SnapshotProgressFileName);
             string temporaryPath = path + ".tmp";
@@ -802,10 +866,11 @@ namespace TGF.Game.Performance.Jobs
             WaitingForRawProfilerFlush = 5,
             ReadyForPeakSnapshot = 6,
             PeakSnapshot = 7,
-            ShuttingDown = 8,
-            SettlingAfterShutdown = 9,
-            AfterShutdownSnapshot = 10,
-            WaitingForSnapshot = 11,
+            SettlingAfterPeak = 8,
+            ShuttingDown = 9,
+            SettlingAfterShutdown = 10,
+            AfterShutdownSnapshot = 11,
+            WaitingForSnapshot = 12,
         }
 
         [Serializable]
@@ -829,12 +894,26 @@ namespace TGF.Game.Performance.Jobs
             public int entityCount;
             public int warmupFrames;
             public int requestedMeasurementFrames;
+            public int configuredAfterPeakSettleFrames;
+            public int configuredAfterShutdownSettleFrames;
+            public double configuredAfterShutdownSettleSeconds;
             public string captureId;
             public int firstMeasurementUnityFrame;
             public int lastMeasurementUnityFrame;
             public int sampleFrameCount;
             public long rawProfilerBytes;
             public string rawProfilerSha256;
+            public string peakSnapshotCompletedUtc;
+            public int peakSnapshotCompletedUnityFrame;
+            public double peakSnapshotCompletedRealtimeSeconds;
+            public string shutdownCompletedUtc;
+            public int shutdownCompletedUnityFrame;
+            public double shutdownCompletedRealtimeSeconds;
+            public string afterShutdownSnapshotRequestedUtc;
+            public int afterShutdownSnapshotRequestedUnityFrame;
+            public double afterShutdownSnapshotRequestedRealtimeSeconds;
+            public int actualAfterShutdownSettleFrames;
+            public double actualAfterShutdownSettleSeconds;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;
@@ -850,6 +929,20 @@ namespace TGF.Game.Performance.Jobs
             public string state;
             public string startedUtc;
             public string completedUtc;
+            public int configuredAfterPeakSettleFrames;
+            public int configuredAfterShutdownSettleFrames;
+            public double configuredAfterShutdownSettleSeconds;
+            public string peakSnapshotCompletedUtc;
+            public int peakSnapshotCompletedUnityFrame;
+            public double peakSnapshotCompletedRealtimeSeconds;
+            public string shutdownCompletedUtc;
+            public int shutdownCompletedUnityFrame;
+            public double shutdownCompletedRealtimeSeconds;
+            public string afterShutdownSnapshotRequestedUtc;
+            public int afterShutdownSnapshotRequestedUnityFrame;
+            public double afterShutdownSnapshotRequestedRealtimeSeconds;
+            public int actualAfterShutdownSettleFrames;
+            public double actualAfterShutdownSettleSeconds;
         }
     }
 }

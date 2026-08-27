@@ -14,7 +14,11 @@ $files = @(
     'Tools/Stage7/Invoke-Stage7WindowsPlayerCapture.ps1',
     'Assets/Game/Editor/Stage7/Stage7BenchmarkRunner.cs',
     'Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1',
-    'Tools/Stage7/New-Stage7PerformanceEvidence.ps1'
+    'Tools/Stage7/New-Stage7PerformanceEvidence.ps1',
+    'Tools/Stage7/Stage7WindowsPlayerCaptureProcess.ps1',
+    'Tools/Stage7/Test-Stage7WindowsPlayerCaptureWatchdog.ps1',
+    'Tools/Stage7/Stage7Json.ps1',
+    'Tools/Stage7/Test-Stage7CaptureCooldownEvidence.ps1'
 )
 foreach ($relativePath in $files) {
     $path = Join-Path $resolvedProject $relativePath
@@ -30,6 +34,9 @@ $orchestrator = Get-Content -LiteralPath (Join-Path $resolvedProject $files[3]) 
 $benchmarkSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[4]) -Raw -Encoding UTF8
 $benchmarkOrchestrator = Get-Content -LiteralPath (Join-Path $resolvedProject $files[5]) -Raw -Encoding UTF8
 $evidenceSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[6]) -Raw -Encoding UTF8
+$processSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[7]) -Raw -Encoding UTF8
+$watchdogTestSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[8]) -Raw -Encoding UTF8
+$jsonSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[9]) -Raw -Encoding UTF8
 
 $runtimeTokens = @(
     'Profiler.logFile',
@@ -41,7 +48,14 @@ $runtimeTokens = @(
     'BuildManifestSha256Switch',
     'MemoryProfiler.TakeSnapshot',
     'SnapshotCaptureFlags',
+    'CaptureMetadataSchemaVersion = "2"',
+    'SnapshotProgressSchemaVersion = "2"',
+    'AfterPeakSettleFrames',
     'AfterShutdownSettleFrames',
+    'AfterShutdownSettleSeconds',
+    'Time.realtimeSinceStartupAsDouble',
+    'actualAfterShutdownSettleFrames',
+    'actualAfterShutdownSettleSeconds',
     'SnapshotProgressFileName',
     'GetExpectedSnapshotSequence',
     'CapturePhase.SteadySnapshot => 1',
@@ -101,7 +115,11 @@ $editorTokens = @(
     'AllMemorySummaryModelBuilder',
     'throw new InvalidOperationException',
     'stage7-player.pdata',
-    'target-metrics.json'
+    'target-metrics.json',
+    'ValidateSnapshotProgress',
+    'configuredAfterShutdownSettleSeconds',
+    'afterShutdownSnapshotRequestedRealtimeSeconds',
+    '阶段七 Player 的峰值回调退场或关闭后单调时钟冷却证据不足'
 )
 foreach ($token in $editorTokens) {
     if (-not $editorSource.Contains($token)) {
@@ -116,7 +134,7 @@ $scriptTokens = @(
     'memory-peak.snap',
     'memory-after-shutdown.snap',
     'MaxMainThreadMedianMilliseconds',
-    'MaxNativeAfterShutdownBytes'
+    'MaxNativeAfterShutdownBytes',
     'BuildReportPath',
     'connectWithProfiler',
     'sourceRevision',
@@ -130,12 +148,71 @@ $scriptTokens = @(
     'finalSnapshotProgress.captureId',
     'finalSnapshotProgress.sequence -ne 3',
     'recordedRawProfilerSha256',
-    'if (-not $process.HasExited)',
-    'Kill($true)'
+    'Stage7WindowsPlayerCaptureProcess.ps1',
+    'ConvertFrom-Stage7Json',
+    'Assert-Stage7CaptureCooldownEvidence'
 )
 foreach ($token in $scriptTokens) {
     if (-not $orchestrator.Contains($token)) {
         throw "阶段7 Windows 编排缺少验收契约：$token。"
+    }
+}
+
+$processTokens = @(
+    'ConvertFrom-Stage7Json',
+    'ConvertTo-Stage7DateTimeOffset',
+    'expectedSnapshotNames',
+    '$process.Kill($true)',
+    '$processStarted',
+    'if ($processStarted -and -not $process.HasExited)',
+    '$processStopwatch = [Diagnostics.Stopwatch]::StartNew()',
+    '$snapshotStopwatch = [Diagnostics.Stopwatch]::StartNew()',
+    'initialUtcAgeSeconds',
+    'monotonicObservedSeconds',
+    'SnapshotTimeoutReportPath'
+)
+foreach ($token in $processTokens) {
+    if (-not $processSource.Contains($token)) {
+        throw "阶段7 Windows 进程看门狗缺少验收契约：$token。"
+    }
+}
+
+foreach ($token in @(
+    '-SnapshotTimeout 1',
+    "snapshot = 'memory-after-shutdown.snap'",
+    'ConvertFrom-Stage7Json',
+    'legacyParsedTimestamp',
+    '$legacyParsedTimestamp -isnot [DateTime]',
+    'legacyNormalizedTimestamp.ToUniversalTime()',
+    'Start-Process -FilePath',
+    '$childProcessId',
+    "startedUtc = [DateTimeOffset]::UtcNow.AddHours(1.0).ToString('O')",
+    'futureReport.monotonicObservedSeconds',
+    'Wait-TestProcessExit',
+    'Stop-TestOwnedProcessTree',
+    'ReparsePoint',
+    "Join-Path `$PSHOME 'pwsh.exe'",
+    '[FRAMEWORK_STAGE7_WATCHDOG_SELF_TEST_READY]')) {
+    if (-not $watchdogTestSource.Contains($token)) {
+        throw "阶段7 Windows 看门狗动态测试缺少验收契约：$token。"
+    }
+}
+
+if ($processSource.Contains('($now - $processStartedUtc).TotalSeconds') -or
+    $processSource.Contains('($now - $startedUtc).TotalSeconds -le $SnapshotTimeout')) {
+    throw '阶段7 Windows 看门狗不得把可回拨的墙上时钟作为最终硬超时依据。'
+}
+
+foreach ($token in @(
+    "Parameters.ContainsKey('DateKind')",
+    "parameters.DateKind = 'String'",
+    '$Value -is [DateTime]',
+    '[DateTimeOffset]::ParseExact',
+    'Assert-Stage7CaptureCooldownEvidence',
+    "expectedShutdownFrames = 120",
+    "expectedShutdownSeconds = 2.0")) {
+    if (-not $jsonSource.Contains($token)) {
+        throw "阶段7 JSON 时间兼容层缺少验收契约：$token。"
     }
 }
 

@@ -282,9 +282,11 @@ Autoconnect Profiler 的运行。它将：
    同一身份的 `0..299` 原始帧索引连续区间，绝不以 `Time.frameCount` 推断 Profiler 帧；
 4. 第 300 个测量帧完成后的下一帧停止二进制 Profiler 并清空日志目标；同时等待日志长度和最后写入
    时间至少跨五帧且持续一秒稳定，并固定其 SHA-256，之后才依次以 `.tmpsnap` 写入峰值、服务
-   Shutdown 后的两份 `.snap`；三份快照都必须由 Memory Profiler 回调确认后原子改名，峰值快照完成后
-   才释放性能服务，并跨两个完整帧沉降再请求 Shutdown 后快照；请求前若 Player 已连接 Editor 则直接
-   失败，防止快照流向 Editor；
+   Shutdown 后的两份 `.snap`；三份快照都必须由 Memory Profiler 回调确认后原子改名。峰值回调后
+   至少跨一个完整 PlayerLoop 才释放性能服务；Shutdown 完成后还必须同时跨至少 120 帧与 2.0 秒
+   单调真实时间，才请求第三份快照。该防御性冷却不使用阻塞等待、强制 GC、删减 CaptureFlags 或拆分
+   Player，避免 Unity 6000.5 原生 MemoryProfiler 在前一回调退场期间发生紧邻请求；请求前若 Player
+   已连接 Editor 则直接失败，防止快照流向 Editor；
 5. 为每份快照写入采集身份、构建配置、构建号和 Git 修订的 Memory Profiler 元数据；
 6. Shutdown 后快照完成时重新核对二进制日志的长度与 SHA-256 均未漂移，把二者写入 Player 采集
    元数据；Player 完全退出后，进程外编排和 Unity 导入器还会各自重算一次，之后才写入实际设备、
@@ -293,9 +295,20 @@ Autoconnect Profiler 的运行。它将：
 
 每次进入 Unity 原生快照调用前，Player 都会把本轮 `captureId`、严格递增的 `sequence` 与开始时间
 原子刷新到 `snapshot-progress.json`；回调成功并完成 `.tmpsnap` 原子晋升后才标记 `completed`。
-进程外编排对单份快照执行 120 秒硬超时，超时会终止 Player、保留部分文件并写入
+最终进度与 `capture-metadata.json` 使用版本 2 冷却契约，共同记录峰值完成、服务关闭、第三次请求的
+UTC、Unity 帧、单调时间、配置阈值与实际沉降量；Unity 导入器和进程外门禁分别复算并拒绝缺失、
+逆序、不足或两份文件不一致的证据。
+进程外编排对单份快照执行 120 秒硬超时：总进程与首次观察后的快照时长均由单调秒表驱动，
+`startedUtc` 只用于审计及首次观察时的已有耗时估算，系统时钟回拨不能延长门限。超时会终止 Player、保留部分文件并写入
 `snapshot-timeout.json` 后失败；最终还必须证明序号 3、采集身份与完成元数据一致，绝不把部分
 `.tmpsnap`、重复快照或其他轮次的文件当作性能证据。
+
+看门狗通过兼容层读取进度 JSON：PowerShell 7.5 及以上显式保留 ISO 时间字符串，旧版 PowerShell 7
+则直接识别自动转换后的 `DateTime`，避免把它再次转成本地显示文本后导致 `O` 格式校验失效并绕过
+超时。非 Unity 门禁会启动父 PowerShell，再由父进程启动独立孙进程，并注入已超时的序号 3 进度；
+它还用位于未来的 `startedUtc` 证明单调秒表仍会触发终止。测试要求在八秒内生成超时报告，随后
+分别轮询确认父、孙 PID 都已退出，并在拒绝重解析点越界后清理
+测试目录。只启动单一进程或仅检查根 PID 的静态字符串检查不能替代这项动态测试。
 
 编辑器导入器严格锁定 `com.unity.memoryprofiler` `1.1.12` 与
 `com.unity.performance.profile-analyzer` `1.4.0`。它反射调用固定版本的

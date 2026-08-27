@@ -41,6 +41,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+. (Join-Path $PSScriptRoot 'Stage7Json.ps1')
 $scriptBoundParameters = @{}
 foreach ($parameterEntry in $PSBoundParameters.GetEnumerator()) {
     $scriptBoundParameters[$parameterEntry.Key] = $parameterEntry.Value
@@ -395,6 +397,7 @@ $budgetChecks = [ordered]@{
 }
 
 $targetMetrics = $null
+$cooldownEvidence = $null
 $artifacts = @()
 if ($TargetPlatform -ne 'Editor') {
     $requiredBudgets = @(
@@ -480,10 +483,10 @@ if ($TargetPlatform -ne 'Editor') {
             throw 'Windows 采集目录包含快照超时或未完成的临时快照，拒绝生成成功证据。'
         }
 
-        $captureMetadata = Get-Content -LiteralPath $captureMetadataFile -Raw -Encoding UTF8 |
-            ConvertFrom-Json
-        $snapshotProgress = Get-Content -LiteralPath $snapshotProgressFile -Raw -Encoding UTF8 |
-            ConvertFrom-Json
+        $captureMetadataJson = Get-Content -LiteralPath $captureMetadataFile -Raw -Encoding UTF8
+        $captureMetadata = ConvertFrom-Stage7Json -Json $captureMetadataJson
+        $snapshotProgressJson = Get-Content -LiteralPath $snapshotProgressFile -Raw -Encoding UTF8
+        $snapshotProgress = ConvertFrom-Stage7Json -Json $snapshotProgressJson
         $captureId = [string](Get-RequiredProperty `
             -Value $captureMetadata `
             -Name 'captureId' `
@@ -499,14 +502,14 @@ if ($TargetPlatform -ne 'Editor') {
         $actualRawProfilerItem = Get-Item -LiteralPath $profilerFile
         $actualRawProfilerSha256 =
             (Get-FileHash -LiteralPath $profilerFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ([string]$captureMetadata.schemaVersion -cne '1' -or
+        if ([string]$captureMetadata.schemaVersion -cne '2' -or
             [string]::IsNullOrWhiteSpace($captureId) -or
             $recordedRawProfilerBytes -le 0 -or
             $actualRawProfilerItem.Length -ne $recordedRawProfilerBytes -or
             $recordedRawProfilerSha256 -cnotmatch '^[0-9a-f]{64}$' -or
             $actualRawProfilerSha256 -cne $recordedRawProfilerSha256 -or
             -not [string]::IsNullOrWhiteSpace([string]$captureMetadata.failure) -or
-            [string]$snapshotProgress.schemaVersion -cne '1' -or
+            [string]$snapshotProgress.schemaVersion -cne '2' -or
             [string]$snapshotProgress.captureId -cne $captureId -or
             [int]$snapshotProgress.sequence -ne 3 -or
             [string]$snapshotProgress.snapshot -cne 'memory-after-shutdown.snap' -or
@@ -515,19 +518,16 @@ if ($TargetPlatform -ne 'Editor') {
             [string]::IsNullOrWhiteSpace([string]$snapshotProgress.completedUtc)) {
             throw 'Windows Player 采集元数据与最终三快照进度没有形成同一轮成功闭包。'
         }
-        $snapshotStartedUtc = [DateTimeOffset]::MinValue
-        $snapshotCompletedUtc = [DateTimeOffset]::MinValue
-        if (-not [DateTimeOffset]::TryParse(
-                [string]$snapshotProgress.startedUtc,
-                [Globalization.CultureInfo]::InvariantCulture,
-                [Globalization.DateTimeStyles]::AssumeUniversal,
-                [ref]$snapshotStartedUtc) -or
-            -not [DateTimeOffset]::TryParse(
-                [string]$snapshotProgress.completedUtc,
-                [Globalization.CultureInfo]::InvariantCulture,
-                [Globalization.DateTimeStyles]::AssumeUniversal,
-                [ref]$snapshotCompletedUtc) -or
-            $snapshotCompletedUtc -le $snapshotStartedUtc) {
+        $cooldownEvidence = Assert-Stage7CaptureCooldownEvidence `
+            -Metadata $captureMetadata `
+            -Progress $snapshotProgress
+        $snapshotStartedUtc = ConvertTo-Stage7DateTimeOffset `
+            -Value $snapshotProgress.startedUtc `
+            -Description 'Windows Player 最终快照开始时间'
+        $snapshotCompletedUtc = ConvertTo-Stage7DateTimeOffset `
+            -Value $snapshotProgress.completedUtc `
+            -Description 'Windows Player 最终快照完成时间'
+        if ($snapshotCompletedUtc -le $snapshotStartedUtc) {
             throw 'Windows Player 最终快照进度时间范围无效。'
         }
 
@@ -687,6 +687,9 @@ if ($TargetPlatform -ne 'Editor') {
         captureStartedUtc = $started.ToUniversalTime().ToString('O')
         captureEndedUtc = $ended.ToUniversalTime().ToString('O')
         measurements = $values
+    }
+    if ($null -ne $cooldownEvidence) {
+        $targetMetrics['cooldownEvidence'] = $cooldownEvidence
     }
 }
 elseif (-not [string]::IsNullOrWhiteSpace($MetricsPath) -or

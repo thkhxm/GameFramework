@@ -1,0 +1,148 @@
+. (Join-Path $PSScriptRoot 'Stage7Json.ps1')
+
+function Invoke-PlayerCapture {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$ExecutablePath,
+        [Parameter(Mandatory = $true)][string[]]$Arguments,
+        [Parameter(Mandatory = $true)][string]$StandardOutputPath,
+        [Parameter(Mandatory = $true)][string]$StandardErrorPath,
+        [Parameter(Mandatory = $true)][string]$SnapshotProgressPath,
+        [Parameter(Mandatory = $true)][string]$SnapshotTimeoutReportPath,
+        [Parameter(Mandatory = $true)][int]$Timeout,
+        [Parameter(Mandatory = $true)][int]$SnapshotTimeout
+    )
+
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $ExecutablePath
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.CreateNoWindow = $true
+    foreach ($argument in $Arguments) {
+        [void]$startInfo.ArgumentList.Add($argument)
+    }
+
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    $processStarted = $false
+    $standardOutput = $null
+    $standardError = $null
+    $processStopwatch = $null
+    $observedSnapshotKey = ''
+    $snapshotStopwatch = $null
+    $snapshotInitialAgeSeconds = 0.0
+    try {
+        if (-not $process.Start()) {
+            throw 'Windows Player 无法启动。'
+        }
+
+        $processStarted = $true
+        $standardOutput = $process.StandardOutput.ReadToEndAsync()
+        $standardError = $process.StandardError.ReadToEndAsync()
+        $processStopwatch = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $process.WaitForExit(1000)) {
+            $now = [DateTimeOffset]::UtcNow
+            if ($processStopwatch.Elapsed.TotalSeconds -gt $Timeout) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                throw "Windows Player 采集超过 $Timeout 秒仍未退出。"
+            }
+
+            if (-not (Test-Path -LiteralPath $SnapshotProgressPath -PathType Leaf)) {
+                continue
+            }
+
+            $progress = $null
+            try {
+                $progressJson = Get-Content -LiteralPath $SnapshotProgressPath -Raw -Encoding UTF8
+                $progress = ConvertFrom-Stage7Json -Json $progressJson
+            }
+            catch {
+                $progress = $null
+            }
+            if ($null -eq $progress -or
+                [string]$progress.schemaVersion -cne '2') {
+                continue
+            }
+            if ([string]$progress.state -cne 'started') {
+                $observedSnapshotKey = ''
+                $snapshotStopwatch = $null
+                $snapshotInitialAgeSeconds = 0.0
+                continue
+            }
+
+            $expectedSnapshotNames = @(
+                'memory-steady.snap',
+                'memory-peak.snap',
+                'memory-after-shutdown.snap'
+            )
+            $sequence = [int]$progress.sequence
+            if ([string]::IsNullOrWhiteSpace([string]$progress.captureId) -or
+                $sequence -lt 1 -or
+                $sequence -gt $expectedSnapshotNames.Count -or
+                [string]$progress.snapshot -cne $expectedSnapshotNames[$sequence - 1]) {
+                throw '阶段7 Player 快照进度的采集身份、序号或名称无效。'
+            }
+
+            $startedUtc = ConvertTo-Stage7DateTimeOffset `
+                -Value $progress.startedUtc `
+                -Description '阶段7 Player 快照进度 startedUtc'
+            $snapshotKey =
+                "$([string]$progress.captureId)|$sequence|$([string]$progress.snapshot)|" +
+                $startedUtc.ToUniversalTime().ToString('O')
+            if ($snapshotKey -cne $observedSnapshotKey) {
+                $observedSnapshotKey = $snapshotKey
+                $snapshotInitialAgeSeconds = [Math]::Max(
+                    0.0,
+                    ($now - $startedUtc).TotalSeconds)
+                $snapshotStopwatch = [Diagnostics.Stopwatch]::StartNew()
+            }
+
+            $snapshotElapsedSeconds =
+                $snapshotInitialAgeSeconds + $snapshotStopwatch.Elapsed.TotalSeconds
+            if ($snapshotElapsedSeconds -le $SnapshotTimeout) {
+                continue
+            }
+
+            $process.Kill($true)
+            $process.WaitForExit()
+            [ordered]@{
+                schemaVersion = 1
+                captureId = [string]$progress.captureId
+                sequence = $sequence
+                snapshot = [string]$progress.snapshot
+                state = 'timed-out'
+                timeoutSeconds = $SnapshotTimeout
+                initialUtcAgeSeconds = $snapshotInitialAgeSeconds
+                monotonicObservedSeconds = $snapshotStopwatch.Elapsed.TotalSeconds
+                elapsedSeconds = $snapshotElapsedSeconds
+                playerProcessId = $process.Id
+                startedUtc = $startedUtc.ToString('O')
+                detectedUtc = $now.ToString('O')
+            } | ConvertTo-Json -Depth 4 |
+                Set-Content -LiteralPath $SnapshotTimeoutReportPath -Encoding UTF8
+            throw "Memory Profiler 快照 $([string]$progress.snapshot) 超过 $SnapshotTimeout 秒仍未完成，已终止本轮 Player。"
+        }
+
+        $standardOutput.GetAwaiter().GetResult() | Set-Content -LiteralPath $StandardOutputPath -Encoding UTF8
+        $standardError.GetAwaiter().GetResult() | Set-Content -LiteralPath $StandardErrorPath -Encoding UTF8
+        if ($process.ExitCode -ne 0) {
+            throw "Windows Player 采集失败，退出码：$($process.ExitCode)。"
+        }
+    }
+    finally {
+        try {
+            if ($processStarted -and -not $process.HasExited) {
+                $process.Kill($true)
+                $process.WaitForExit()
+            }
+        }
+        catch {
+            Write-Warning "阶段7 Player 异常清理未能确认进程树已退出：$($_.Exception.Message)"
+        }
+        finally {
+            $process.Dispose()
+        }
+    }
+}

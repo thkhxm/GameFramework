@@ -331,8 +331,20 @@ namespace TGF.Game.Tests.EditMode.Stage7
                 Stage7PlayerCaptureController.SnapshotProgressFileName,
                 Is.EqualTo("snapshot-progress.json"));
             Assert.That(
+                Stage7PlayerCaptureController.CaptureMetadataSchemaVersion,
+                Is.EqualTo("2"));
+            Assert.That(
+                Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
+                Is.EqualTo("2"));
+            Assert.That(
+                Stage7PlayerCaptureController.AfterPeakSettleFrames,
+                Is.GreaterThanOrEqualTo(1));
+            Assert.That(
                 Stage7PlayerCaptureController.AfterShutdownSettleFrames,
-                Is.GreaterThanOrEqualTo(2));
+                Is.GreaterThanOrEqualTo(60));
+            Assert.That(
+                Stage7PlayerCaptureController.AfterShutdownSettleSeconds,
+                Is.GreaterThanOrEqualTo(2.0));
             Assert.That(
                 Stage7PlayerCaptureController.SnapshotCaptureFlags,
                 Is.EqualTo(

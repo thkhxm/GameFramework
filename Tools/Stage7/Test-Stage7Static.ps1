@@ -125,6 +125,18 @@ if (-not $?) {
     throw '阶段7 Windows Player 真实性能采集契约未通过。'
 }
 
+$windowsCaptureWatchdog = Join-Path $scriptRoot 'Test-Stage7WindowsPlayerCaptureWatchdog.ps1'
+& $windowsCaptureWatchdog -ProjectPath $projectRoot
+if (-not $?) {
+    throw '阶段7 Windows Player 快照看门狗动态测试未通过。'
+}
+
+$captureCooldownEvidence = Join-Path $scriptRoot 'Test-Stage7CaptureCooldownEvidence.ps1'
+& $captureCooldownEvidence
+if (-not $?) {
+    throw '阶段7 Windows Player 冷却证据动态测试未通过。'
+}
+
 $stage7Roots = @(
     'Assets/Game/AOT/Performance',
     'Assets/Game/Editor/Stage7',
