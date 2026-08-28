@@ -133,6 +133,41 @@ try {
             throw '阶段7 JSON 时间兼容层没有保留 PowerShell 自动日期转换后的绝对时刻。'
         }
 
+        $replaceTargetPath = Join-Path $testDirectory 'replace-target.json'
+        $replaceTempPath = Join-Path $testDirectory 'replace-temp.json'
+        $replaceBackupPath = Join-Path $testDirectory 'replace-backup.json'
+        $oldProgressJson = '{"schemaVersion":"4","state":"started","sequence":1}'
+        $newProgressJson = '{"schemaVersion":"4","state":"completed","sequence":1}'
+        [IO.File]::WriteAllText($replaceTargetPath, $oldProgressJson)
+        [IO.File]::WriteAllText($replaceTempPath, $newProgressJson)
+        $replaceShareMode = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+        $replaceStream = [IO.File]::Open(
+            $replaceTargetPath,
+            [IO.FileMode]::Open,
+            [IO.FileAccess]::Read,
+            $replaceShareMode)
+        try {
+            $replaceReader = [IO.StreamReader]::new($replaceStream)
+            try {
+                [IO.File]::Replace($replaceTempPath, $replaceTargetPath, $replaceBackupPath)
+                $replacedOldProgress = ConvertFrom-Stage7Json -Json $replaceReader.ReadToEnd()
+            }
+            finally {
+                $replaceReader.Dispose()
+            }
+        }
+        finally {
+            $replaceStream.Dispose()
+        }
+        $replacedNewProgress =
+            Read-Stage7SnapshotProgressForWatchdog -Path $replaceTargetPath
+        if ([string]$replacedOldProgress.schemaVersion -cne '4' -or
+            [string]$replacedOldProgress.state -cne 'started' -or
+            [string]$replacedNewProgress.schemaVersion -cne '4' -or
+            [string]$replacedNewProgress.state -cne 'completed') {
+            throw '阶段7看门狗共享读取期间的快照进度原子替换没有保留完整的新旧 JSON。'
+        }
+
         $progressPath = Join-Path $testDirectory 'snapshot-progress.json'
         $timeoutReportPath = Join-Path $testDirectory 'snapshot-timeout.json'
         $childPidPath = Join-Path $testDirectory 'child.pid'
@@ -270,7 +305,7 @@ Start-Sleep -Seconds 30
             throw '阶段7快照看门狗的未来 UTC 单调超时报告或进程终止证据无效。'
         }
 
-        Write-Output '[FRAMEWORK_STAGE7_WATCHDOG_SELF_TEST_READY] ISO 时间、单调硬超时与真实父子进程树终止均通过。'
+        Write-Output '[FRAMEWORK_STAGE7_WATCHDOG_SELF_TEST_READY] 原子替换、ISO 时间、单调硬超时与真实父子进程树终止均通过。'
     }
     catch {
         $primaryFailure = $_

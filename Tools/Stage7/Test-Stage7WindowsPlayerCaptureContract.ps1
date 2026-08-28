@@ -293,6 +293,8 @@ foreach ($token in $scriptTokens) {
 $processTokens = @(
     'ConvertFrom-Stage7Json',
     'ConvertTo-Stage7DateTimeOffset',
+    'Read-Stage7SnapshotProgressForWatchdog',
+    '[IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete',
     'ExpectedSnapshotNames',
     'ExpectedCaptureMode',
     'progress.captureMode -cne $ExpectedCaptureMode',
@@ -312,6 +314,10 @@ foreach ($token in $processTokens) {
     }
 }
 
+if ($processSource.Contains('Get-Content -LiteralPath $SnapshotProgressPath')) {
+    throw '阶段7 Windows 进程看门狗读取快照进度时不得阻止原子替换删除旧文件。'
+}
+
 foreach ($token in @(
     '-SnapshotTimeout 1',
     "snapshot = 'memory-after-shutdown.snap'",
@@ -326,6 +332,8 @@ foreach ($token in @(
     'partialSnapshotExists',
     'partialSnapshotSha256',
     'partialSnapshotFooterHex',
+    '[IO.File]::Replace',
+    '[IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete',
     'Wait-TestProcessExit',
     'Stop-TestOwnedProcessTree',
     'ReparsePoint',

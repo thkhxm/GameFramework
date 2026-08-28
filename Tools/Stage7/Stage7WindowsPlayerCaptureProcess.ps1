@@ -1,5 +1,34 @@
 . (Join-Path $PSScriptRoot 'Stage7Json.ps1')
 
+function Read-Stage7SnapshotProgressForWatchdog {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    $shareMode = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    $stream = [IO.File]::Open(
+        $Path,
+        [IO.FileMode]::Open,
+        [IO.FileAccess]::Read,
+        $shareMode)
+    try {
+        $encoding = [Text.UTF8Encoding]::new($false, $true)
+        $reader = [IO.StreamReader]::new($stream, $encoding, $true, 1024, $true)
+        try {
+            $progressJson = $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+
+    return ConvertFrom-Stage7Json -Json $progressJson
+}
+
 function Invoke-PlayerCapture {
     [CmdletBinding()]
     param(
@@ -67,8 +96,7 @@ function Invoke-PlayerCapture {
 
             $progress = $null
             try {
-                $progressJson = Get-Content -LiteralPath $SnapshotProgressPath -Raw -Encoding UTF8
-                $progress = ConvertFrom-Stage7Json -Json $progressJson
+                $progress = Read-Stage7SnapshotProgressForWatchdog -Path $SnapshotProgressPath
             }
             catch {
                 $progress = $null
