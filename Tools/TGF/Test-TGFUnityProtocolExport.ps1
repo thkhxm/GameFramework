@@ -13,6 +13,37 @@ $expectedFiles = @(
     'unity.dependencies.json',
     'ProtocolBundle.sha256'
 )
+$textFiles = @(
+    'FrameworkProtocol.cs',
+    'ProtocolManifest.json',
+    'ProtocolManifest.sha256',
+    'framework_protocol.proto',
+    'unity.dependencies.json',
+    'ProtocolBundle.sha256'
+)
+
+function Assert-Utf8NoBomLf([string]$Path) {
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -ge 3 -and
+        $bytes[0] -eq 0xEF -and
+        $bytes[1] -eq 0xBB -and
+        $bytes[2] -eq 0xBF) {
+        throw "Unity 协议导出文件包含 UTF-8 BOM：$Path"
+    }
+
+    try {
+        [void][System.Text.UTF8Encoding]::new($false, $true).GetString($bytes)
+    } catch [System.Text.DecoderFallbackException] {
+        throw "Unity 协议导出文件不是合法 UTF-8：$Path"
+    }
+
+    if ([System.Array]::IndexOf($bytes, [byte]0x0D) -ge 0) {
+        throw "Unity 协议导出文件包含 CR 字节，必须仅使用 LF：$Path"
+    }
+    if ($bytes.Length -eq 0 -or $bytes[$bytes.Length - 1] -ne 0x0A) {
+        throw "Unity 协议导出文件必须以 LF 结尾：$Path"
+    }
+}
 
 & (Join-Path $PSScriptRoot 'Export-TGFUnityProtocol.ps1') -OutputDirectory $outputRoot | Out-Host
 $csharpFile = Join-Path $outputRoot 'FrameworkProtocol.cs'
@@ -28,6 +59,9 @@ foreach ($name in $expectedFiles) {
     }
     $before[$name] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
 }
+foreach ($name in $textFiles) {
+    Assert-Utf8NoBomLf -Path (Join-Path $outputRoot $name)
+}
 
 & (Join-Path $PSScriptRoot 'Export-TGFUnityProtocol.ps1') -OutputDirectory $outputRoot | Out-Host
 foreach ($name in $expectedFiles) {
@@ -36,6 +70,9 @@ foreach ($name in $expectedFiles) {
     if ($after -ne $before[$name]) {
         throw "Unity 协议导出不确定：$path"
     }
+}
+foreach ($name in $textFiles) {
+    Assert-Utf8NoBomLf -Path (Join-Path $outputRoot $name)
 }
 
 Write-Output '[TGF_UNITY_PROTOCOL_EXPORT_DETERMINISTIC]'

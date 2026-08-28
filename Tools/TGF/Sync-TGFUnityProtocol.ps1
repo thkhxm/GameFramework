@@ -150,7 +150,12 @@ foreach ($requiredRoute in @('SessionHandshake', 'SessionAuthenticate', 'Session
     }
 }
 
-$bundleIndexDigest = Get-LowerSHA256 $bundleIndex
+# 冻结事实常量绑定历史索引身份；输出改为 LF 后仍按原 CRLF 规范化字节计算，避免改变协议内容。
+$bundleIndexDigest = [System.Convert]::ToHexString(
+    [System.Security.Cryptography.SHA256]::HashData(
+        $utf8.GetBytes((($bundleLines -join "`r`n") + "`r`n"))
+    )
+).ToLowerInvariant()
 $factsLines = [System.Collections.Generic.List[string]]::new()
 $factsLines.Add('// 此文件由 Tools/TGF/Sync-TGFUnityProtocol.ps1 生成，请勿手工修改。')
 $factsLines.Add('// 唯一事实源：Server/TGFReference/protocol/ProtocolManifest.json。')
@@ -171,7 +176,7 @@ $factsLines.Add("        public const int HeartbeatTimeoutMilliseconds = $($mani
 $factsLines.Add('    }')
 $factsLines.Add('}')
 $factsPath = Join-Path $stagingRoot 'TgfProtocolFacts.Generated.cs'
-[System.IO.File]::WriteAllLines($factsPath, $factsLines, $utf8)
+[System.IO.File]::WriteAllText($factsPath, (($factsLines -join "`n") + "`n"), $utf8)
 
 $errorCodeLines = [System.Collections.Generic.List[string]]::new()
 $errorCodeLines.Add('// 此文件由 Tools/TGF/Sync-TGFUnityProtocol.ps1 生成，请勿手工修改。')
@@ -191,7 +196,7 @@ foreach ($errorCode in @($manifest.errorCodes) + @($manifest.frameworkErrorCodes
 $errorCodeLines.Add('    }')
 $errorCodeLines.Add('}')
 $errorCodesPath = Join-Path $stagingRoot 'TgfProtocolErrorCodes.Generated.cs'
-[System.IO.File]::WriteAllLines($errorCodesPath, $errorCodeLines, $utf8)
+[System.IO.File]::WriteAllText($errorCodesPath, (($errorCodeLines -join "`n") + "`n"), $utf8)
 
 $messageIdLines = [System.Collections.Generic.List[string]]::new()
 $messageIdLines.Add('// 此文件由 Tools/TGF/Sync-TGFUnityProtocol.ps1 生成，请勿手工修改。')
@@ -225,7 +230,7 @@ foreach ($route in @($manifest.routes)) {
 $messageIdLines.Add('    }')
 $messageIdLines.Add('}')
 $messageIdsPath = Join-Path $stagingRoot 'TgfProtocolCatalog.Generated.cs'
-[System.IO.File]::WriteAllLines($messageIdsPath, $messageIdLines, $utf8)
+[System.IO.File]::WriteAllText($messageIdsPath, (($messageIdLines -join "`n") + "`n"), $utf8)
 
 $targetFiles = [ordered]@{
     'Contracts\FrameworkProtocol.cs' = Join-Path $stagingRoot 'FrameworkProtocol.cs'

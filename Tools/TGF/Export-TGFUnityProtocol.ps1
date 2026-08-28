@@ -37,6 +37,9 @@ $digestLines = foreach ($entry in $artifacts.GetEnumerator()) {
     "$digest  $($entry.Key)"
 }
 $bundleDigest = Join-Path $resolvedOutput 'ProtocolBundle.sha256'
-[System.IO.File]::WriteAllLines($bundleDigest, $digestLines, [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText(
+    $bundleDigest,
+    (($digestLines -join "`n") + "`n"),
+    [System.Text.UTF8Encoding]::new($false))
 
 Write-Output "[TGF_UNITY_PROTOCOL_EXPORTED] $resolvedOutput"

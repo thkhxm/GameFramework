@@ -4,6 +4,29 @@ param()
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 
+function Assert-Utf8NoBomLf([string]$Path) {
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -ge 3 -and
+        $bytes[0] -eq 0xEF -and
+        $bytes[1] -eq 0xBB -and
+        $bytes[2] -eq 0xBF) {
+        throw "Unity 协议冻结文件包含 UTF-8 BOM：$Path"
+    }
+
+    try {
+        [void][System.Text.UTF8Encoding]::new($false, $true).GetString($bytes)
+    } catch [System.Text.DecoderFallbackException] {
+        throw "Unity 协议冻结文件不是合法 UTF-8：$Path"
+    }
+
+    if ([System.Array]::IndexOf($bytes, [byte]0x0D) -ge 0) {
+        throw "Unity 协议冻结文件包含 CR 字节，必须仅使用 LF：$Path"
+    }
+    if ($bytes.Length -eq 0 -or $bytes[$bytes.Length - 1] -ne 0x0A) {
+        throw "Unity 协议冻结文件必须以 LF 结尾：$Path"
+    }
+}
+
 & (Join-Path $PSScriptRoot 'Sync-TGFUnityProtocol.ps1') -Check | Out-Host
 
 $packages = [xml](Get-Content -LiteralPath (Join-Path $repositoryRoot 'Assets\packages.config') -Raw)
@@ -36,6 +59,21 @@ foreach ($relativePath in $requiredGeneratedFiles) {
         -not (Test-Path -LiteralPath ($assetPath + '.meta') -PathType Leaf)) {
         throw "指南规定的网络生成资产或 Unity 元数据缺失：$relativePath"
     }
+}
+
+$requiredLfGeneratedFiles = @(
+    'Contracts\FrameworkProtocol.cs',
+    'Contracts\framework_protocol.proto',
+    'MessageIds\TgfProtocolCatalog.Generated.cs',
+    'ErrorCodes\TgfProtocolErrorCodes.Generated.cs',
+    'Codec\TgfProtocolFacts.Generated.cs',
+    'Codec\ProtocolManifest.sha256',
+    'Codec\ProtocolBundle.sha256',
+    'Codec\unity.dependencies.json',
+    'ProtocolManifest.json'
+)
+foreach ($relativePath in $requiredLfGeneratedFiles) {
+    Assert-Utf8NoBomLf -Path (Join-Path $generatedRoot $relativePath)
 }
 
 $asmrefPath = Join-Path $generatedRoot 'TGF.Game.Network.Contracts.AOT.asmref'
