@@ -59,11 +59,16 @@ namespace TGF.Game.Tests.EditMode.Stage9
                 "-Mode EditMode",
                 editorBenchmarkIndex,
                 StringComparison.Ordinal);
+            var stage4StaticIndex = ci.IndexOf(
+                "TGF.Game.Editor.Stage4.Stage4StaticValidator.ValidateForCli",
+                editorBenchmarkIndex,
+                StringComparison.Ordinal);
             var manifestIndex = ci.IndexOf(
                 "FrameworkBuildManifestGenerator.GenerateForCli",
                 StringComparison.Ordinal);
 
             Assert.That(editorBenchmarkIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(stage4StaticIndex, Is.GreaterThan(editorBenchmarkIndex));
             Assert.That(editModeTestIndex, Is.GreaterThan(editorBenchmarkIndex));
             Assert.That(manifestIndex, Is.GreaterThan(editorBenchmarkIndex));
             Assert.That(ci, Does.Contain("-MaxJobsMedianMilliseconds 250.0"));

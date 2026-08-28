@@ -2169,36 +2169,6 @@ try {
         Assert-CleanTrackedWorkspace
     }
 
-    Invoke-UnityMethod `
-        -Method 'TGF.Game.Editor.Stage4.Stage4StaticValidator.ValidateForCli' `
-        -LogName 'stage4-static.log'
-    Invoke-UnityMethod `
-        -Method 'TGF.Game.Editor.Stage5.Stage5StaticValidator.ValidateForCli' `
-        -LogName 'stage5-static.log'
-    Invoke-UnityMethod `
-        -Method 'TGF.Game.Editor.Stage7.Stage7StaticValidator.ValidateForCli' `
-        -LogName 'stage7-static.log'
-    Invoke-UnityMethod `
-        -Method 'TGF.Game.Editor.Build.FrameworkBuildStaticValidator.ValidateForCli' `
-        -LogName 'stage9-static.log'
-    Invoke-UnityMethod `
-        -Method 'TGF.Game.Editor.Validation.Architecture.ArchitectureDependencyScan.RunBatch' `
-        -LogName 'architecture-dependency-scan.log'
-
-    Invoke-Checked -Description 'TGF Unity 客户端静态编译' -Action {
-        & pwsh -NoProfile -File 'Tools\TGF\Test-TGFUnityClientStatic.ps1'
-    }
-
-    Remove-FreshArtifactTarget `
-        -Path (Join-Path $script:resolvedProject "Logs\Stage3Validation\yooasset-EditorSimulate-$($script:target).log") `
-        -AllowedRoot (Join-Path $script:resolvedProject 'Logs\Stage3Validation')
-    Invoke-Checked -Description "YooAsset 六包 EditorSimulate/$($script:target)" -Action {
-        & pwsh -NoProfile -File 'Tools\YooAsset\Invoke-BuildPackages.ps1' `
-            -Pipeline EditorSimulate `
-            -Target $script:target `
-            -PackageVersion $PackageVersion
-    }
-
     if ($RunStage7WindowsPlayerCapture) {
         $script:stage7EditorEvidencePath = Join-Path `
             $script:resolvedProject `
@@ -2243,6 +2213,36 @@ try {
             throw 'Stage7 本轮 Editor 基准或性能证据的 HEAD 身份、平台、schema 或通过状态不匹配。'
         }
         Write-Output "[FRAMEWORK_STAGE7_EDITOR_IDENTITY_READY] sourceRevision=$($env:TGF_SOURCE_REVISION) evidence=$($script:stage7EditorEvidencePath)"
+    }
+
+    Invoke-UnityMethod `
+        -Method 'TGF.Game.Editor.Stage4.Stage4StaticValidator.ValidateForCli' `
+        -LogName 'stage4-static.log'
+    Invoke-UnityMethod `
+        -Method 'TGF.Game.Editor.Stage5.Stage5StaticValidator.ValidateForCli' `
+        -LogName 'stage5-static.log'
+    Invoke-UnityMethod `
+        -Method 'TGF.Game.Editor.Stage7.Stage7StaticValidator.ValidateForCli' `
+        -LogName 'stage7-static.log'
+    Invoke-UnityMethod `
+        -Method 'TGF.Game.Editor.Build.FrameworkBuildStaticValidator.ValidateForCli' `
+        -LogName 'stage9-static.log'
+    Invoke-UnityMethod `
+        -Method 'TGF.Game.Editor.Validation.Architecture.ArchitectureDependencyScan.RunBatch' `
+        -LogName 'architecture-dependency-scan.log'
+
+    Invoke-Checked -Description 'TGF Unity 客户端静态编译' -Action {
+        & pwsh -NoProfile -File 'Tools\TGF\Test-TGFUnityClientStatic.ps1'
+    }
+
+    Remove-FreshArtifactTarget `
+        -Path (Join-Path $script:resolvedProject "Logs\Stage3Validation\yooasset-EditorSimulate-$($script:target).log") `
+        -AllowedRoot (Join-Path $script:resolvedProject 'Logs\Stage3Validation')
+    Invoke-Checked -Description "YooAsset 六包 EditorSimulate/$($script:target)" -Action {
+        & pwsh -NoProfile -File 'Tools\YooAsset\Invoke-BuildPackages.ps1' `
+            -Pipeline EditorSimulate `
+            -Target $script:target `
+            -PackageVersion $PackageVersion
     }
 
     Invoke-UnityTestSuite `
