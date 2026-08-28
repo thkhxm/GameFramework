@@ -174,22 +174,20 @@ function New-FrameworkTrackedFileTransaction {
                 throw "Git 返回了越界的受跟踪相对路径：$relativePath。"
             }
 
+            $normalizedRelativePath = $relativePath.Replace('\', '/')
+            if ($excludedPathSet.Contains($normalizedRelativePath)) {
+                $excludedEntries.Add([pscustomobject]@{
+                        path = $normalizedRelativePath
+                        excluded = $true
+                    })
+                continue
+            }
+
             $sourcePath = Assert-FrameworkTransactionPathInsideRoot `
                 -CandidatePath (Join-Path $project $relativePath) `
                 -RootPath $project `
                 -Description '受跟踪文件'
             $state = Get-FrameworkTransactionFileState -Path $sourcePath
-            $normalizedRelativePath = $relativePath.Replace('\', '/')
-            if ($excludedPathSet.Contains($normalizedRelativePath)) {
-                $excludedEntries.Add([pscustomobject]@{
-                        path = $normalizedRelativePath
-                        existed = [bool]$state.exists
-                        bytes = [long]$state.bytes
-                        sha256 = if ([bool]$state.exists) { [string]$state.sha256 } else { $null }
-                        excluded = $true
-                    })
-                continue
-            }
 
             $snapshotPath = $null
             if ([bool]$state.exists) {
@@ -264,7 +262,7 @@ function Get-FrameworkTrackedFileTransactionChanges {
 
     $project = [string]$Transaction.projectRoot
     $changes = [Collections.Generic.List[object]]::new()
-    foreach ($entry in @($Transaction.entries) + @($Transaction.excludedEntries)) {
+    foreach ($entry in @($Transaction.entries)) {
         $path = Assert-FrameworkTransactionPathInsideRoot `
             -CandidatePath (Join-Path $project ([string]$entry.path)) `
             -RootPath $project `
@@ -357,11 +355,6 @@ function Restore-FrameworkTrackedFileTransaction {
 
     $remainingChanges = @(Get-FrameworkTrackedFileTransactionChanges -Transaction $Transaction)
     if ($remainingChanges.Count -gt 0) {
-        $excludedChanges = @($remainingChanges | Where-Object excluded)
-        if ($excludedChanges.Count -gt 0) {
-            throw "事务排除的受跟踪文件发生变化，已按合同拒绝自动还原：$($excludedChanges.path -join ', ')。"
-        }
-
         throw "受跟踪文件事务恢复后仍有 $($remainingChanges.Count) 个文件摘要不匹配：$($remainingChanges.path -join ', ')。"
     }
 

@@ -79,6 +79,36 @@ function Get-CSharpMethodBody {
     throw "阶段7静态契约找不到方法体终点：$Description。"
 }
 
+function Assert-NoDirectGitStatusCommand {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Description
+    )
+
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        $Path,
+        [ref]$tokens,
+        [ref]$parseErrors)
+    if (@($parseErrors).Count -ne 0) {
+        throw "$Description 语法解析失败：$(@($parseErrors.Message) -join '；')。"
+    }
+    $directStatusCommands = @($ast.FindAll({
+                param($node)
+                if ($node -isnot [System.Management.Automation.Language.CommandAst] -or
+                    $node.GetCommandName() -cne 'git') {
+                    return $false
+                }
+                return @($node.CommandElements | ForEach-Object {
+                        $_.Extent.Text
+                    }) -contains 'status'
+            }, $true))
+    if ($directStatusCommands.Count -ne 0) {
+        throw "$Description 仍包含通用直接 Git status 调用。"
+    }
+}
+
 $runtimeTokens = @(
     'Profiler.logFile',
     'Profiler.enableBinaryLog = true',
@@ -396,7 +426,11 @@ foreach ($token in $benchmarkTokens) {
 
 foreach ($token in @(
     'git -C $resolvedProject rev-parse --verify HEAD',
-    'git -C $resolvedProject status --porcelain --untracked-files=all',
+    'FrameworkPathContracts.ps1',
+    'Get-FrameworkFrozenGitStatusExcludedRelativePaths',
+    'Get-FrameworkGitStatus',
+    '-UntrackedFiles all',
+    '-ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths',
     '$env:TGF_SOURCE_REVISION = $sourceRevision',
     '$env:TGF_SOURCE_REVISION = $previousSourceRevision')) {
     if (-not $benchmarkOrchestrator.Contains($token)) {
@@ -449,7 +483,11 @@ foreach ($token in @(
     'progress.captureMode -cne $Mode',
     'timeout.captureMode -cne $Mode',
     '\[FRAMEWORK_STAGE7_DIAGNOSTIC_MODE_READY\]',
-    'git -C $resolvedProject status --porcelain --untracked-files=all',
+    'FrameworkPathContracts.ps1',
+    'Get-FrameworkFrozenGitStatusExcludedRelativePaths',
+    'Get-FrameworkGitStatus',
+    '-UntrackedFiles all',
+    '-ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths',
     'controllerSha256',
     'playerSha256',
     'gameAssemblySha256',
@@ -485,6 +523,13 @@ foreach ($token in @(
         throw "阶段7诊断矩阵缺少隔离、来源或分类契约：$token。"
     }
 }
+
+Assert-NoDirectGitStatusCommand `
+    -Path (Join-Path $resolvedProject $files[5]) `
+    -Description '阶段7 Editor 基准编排'
+Assert-NoDirectGitStatusCommand `
+    -Path (Join-Path $resolvedProject $files[11]) `
+    -Description '阶段7诊断矩阵'
 
 $inconclusiveGuardIndex = $diagnosticSource.IndexOf(
     "if (`$classification -ceq 'inconclusive')",

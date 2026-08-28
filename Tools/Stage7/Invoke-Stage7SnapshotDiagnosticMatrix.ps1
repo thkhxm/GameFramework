@@ -25,6 +25,13 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'Stage7WindowsPlayerCaptureProcess.ps1')
 . (Join-Path $PSScriptRoot 'Stage7Json.ps1')
 . (Join-Path $PSScriptRoot 'Stage7ResourceState.ps1')
+$pathContractScript = Join-Path $PSScriptRoot '..\CI\FrameworkPathContracts.ps1'
+if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
+    throw "阶段7诊断矩阵缺少共享路径与 Git 状态合同：$pathContractScript。"
+}
+. $pathContractScript
+$frozenGitStatusExcludedRelativePaths = @(
+    Get-FrameworkFrozenGitStatusExcludedRelativePaths)
 
 function Resolve-RequiredFile {
     param(
@@ -283,8 +290,11 @@ $sourceRevision = (& git -C $resolvedProject rev-parse HEAD | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $sourceRevision -cnotmatch '^[0-9a-f]{40}$') {
     throw '无法取得阶段7诊断使用的当前 Git 修订号。'
 }
-$workingTreeStatus = (& git -C $resolvedProject status --porcelain --untracked-files=all | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or -not [string]::IsNullOrWhiteSpace($workingTreeStatus)) {
+$workingTreeStatus = @(Get-FrameworkGitStatus `
+        -ProjectRoot $resolvedProject `
+        -UntrackedFiles all `
+        -ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths)
+if ($workingTreeStatus.Count -ne 0) {
     throw '阶段7诊断必须从干净 Git 工作区运行。'
 }
 

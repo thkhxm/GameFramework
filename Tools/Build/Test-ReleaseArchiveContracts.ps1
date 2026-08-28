@@ -23,24 +23,79 @@ if (-not (Test-Path -LiteralPath $developmentRollbackScript -PathType Leaf)) {
 }
 . $pathContractScript
 
+function Get-PowerShellCommandAsts {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Management.Automation.Language.Ast]$Ast,
+
+        [Parameter(Mandatory = $true)]
+        [string]$CommandName
+    )
+
+    return @($Ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst]
+            }, $true) | Where-Object {
+            $_.GetCommandName() -ceq $CommandName
+        })
+}
+
 $tokens = $null
 $parseErrors = $null
-[System.Management.Automation.Language.Parser]::ParseFile(
+$ciAst = [System.Management.Automation.Language.Parser]::ParseFile(
     $ciScript,
     [ref]$tokens,
-    [ref]$parseErrors) | Out-Null
+    [ref]$parseErrors)
 if (@($parseErrors).Count -ne 0) {
     throw "CI 脚本语法解析失败：$(@($parseErrors | ForEach-Object Message) -join '；')"
 }
 
 $rollbackTokens = $null
 $rollbackParseErrors = $null
-[System.Management.Automation.Language.Parser]::ParseFile(
+$rollbackAst = [System.Management.Automation.Language.Parser]::ParseFile(
     $developmentRollbackScript,
     [ref]$rollbackTokens,
-    [ref]$rollbackParseErrors) | Out-Null
+    [ref]$rollbackParseErrors)
 if (@($rollbackParseErrors).Count -ne 0) {
     throw "Development Windows 归档回滚脚本语法解析失败：$(@($rollbackParseErrors | ForEach-Object Message) -join '；')"
+}
+
+$pathTokens = $null
+$pathParseErrors = $null
+$pathContractAst = [System.Management.Automation.Language.Parser]::ParseFile(
+    $pathContractScript,
+    [ref]$pathTokens,
+    [ref]$pathParseErrors)
+if (@($pathParseErrors).Count -ne 0) {
+    throw "共享路径与 Git 状态合同语法解析失败：$(@($pathParseErrors | ForEach-Object Message) -join '；')"
+}
+$pathContractSource = Get-Content `
+    -LiteralPath $pathContractScript `
+    -Raw `
+    -Encoding UTF8
+foreach ($requiredToken in @(
+        'Get-FrameworkFrozenGitStatusExcludedRelativePaths',
+        'Assets/TextMesh Pro/Fonts/LiberationSans.ttf',
+        'Get-FrameworkGitStatus',
+        '[Diagnostics.ProcessStartInfo]::new()',
+        '$processInfo.ArgumentList.Add',
+        '$processInfo.Environment.Keys',
+        "StartsWith('GIT_'",
+        '$processInfo.Environment.Remove',
+        "`$processInfo.Environment['GIT_OPTIONAL_LOCKS'] = '0'",
+        ':(top,literal,exclude)',
+        '--untracked-files=$UntrackedFiles')) {
+    if (-not $pathContractSource.Contains($requiredToken)) {
+        throw "共享 Git 状态实现缺少精确隔离合同：$requiredToken。"
+    }
+}
+$pathContractDirectGitStatusCommands = @(Get-PowerShellCommandAsts `
+        -Ast $pathContractAst `
+        -CommandName 'git' | Where-Object {
+        @($_.CommandElements | ForEach-Object { $_.Extent.Text }) -contains 'status'
+    })
+if ($pathContractDirectGitStatusCommands.Count -ne 0) {
+    throw '共享 Git 状态实现不得退化为 PowerShell 直接 Git status 调用。'
 }
 
 $rollbackSource = Get-Content `
@@ -60,12 +115,30 @@ foreach ($requiredToken in @(
         'buildNumber',
         "'buildProfile'",
         'builtinCatalogCount',
-        'status --porcelain --untracked-files=no',
+        'Get-FrameworkFrozenGitStatusExcludedRelativePaths',
+        'Get-FrameworkGitStatus',
+        '-UntrackedFiles no',
+        '-ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths',
         '[FRAMEWORK_WINDOWS_PLAYER_SMOKE_READY]',
         '[FRAMEWORK_DEVELOPMENT_ARCHIVE_ROLLBACK_READY]')) {
     if (-not $rollbackSource.Contains($requiredToken)) {
         throw "Development Windows 归档回滚脚本缺少严格合同：$requiredToken。"
     }
+}
+if ($rollbackSource.Contains('status --porcelain')) {
+    throw 'Development Windows 归档回滚仍残留通用直接 Git status 字符串。'
+}
+$rollbackDirectGitStatusCommands = @(Get-PowerShellCommandAsts `
+        -Ast $rollbackAst `
+        -CommandName 'git' | Where-Object {
+        @($_.CommandElements | ForEach-Object { $_.Extent.Text }) -contains 'status'
+    })
+if ($rollbackDirectGitStatusCommands.Count -ne 0 -or
+    @(Get-PowerShellCommandAsts -Ast $rollbackAst -CommandName 'Get-FrameworkGitStatus').Count -ne 1 -or
+    @(Get-PowerShellCommandAsts `
+            -Ast $rollbackAst `
+            -CommandName 'Get-FrameworkFrozenGitStatusExcludedRelativePaths').Count -ne 1) {
+    throw 'Development Windows 归档回滚没有唯一复用共享冻结路径与 Git 状态函数。'
 }
 if ($rollbackSource.Contains('ExtractToDirectory')) {
     throw 'Development Windows 归档回滚不得使用无法逐条执行路径边界检查的 ExtractToDirectory。'
@@ -87,6 +160,11 @@ if ($rollbackManifestIndex -lt 0 -or
 
 $source = Get-Content -LiteralPath $ciScript -Raw -Encoding UTF8
 foreach ($requiredToken in @(
+        'Get-FrameworkFrozenGitStatusExcludedRelativePaths',
+        'Get-FrameworkGitStatus',
+        '-UntrackedFiles normal',
+        '-UntrackedFiles all',
+        '-ExcludedRelativePaths $script:frozenGitStatusExcludedRelativePaths',
         "'BuildinCatalog.json'",
         "'BuildinCatalog.bytes'",
         '$builtinCatalogRelativePaths',
@@ -101,6 +179,21 @@ foreach ($requiredToken in @(
     if (-not $source.Contains($requiredToken)) {
         throw "发布归档缺少六包 Builtin Catalog 闭包契约：$requiredToken。"
     }
+}
+if ($source.Contains('status --porcelain')) {
+    throw 'CI 仍残留通用直接 Git status 字符串。'
+}
+$ciDirectGitStatusCommands = @(Get-PowerShellCommandAsts `
+        -Ast $ciAst `
+        -CommandName 'git' | Where-Object {
+        @($_.CommandElements | ForEach-Object { $_.Extent.Text }) -contains 'status'
+    })
+if ($ciDirectGitStatusCommands.Count -ne 0 -or
+    @(Get-PowerShellCommandAsts -Ast $ciAst -CommandName 'Get-FrameworkGitStatus').Count -ne 3 -or
+    @(Get-PowerShellCommandAsts `
+            -Ast $ciAst `
+            -CommandName 'Get-FrameworkFrozenGitStatusExcludedRelativePaths').Count -ne 1) {
+    throw 'CI 初始、中段、事务审计与最终门没有统一复用共享冻结路径与 Git 状态函数。'
 }
 if ($source -match '\.FullName\.Substring\(') {
     throw 'CI 仍在用平台相关 Substring/TrimStart 推导文件相对路径。'

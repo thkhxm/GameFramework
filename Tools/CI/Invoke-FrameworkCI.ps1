@@ -62,6 +62,8 @@ if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
     throw "缺少跨平台路径契约实现：$pathContractScript。"
 }
 . $pathContractScript
+$script:frozenGitStatusExcludedRelativePaths = @(
+    Get-FrameworkFrozenGitStatusExcludedRelativePaths)
 
 function Invoke-Checked {
     param(
@@ -97,10 +99,10 @@ function Assert-SafeIdentityValue {
 }
 
 function Test-CleanWorkspace {
-    $changes = @(& git -C $script:resolvedProject status --porcelain=v1)
-    if ($LASTEXITCODE -ne 0) {
-        throw '无法读取 Git 工作区状态。'
-    }
+    $changes = @(Get-FrameworkGitStatus `
+            -ProjectRoot $script:resolvedProject `
+            -UntrackedFiles normal `
+            -ExcludedRelativePaths $script:frozenGitStatusExcludedRelativePaths)
 
     return $changes.Count -eq 0
 }
@@ -781,12 +783,12 @@ function Invoke-UnityTestSuite {
 }
 
 function Assert-CleanTrackedWorkspace {
-    $changes = & git -C $script:resolvedProject status --porcelain=v1 --untracked-files=all
-    if ($LASTEXITCODE -ne 0) {
-        throw '无法读取 Git 工作区状态。'
-    }
+    $changes = @(Get-FrameworkGitStatus `
+            -ProjectRoot $script:resolvedProject `
+            -UntrackedFiles all `
+            -ExcludedRelativePaths $script:frozenGitStatusExcludedRelativePaths)
 
-    if ($changes) {
+    if ($changes.Count -ne 0) {
         throw "生成物与仓库基线不一致：`n$($changes -join "`n")"
     }
 }
@@ -1180,10 +1182,10 @@ function Write-TrackedFileTransactionAudit {
             }
         })
 
-    $workspaceStatus = @(& git -C $script:resolvedProject status --porcelain=v1 --untracked-files=all)
-    if ($LASTEXITCODE -ne 0) {
-        throw '受跟踪文件事务恢复后无法读取 Git 工作区状态。'
-    }
+    $workspaceStatus = @(Get-FrameworkGitStatus `
+            -ProjectRoot $script:resolvedProject `
+            -UntrackedFiles all `
+            -ExcludedRelativePaths $script:frozenGitStatusExcludedRelativePaths)
 
     $reportRoot = Join-Path $script:resolvedProject 'Artifacts\BuildReports'
     New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
@@ -2189,7 +2191,7 @@ $transactionSnapshotRoot = Join-Path `
 $script:trackedFileTransaction = New-FrameworkTrackedFileTransaction `
     -ProjectRoot $script:resolvedProject `
     -SnapshotRoot $transactionSnapshotRoot `
-    -ExcludedRelativePaths @('Assets/TextMesh Pro/Fonts/LiberationSans.ttf')
+    -ExcludedRelativePaths $script:frozenGitStatusExcludedRelativePaths
 $pipelineFailure = $null
 $cleanupFailure = $null
 Push-Location $script:resolvedProject

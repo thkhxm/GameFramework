@@ -30,6 +30,8 @@ if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
     throw "Development Windows 归档回滚缺少路径契约：$pathContractScript。"
 }
 . $pathContractScript
+$frozenGitStatusExcludedRelativePaths = @(
+    Get-FrameworkFrozenGitStatusExcludedRelativePaths)
 
 function Get-RequiredProperty {
     param(
@@ -598,10 +600,10 @@ if ((Get-RequiredProperty -Value $windowsEvidence -Name 'passed' -Description 'S
     throw 'Stage 7 Windows 性能证据未通过。'
 }
 
-$trackedStatus = @(& git -C $resolvedProject status --porcelain --untracked-files=no)
-if ($LASTEXITCODE -ne 0) {
-    throw '隔离回滚冒烟前无法取得 Git 跟踪文件状态。'
-}
+$trackedStatus = @(Get-FrameworkGitStatus `
+        -ProjectRoot $resolvedProject `
+        -UntrackedFiles no `
+        -ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths)
 if ($trackedStatus.Count -ne 0) {
     throw (
         '隔离回滚冒烟前工作区存在跟踪文件变更，无法证明验证器与冒烟入口受提交身份约束：' +

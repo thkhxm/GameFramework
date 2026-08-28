@@ -19,6 +19,14 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+$pathContractScript = Join-Path $PSScriptRoot '..\CI\FrameworkPathContracts.ps1'
+if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
+    throw "阶段7编辑器基准缺少共享路径与 Git 状态合同：$pathContractScript。"
+}
+. $pathContractScript
+$frozenGitStatusExcludedRelativePaths = @(
+    Get-FrameworkFrozenGitStatusExcludedRelativePaths)
+
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
 $projectVersionPath = Join-Path $resolvedProject 'ProjectSettings\ProjectVersion.txt'
 if (-not (Test-Path -LiteralPath $projectVersionPath -PathType Leaf)) {
@@ -37,11 +45,11 @@ $sourceRevision = (& git -C $resolvedProject rev-parse --verify HEAD | Out-Strin
 if ($LASTEXITCODE -ne 0 -or $sourceRevision -cnotmatch '^[0-9a-f]{40}$') {
     throw '无法取得当前四十位 Git HEAD 修订号，拒绝生成无法追溯的阶段7基准。'
 }
-$workspaceStatus = (& git -C $resolvedProject status --porcelain --untracked-files=all | Out-String).Trim()
-if ($LASTEXITCODE -ne 0) {
-    throw '无法检查 Git 工作区状态。'
-}
-if (-not [string]::IsNullOrWhiteSpace($workspaceStatus)) {
+$workspaceStatus = @(Get-FrameworkGitStatus `
+        -ProjectRoot $resolvedProject `
+        -UntrackedFiles all `
+        -ExcludedRelativePaths $frozenGitStatusExcludedRelativePaths)
+if ($workspaceStatus.Count -ne 0) {
     throw '阶段7编辑器基准只允许在干净 Git 工作区生成可发布证据。'
 }
 
