@@ -42,6 +42,43 @@ $jsonSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[9]) -R
 $diagnosticSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[11]) -Raw -Encoding UTF8
 $resourceStateSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[12]) -Raw -Encoding UTF8
 
+function Get-CSharpMethodBody {
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$DeclarationPattern,
+        [Parameter(Mandatory = $true)][string]$Description
+    )
+
+    $declaration = [Regex]::Match(
+        $Source,
+        $DeclarationPattern,
+        [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $declaration.Success) {
+        throw "阶段7静态契约找不到方法：$Description。"
+    }
+
+    $openingBrace = $Source.IndexOf('{', $declaration.Index + $declaration.Length)
+    if ($openingBrace -lt 0) {
+        throw "阶段7静态契约找不到方法体起点：$Description。"
+    }
+
+    $depth = 0
+    for ($index = $openingBrace; $index -lt $Source.Length; $index++) {
+        $character = $Source[$index]
+        if ($character -eq '{') {
+            $depth++
+        }
+        elseif ($character -eq '}') {
+            $depth--
+            if ($depth -eq 0) {
+                return $Source.Substring($openingBrace + 1, $index - $openingBrace - 1)
+            }
+        }
+    }
+
+    throw "阶段7静态契约找不到方法体终点：$Description。"
+}
+
 $runtimeTokens = @(
     'Profiler.logFile',
     'Profiler.enableBinaryLog = true',
@@ -52,8 +89,8 @@ $runtimeTokens = @(
     'BuildManifestSha256Switch',
     'MemoryProfiler.TakeSnapshot',
     'SnapshotCaptureFlags',
-    'CaptureMetadataSchemaVersion = "3"',
-    'SnapshotProgressSchemaVersion = "3"',
+    'CaptureMetadataSchemaVersion = "4"',
+    'SnapshotProgressSchemaVersion = "4"',
     'DiagnosticModeSwitch',
     'DiagnosticModeReadyLogMarker',
     'DiagnosticReadyLogMarker',
@@ -72,6 +109,16 @@ $runtimeTokens = @(
     'persistentContainersBeforeShutdown',
     'persistentContainersAfterShutdown',
     'serviceDisposeCompletedUtc',
+    'acceptedSnapshotCallbackCount',
+    'completedSnapshotFinalizationCount',
+    'minimumSnapshotFinalizationPlayerLoopDelay',
+    'lastSnapshotCallbackPlayerLoopSequence',
+    'lastSnapshotFinalizationPlayerLoopSequence',
+    'lastSnapshotCallbackReceivedUtc',
+    'callbackReceivedUtc',
+    'callbackPlayerLoopSequence',
+    'finalizationPlayerLoopSequence',
+    'deferredPlayerLoopCount',
     'diagnosticNoShutdownAnchorUnityFrame',
     'SnapshotProgressFileName',
     'GetExpectedSnapshotSequence',
@@ -100,6 +147,59 @@ $runtimeTokens = @(
 foreach ($token in $runtimeTokens) {
     if (-not $runtimeSource.Contains($token)) {
         throw "阶段7 Player 运行时采集缺少真实性能证据：$token。"
+    }
+}
+
+$snapshotCallbackBody = Get-CSharpMethodBody `
+    -Source $runtimeSource `
+    -DeclarationPattern 'private\s+void\s+OnSnapshotCompleted\s*\(' `
+    -Description 'OnSnapshotCompleted'
+if ($snapshotCallbackBody -notmatch '\bsnapshotCompletionLatch\s*\.\s*RecordCallback\s*\(') {
+    throw '阶段7 Memory Profiler 回调必须只把结果登记到线程安全 latch。'
+}
+$forbiddenCallbackPatterns = [ordered]@{
+    '\b(?:File|Directory)\s*\.' = '文件系统访问'
+    '\bWriteSnapshotProgress\s*\(' = '快照进度写入'
+    '\bWriteMetadata\s*\(' = '采集元数据写入'
+    '\bCompleteCapture\s*\(' = '采集完成与退出'
+    '\bFail\s*\(' = '失败与退出'
+    '\bFrameworkApplicationLifetime\s*\.' = '应用生命周期操作'
+    '\bDebug\s*\.' = 'Unity 日志操作'
+    '\bphase\s*=(?!=)' = '采集阶段赋值'
+}
+foreach ($entry in $forbiddenCallbackPatterns.GetEnumerator()) {
+    if ($snapshotCallbackBody -match $entry.Key) {
+        throw "阶段7 OnSnapshotCompleted 纯回调体不得执行$($entry.Value)。"
+    }
+}
+
+$updateBody = Get-CSharpMethodBody `
+    -Source $runtimeSource `
+    -DeclarationPattern 'private\s+void\s+Update\s*\(' `
+    -Description 'Update'
+$callbackConsumption = [Regex]::Match(
+    $updateBody,
+    '\bsnapshotCompletionLatch\s*\.\s*TryTake\s*\(')
+$snapshotTimeout = [Regex]::Match(
+    $updateBody,
+    '\bsnapshotWaitFrames\s*>\s*SnapshotTimeoutFrames')
+if (-not $callbackConsumption.Success -or
+    -not $snapshotTimeout.Success -or
+    $callbackConsumption.Index -ge $snapshotTimeout.Index) {
+    throw '阶段7 Update 必须先消费快照回调 latch，再执行快照超时判定。'
+}
+
+$snapshotFinalizerBody = Get-CSharpMethodBody `
+    -Source $runtimeSource `
+    -DeclarationPattern 'private\s+void\s+FinalizeSnapshotCompletion\s*\(' `
+    -Description 'FinalizeSnapshotCompletion'
+foreach ($entry in ([ordered]@{
+            '\bFile\s*\.\s*Move\s*\(' = 'File.Move'
+            '\bWriteSnapshotProgress\s*\(' = 'WriteSnapshotProgress'
+            '\bphase\s*=(?!=)' = '采集阶段推进'
+        }).GetEnumerator()) {
+    if ($snapshotFinalizerBody -notmatch $entry.Key) {
+        throw "阶段7快照主线程 finalizer 缺少$($entry.Value)。"
     }
 }
 
@@ -137,6 +237,12 @@ $editorTokens = @(
     'ValidateSnapshotProgress',
     'configuredAfterShutdownSettleSeconds',
     'afterShutdownSnapshotRequestedRealtimeSeconds',
+    'acceptedSnapshotCallbackCount',
+    'completedSnapshotFinalizationCount',
+    'minimumSnapshotFinalizationPlayerLoopDelay',
+    'callbackPlayerLoopSequence',
+    'finalizationPlayerLoopSequence',
+    'deferredPlayerLoopCount',
     '阶段七 Player 的峰值回调退场或关闭后单调时钟冷却证据不足'
 )
 foreach ($token in $editorTokens) {
@@ -170,6 +276,7 @@ $scriptTokens = @(
     'finalSnapshotProgress.captureId',
     'finalSnapshotProgress.sequence -ne 3',
     'recordedRawProfilerSha256',
+    'Assert-Stage7SnapshotFinalizationEvidence',
     'Stage7WindowsPlayerCaptureProcess.ps1',
     'ConvertFrom-Stage7Json',
     'Assert-Stage7CaptureCooldownEvidence',
@@ -196,7 +303,8 @@ $processTokens = @(
     '$snapshotStopwatch = [Diagnostics.Stopwatch]::StartNew()',
     'initialUtcAgeSeconds',
     'monotonicObservedSeconds',
-    'SnapshotTimeoutReportPath'
+    'SnapshotTimeoutReportPath',
+    "progress.schemaVersion -cne '4'"
 )
 foreach ($token in $processTokens) {
     if (-not $processSource.Contains($token)) {
@@ -238,12 +346,23 @@ foreach ($token in @(
     "parameters.DateKind = 'String'",
     '$Value -is [DateTime]',
     '[DateTimeOffset]::ParseExact',
+    'Assert-Stage7SnapshotFinalizationEvidence',
     'Assert-Stage7CaptureCooldownEvidence',
     "expectedShutdownFrames = 120",
     "expectedShutdownSeconds = 2.0",
-    "metadataSchema -cne '3'",
+    "metadataSchema -cne '4'",
     "captureMode -cne 'production'",
-    'serviceDisposeCompletedUtc')) {
+    'serviceDisposeCompletedUtc',
+    'acceptedSnapshotCallbackCount',
+    'completedSnapshotFinalizationCount',
+    'minimumSnapshotFinalizationPlayerLoopDelay',
+    'lastSnapshotCallbackPlayerLoopSequence',
+    'lastSnapshotFinalizationPlayerLoopSequence',
+    'lastSnapshotCallbackReceivedUtc',
+    'callbackReceivedUtc',
+    'callbackPlayerLoopSequence',
+    'finalizationPlayerLoopSequence',
+    'deferredPlayerLoopCount')) {
     if (-not $jsonSource.Contains($token)) {
         throw "阶段7 JSON 时间兼容层缺少验收契约：$token。"
     }
@@ -295,10 +414,12 @@ foreach ($token in @(
     'snapshot-timeout.json',
     "Filter '*.tmpsnap'",
     'snapshotProgress.sequence -ne 3',
-    "captureMetadata.schemaVersion -cne '3'",
+    "captureMetadata.schemaVersion -cne '4'",
     "captureMetadata.captureMode -cne 'production'",
     'captureMetadata.shutdownInvocationCount -ne 1',
-    'captureMetadata.persistentContainersAfterShutdown -ne 0')) {
+    'captureMetadata.persistentContainersAfterShutdown -ne 0',
+    'Assert-Stage7SnapshotFinalizationEvidence',
+    "-CaptureMode 'production'")) {
     if (-not $evidenceSource.Contains($token)) {
         throw "阶段7证据生成缺少修订号或预算闭环：$token。"
     }
@@ -315,7 +436,7 @@ foreach ($token in @(
     'Assert-Stage7OfflineResourceLedgerCanonical',
     '\[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY\]',
     '\[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY\]',
-    "metadata.schemaVersion -cne '3'",
+    "metadata.schemaVersion -cne '4'",
     'metadata.captureMode -cne $Mode',
     'progress.captureMode -cne $Mode',
     'timeout.captureMode -cne $Mode',
@@ -337,6 +458,8 @@ foreach ($token in @(
     '[Parameter(Mandatory = $true)][bool]$EvidenceValid',
     '-ExpectedCaptureMode $mode',
     '-EvidenceValid $ledgerCanonical',
+    'Assert-Stage7SnapshotFinalizationEvidence',
+    '-CaptureMode $Mode',
     'evidenceValid = $EvidenceValid',
     'ledgerCanonical = $EvidenceValid',
     'invalidEvidenceCount',

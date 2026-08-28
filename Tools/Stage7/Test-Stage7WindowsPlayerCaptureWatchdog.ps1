@@ -137,7 +137,7 @@ try {
         $timeoutReportPath = Join-Path $testDirectory 'snapshot-timeout.json'
         $childPidPath = Join-Path $testDirectory 'child.pid'
         [ordered]@{
-            schemaVersion = '3'
+            schemaVersion = '4'
             captureId = [Convert]::ToBase64String([Guid]::NewGuid().ToByteArray())
             captureMode = 'production'
             sequence = 3
@@ -219,7 +219,7 @@ Start-Sleep -Seconds 30
         $futureProgressPath = Join-Path $testDirectory 'future-snapshot-progress.json'
         $futureTimeoutReportPath = Join-Path $testDirectory 'future-snapshot-timeout.json'
         [ordered]@{
-            schemaVersion = '3'
+            schemaVersion = '4'
             captureId = [Convert]::ToBase64String([Guid]::NewGuid().ToByteArray())
             captureMode = 'production'
             sequence = 1

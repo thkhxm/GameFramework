@@ -74,7 +74,7 @@ function Invoke-PlayerCapture {
                 $progress = $null
             }
             if ($null -eq $progress -or
-                [string]$progress.schemaVersion -cne '3') {
+                [string]$progress.schemaVersion -cne '4') {
                 continue
             }
             if ([string]$progress.state -cne 'started') {

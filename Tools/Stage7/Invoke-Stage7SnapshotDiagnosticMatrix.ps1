@@ -127,7 +127,7 @@ function Read-DiagnosticResult {
     }
 
     if ($null -eq $progress -or
-        [string]$progress.schemaVersion -cne '3' -or
+        [string]$progress.schemaVersion -cne '4' -or
         [string]$progress.captureMode -cne $Mode -or
         [string]::IsNullOrWhiteSpace([string]$progress.captureId) -or
         $playerLogText -notmatch
@@ -207,7 +207,7 @@ function Read-DiagnosticResult {
             [string]$progress.snapshot -cne 'memory-after-shutdown.snap' -or
             [string]$progress.state -cne 'completed' -or
             $null -eq $metadata -or
-            [string]$metadata.schemaVersion -cne '3' -or
+            [string]$metadata.schemaVersion -cne '4' -or
             [string]$metadata.captureMode -cne $Mode -or
             [string]$metadata.captureId -cne [string]$progress.captureId -or
             $playerLogText -notmatch
@@ -215,6 +215,11 @@ function Read-DiagnosticResult {
             $playerLogText -match '\[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY\]') {
             throw "诊断模式 $Mode 退出成功但没有形成独立诊断证据闭包。"
         }
+
+        $snapshotFinalizationEvidence = Assert-Stage7SnapshotFinalizationEvidence `
+            -Metadata $metadata `
+            -Progress $progress `
+            -CaptureMode $Mode
 
         if ($shutdownExpected) {
             if ([int]$metadata.shutdownInvocationCount -ne 1 -or

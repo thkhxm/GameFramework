@@ -15,6 +15,177 @@ namespace TGF.Game.Tests.EditMode.Stage7
     public sealed class Stage7PerformanceEditModeTests
     {
         [Test]
+        public void 快照回调只能由下一Player循环取得()
+        {
+            var latch = new Stage7SnapshotCompletionLatch();
+            DateTimeOffset callbackUtc = DateTimeOffset.Parse("2026-08-28T08:00:00+00:00");
+            latch.Begin(101L);
+
+            Stage7SnapshotCallbackResult result = latch.RecordCallback(
+                101L,
+                7,
+                2,
+                "memory-peak.snap",
+                "memory-peak.tmpsnap",
+                "memory-peak.tmpsnap",
+                true,
+                400L,
+                callbackUtc);
+
+            Assert.That(result, Is.EqualTo(Stage7SnapshotCallbackResult.Accepted));
+            Assert.That(latch.TryTake(400L, out Stage7SnapshotCompletion sameLoop), Is.False);
+            Assert.That(sameLoop, Is.Null);
+            Assert.That(latch.TryTake(401L, out Stage7SnapshotCompletion completion), Is.True);
+            Assert.That(completion.RequestId, Is.EqualTo(101L));
+            Assert.That(completion.RequestedPhase, Is.EqualTo(7));
+            Assert.That(completion.RequestedSequence, Is.EqualTo(2));
+            Assert.That(completion.FinalPath, Is.EqualTo("memory-peak.snap"));
+            Assert.That(completion.TemporaryPath, Is.EqualTo("memory-peak.tmpsnap"));
+            Assert.That(completion.ReportedPath, Is.EqualTo("memory-peak.tmpsnap"));
+            Assert.That(completion.Succeeded, Is.True);
+            Assert.That(completion.CallbackLoopSequence, Is.EqualTo(400L));
+            Assert.That(completion.CallbackUtc, Is.EqualTo(callbackUtc));
+            Assert.That(latch.TryTake(402L, out _), Is.False);
+        }
+
+        [Test]
+        public void 重复回调不得覆盖首个完成结果()
+        {
+            var latch = new Stage7SnapshotCompletionLatch();
+            DateTimeOffset firstUtc = DateTimeOffset.Parse("2026-08-28T08:01:00+00:00");
+            latch.Begin(102L);
+
+            Stage7SnapshotCallbackResult first = latch.RecordCallback(
+                102L,
+                1,
+                1,
+                "first.snap",
+                "first.tmpsnap",
+                "first.tmpsnap",
+                true,
+                10L,
+                firstUtc);
+            Stage7SnapshotCallbackResult duplicate = latch.RecordCallback(
+                102L,
+                99,
+                99,
+                "overwritten.snap",
+                "overwritten.tmpsnap",
+                "unexpected.tmpsnap",
+                false,
+                20L,
+                firstUtc.AddMinutes(1));
+
+            Assert.That(first, Is.EqualTo(Stage7SnapshotCallbackResult.Accepted));
+            Assert.That(duplicate, Is.EqualTo(Stage7SnapshotCallbackResult.Duplicate));
+            Assert.That(latch.TryTake(21L, out Stage7SnapshotCompletion completion), Is.True);
+            Assert.That(completion.RequestedPhase, Is.EqualTo(1));
+            Assert.That(completion.RequestedSequence, Is.EqualTo(1));
+            Assert.That(completion.FinalPath, Is.EqualTo("first.snap"));
+            Assert.That(completion.Succeeded, Is.True);
+            Assert.That(completion.CallbackLoopSequence, Is.EqualTo(10L));
+            Assert.That(completion.CallbackUtc, Is.EqualTo(firstUtc));
+        }
+
+        [Test]
+        public void 过期请求回调应被拒绝且不妨碍当前请求()
+        {
+            var latch = new Stage7SnapshotCompletionLatch();
+            DateTimeOffset callbackUtc = DateTimeOffset.Parse("2026-08-28T08:02:00+00:00");
+            latch.Begin(103L);
+
+            Stage7SnapshotCallbackResult stale = latch.RecordCallback(
+                102L,
+                1,
+                1,
+                "stale.snap",
+                "stale.tmpsnap",
+                "stale.tmpsnap",
+                true,
+                30L,
+                callbackUtc);
+            Stage7SnapshotCallbackResult current = latch.RecordCallback(
+                103L,
+                7,
+                2,
+                "current.snap",
+                "current.tmpsnap",
+                "current.tmpsnap",
+                true,
+                31L,
+                callbackUtc.AddSeconds(1));
+
+            Assert.That(stale, Is.EqualTo(Stage7SnapshotCallbackResult.Stale));
+            Assert.That(current, Is.EqualTo(Stage7SnapshotCallbackResult.Accepted));
+            Assert.That(latch.TryTake(32L, out Stage7SnapshotCompletion completion), Is.True);
+            Assert.That(completion.RequestId, Is.EqualTo(103L));
+            Assert.That(completion.FinalPath, Is.EqualTo("current.snap"));
+        }
+
+        [Test]
+        public void 失败回调也必须延迟到下一Player循环交付()
+        {
+            var latch = new Stage7SnapshotCompletionLatch();
+            latch.Begin(104L);
+            Assert.That(
+                latch.RecordCallback(
+                    104L,
+                    11,
+                    3,
+                    "memory-after-shutdown.snap",
+                    "memory-after-shutdown.tmpsnap",
+                    string.Empty,
+                    false,
+                    90L,
+                    DateTimeOffset.Parse("2026-08-28T08:03:00+00:00")),
+                Is.EqualTo(Stage7SnapshotCallbackResult.Accepted));
+
+            Assert.That(latch.TryTake(90L, out _), Is.False);
+            Assert.That(latch.TryTake(91L, out Stage7SnapshotCompletion completion), Is.True);
+            Assert.That(completion.Succeeded, Is.False);
+            Assert.That(completion.RequestedPhase, Is.EqualTo(11));
+            Assert.That(completion.RequestedSequence, Is.EqualTo(3));
+            Assert.That(completion.ReportedPath, Is.Empty);
+        }
+
+        [Test]
+        public void Close应幂等清空状态且迟到回调返回Closed()
+        {
+            var latch = new Stage7SnapshotCompletionLatch();
+            latch.Begin(105L);
+            Assert.That(
+                latch.RecordCallback(
+                    105L,
+                    1,
+                    1,
+                    "pending.snap",
+                    "pending.tmpsnap",
+                    "pending.tmpsnap",
+                    true,
+                    120L,
+                    DateTimeOffset.Parse("2026-08-28T08:04:00+00:00")),
+                Is.EqualTo(Stage7SnapshotCallbackResult.Accepted));
+
+            Assert.DoesNotThrow(latch.Close);
+            Assert.DoesNotThrow(latch.Close);
+            Assert.That(latch.TryTake(121L, out Stage7SnapshotCompletion completion), Is.False);
+            Assert.That(completion, Is.Null);
+            Assert.That(
+                latch.RecordCallback(
+                    105L,
+                    1,
+                    1,
+                    "late.snap",
+                    "late.tmpsnap",
+                    "late.tmpsnap",
+                    true,
+                    121L,
+                    DateTimeOffset.Parse("2026-08-28T08:05:00+00:00")),
+                Is.EqualTo(Stage7SnapshotCallbackResult.Closed));
+            Assert.Throws<ObjectDisposedException>(() => latch.Begin(106L));
+        }
+
+        [Test]
         public async Task Jobs服务应独占原生容器并在Reset和Shutdown释放工作()
         {
             using var service = new JobsBurstPerformanceService();
@@ -332,10 +503,10 @@ namespace TGF.Game.Tests.EditMode.Stage7
                 Is.EqualTo("snapshot-progress.json"));
             Assert.That(
                 Stage7PlayerCaptureController.CaptureMetadataSchemaVersion,
-                Is.EqualTo("3"));
+                Is.EqualTo("4"));
             Assert.That(
                 Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
-                Is.EqualTo("3"));
+                Is.EqualTo("4"));
             Assert.That(
                 Stage7PlayerCaptureController.DiagnosticModeReadyLogMarker,
                 Is.EqualTo("[FRAMEWORK_STAGE7_DIAGNOSTIC_MODE_READY]"));

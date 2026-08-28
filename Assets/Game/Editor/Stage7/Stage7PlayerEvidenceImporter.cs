@@ -866,6 +866,15 @@ namespace TGF.Game.Editor.Stage7
                 metadata.shutdownInvocationCount != 1 ||
                 metadata.persistentContainersBeforeShutdown != 3 ||
                 metadata.persistentContainersAfterShutdown != 0 ||
+                metadata.acceptedSnapshotCallbackCount != 3 ||
+                metadata.completedSnapshotFinalizationCount != 3 ||
+                metadata.minimumSnapshotFinalizationPlayerLoopDelay < 1 ||
+                metadata.lastSnapshotCallbackPlayerLoopSequence <= 0L ||
+                metadata.lastSnapshotFinalizationPlayerLoopSequence <=
+                    metadata.lastSnapshotCallbackPlayerLoopSequence ||
+                metadata.lastSnapshotFinalizationPlayerLoopSequence -
+                    metadata.lastSnapshotCallbackPlayerLoopSequence <
+                    metadata.minimumSnapshotFinalizationPlayerLoopDelay ||
                 !IsFinitePositive(metadata.peakSnapshotCompletedRealtimeSeconds) ||
                 !IsFinitePositive(metadata.shutdownCompletedRealtimeSeconds) ||
                 !IsFinitePositive(metadata.afterShutdownSnapshotRequestedRealtimeSeconds) ||
@@ -901,13 +910,17 @@ namespace TGF.Game.Editor.Stage7
                 !TryParseRoundtrip(
                     metadata.afterShutdownSnapshotRequestedUtc,
                     out DateTimeOffset afterShutdownRequested) ||
+                !TryParseRoundtrip(
+                    metadata.lastSnapshotCallbackReceivedUtc,
+                    out DateTimeOffset lastSnapshotCallbackReceived) ||
                 !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset ended) ||
                 peakCompleted <= started ||
                 serviceDisposeCompleted < peakCompleted ||
                 shutdownCompleted < serviceDisposeCompleted ||
                 shutdownCompleted <= peakCompleted ||
                 afterShutdownRequested <= shutdownCompleted ||
-                ended <= afterShutdownRequested)
+                lastSnapshotCallbackReceived <= afterShutdownRequested ||
+                ended <= lastSnapshotCallbackReceived)
             {
                 throw new InvalidOperationException("阶段七 Player 采集元数据的 UTC 审计时间顺序无效。");
             }
@@ -1015,10 +1028,31 @@ namespace TGF.Game.Editor.Stage7
                     progress.serviceDisposeCompletedUtc,
                     metadata.serviceDisposeCompletedUtc,
                     StringComparison.Ordinal) ||
+                !string.Equals(
+                    progress.callbackReceivedUtc,
+                    metadata.lastSnapshotCallbackReceivedUtc,
+                    StringComparison.Ordinal) ||
+                progress.callbackPlayerLoopSequence !=
+                    metadata.lastSnapshotCallbackPlayerLoopSequence ||
+                progress.finalizationPlayerLoopSequence !=
+                    metadata.lastSnapshotFinalizationPlayerLoopSequence ||
+                progress.callbackPlayerLoopSequence <= 0L ||
+                progress.finalizationPlayerLoopSequence <=
+                    progress.callbackPlayerLoopSequence ||
+                progress.deferredPlayerLoopCount !=
+                    progress.finalizationPlayerLoopSequence -
+                    progress.callbackPlayerLoopSequence ||
+                progress.deferredPlayerLoopCount < 1L ||
+                progress.deferredPlayerLoopCount <
+                    metadata.minimumSnapshotFinalizationPlayerLoopDelay ||
                 !TryParseRoundtrip(progress.completedUtc, out DateTimeOffset completed) ||
                 !TryParseRoundtrip(progress.startedUtc, out DateTimeOffset requested) ||
+                !TryParseRoundtrip(
+                    progress.callbackReceivedUtc,
+                    out DateTimeOffset callbackReceived) ||
                 !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset captureEnded) ||
-                completed <= requested ||
+                callbackReceived <= requested ||
+                completed <= callbackReceived ||
                 captureEnded < completed)
             {
                 throw new InvalidOperationException(
@@ -1259,6 +1293,12 @@ namespace TGF.Game.Editor.Stage7
             public int persistentContainersBeforeShutdown;
             public int persistentContainersAfterShutdown;
             public string serviceDisposeCompletedUtc;
+            public int acceptedSnapshotCallbackCount;
+            public int completedSnapshotFinalizationCount;
+            public int minimumSnapshotFinalizationPlayerLoopDelay;
+            public long lastSnapshotCallbackPlayerLoopSequence;
+            public long lastSnapshotFinalizationPlayerLoopSequence;
+            public string lastSnapshotCallbackReceivedUtc;
             public string diagnosticNoShutdownAnchorUtc;
             public int diagnosticNoShutdownAnchorUnityFrame;
             public double diagnosticNoShutdownAnchorRealtimeSeconds;
@@ -1296,6 +1336,10 @@ namespace TGF.Game.Editor.Stage7
             public int persistentContainersBeforeShutdown;
             public int persistentContainersAfterShutdown;
             public string serviceDisposeCompletedUtc;
+            public string callbackReceivedUtc;
+            public long callbackPlayerLoopSequence;
+            public long finalizationPlayerLoopSequence;
+            public long deferredPlayerLoopCount;
             public string diagnosticNoShutdownAnchorUtc;
             public int diagnosticNoShutdownAnchorUnityFrame;
             public double diagnosticNoShutdownAnchorRealtimeSeconds;

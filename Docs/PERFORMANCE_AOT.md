@@ -143,7 +143,10 @@ pwsh -NoProfile -File Tools/Stage7/New-Stage7PerformanceEvidence.ps1 `
    的中位数，以及 `GC.Alloc`。比较回归时保留两个数据集并使用 Compare 视图。
 5. 在 Memory Profiler 至少保存两个 `.snap`：稳态前和负载峰值后。检查泄漏时应再保存执行
    `Shutdown/Dispose` 后的第三个快照；Windows 自动采集闭环强制要求三份快照同目录、固定顺序、
-   路径与内容均唯一，并与最终 `captureId` 和序号 3 的完成进度一致。
+   路径与内容均唯一，并与最终 `captureId` 和序号 3 的完成进度一致。Memory Profiler 完成回调只登记
+   结果；文件晋升与阶段转换必须至少延迟到下一个 PlayerLoop，版本 4 元数据和最终进度会共同证明
+   三次回调、三次最终化及最后一次延迟。这一流程对齐异步完成回调的官方使用范式，不宣称修复 Unity
+   原生快照实现本身。
 6. 把精确读数、设备和构建身份写入目标指标 JSON，并将原始文件放到
    `Artifacts/Stage7/<平台>/raw/`。
 7. 运行严格证据脚本。它校验文件类型、最小文件大小、二进制特征、Memory Profiler 头尾签名、

@@ -282,7 +282,9 @@ Autoconnect Profiler 的运行。它将：
    同一身份的 `0..299` 原始帧索引连续区间，绝不以 `Time.frameCount` 推断 Profiler 帧；
 4. 第 300 个测量帧完成后的下一帧停止二进制 Profiler 并清空日志目标；同时等待日志长度和最后写入
    时间至少跨五帧且持续一秒稳定，并固定其 SHA-256，之后才依次以 `.tmpsnap` 写入峰值、服务
-   Shutdown 后的两份 `.snap`；三份快照都必须由 Memory Profiler 回调确认后原子改名。峰值回调后
+   Shutdown 后的两份 `.snap`；Memory Profiler 完成回调只登记成功结果、回调 UTC 与当前 PlayerLoop
+   序列，不在回调栈内晋升文件或切换阶段。主循环至少进入后续一个 PlayerLoop，才消费该结果、原子
+   晋升 `.tmpsnap` 并完成阶段转换。峰值快照完成最终化后
    至少跨一个完整 PlayerLoop 才释放性能服务；Shutdown 完成后还必须同时跨至少 120 帧与 2.0 秒
    单调真实时间，才请求第三份快照。该防御性冷却不使用阻塞等待、强制 GC、删减 CaptureFlags 或拆分
    Player，避免 Unity 6000.5 原生 MemoryProfiler 在前一回调退场期间发生紧邻请求；请求前若 Player
@@ -294,11 +296,18 @@ Autoconnect Profiler 的运行。它将：
 7. 成功时才写 `[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]` 并退出。
 
 每次进入 Unity 原生快照调用前，Player 都会把本轮 `captureId`、严格递增的 `sequence` 与开始时间
-原子刷新到 `snapshot-progress.json`；回调成功并完成 `.tmpsnap` 原子晋升后才标记 `completed`。
-最终进度与 `capture-metadata.json` 均使用版本 3；两者共同记录峰值完成、服务关闭、第三次
-请求的 UTC、Unity 帧、单调时间、配置阈值与实际沉降量。版本 3 还固定记录采集模式、服务关闭次数、
-关闭前后三个持久 Native 容器计数及 Dispose 完成时间；Unity 导入器和进程外门禁分别复算并拒绝
-缺失、逆序、不足、容器未归零、诊断模式混入或两份文件不一致的证据。
+原子刷新到 `snapshot-progress.json`；回调成功只登记结果，至少到下一个 PlayerLoop 完成
+`.tmpsnap` 原子晋升后才标记 `completed`。这与 Unity 官方 Memory Profiler 的异步完成回调范式保持
+一致，并把回调处理限制为最小登记工作；它是证据链与生命周期隔离措施，不表示已经修复或规避
+Unity 原生 Memory Profiler 的第三快照问题。
+
+最终进度与 `capture-metadata.json` 均使用版本 4；两者共同记录峰值完成、服务关闭、第三次
+请求的 UTC、Unity 帧、单调时间、配置阈值与实际沉降量。版本 4 继续固定记录采集模式、服务关闭次数、
+关闭前后三个持久 Native 容器计数及 Dispose 完成时间，并新增三次回调接受数、三次主循环最终化数、
+所有快照的最小最终化 PlayerLoop 延迟，以及最终快照的回调 UTC、回调序列、最终化序列和延迟差值。
+正式采集必须是 `3/3`，每份快照的最终化至少延迟一个 PlayerLoop；最终进度必须与元数据中的最后一次
+回调时间和序列完全一致。Unity 导入器和进程外门禁分别复算并拒绝缺失、逆序、延迟不足、计数不全、
+容器未归零、诊断模式混入或两份文件不一致的证据。
 进程外编排对单份快照执行 120 秒硬超时：总进程与首次观察后的快照时长均由单调秒表驱动，
 `startedUtc` 只用于审计及首次观察时的已有耗时估算，系统时钟回拨不能延长门限。超时会终止 Player、保留部分文件并写入
 `snapshot-timeout.json` 后失败；最终还必须证明序号 3、采集身份与完成元数据一致，绝不把部分

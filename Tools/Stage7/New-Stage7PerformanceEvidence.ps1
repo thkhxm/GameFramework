@@ -398,6 +398,7 @@ $budgetChecks = [ordered]@{
 
 $targetMetrics = $null
 $cooldownEvidence = $null
+$snapshotFinalizationEvidence = $null
 $artifacts = @()
 if ($TargetPlatform -ne 'Editor') {
     $requiredBudgets = @(
@@ -502,7 +503,7 @@ if ($TargetPlatform -ne 'Editor') {
         $actualRawProfilerItem = Get-Item -LiteralPath $profilerFile
         $actualRawProfilerSha256 =
             (Get-FileHash -LiteralPath $profilerFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ([string]$captureMetadata.schemaVersion -cne '3' -or
+        if ([string]$captureMetadata.schemaVersion -cne '4' -or
             [string]$captureMetadata.captureMode -cne 'production' -or
             [int]$captureMetadata.shutdownInvocationCount -ne 1 -or
             [int]$captureMetadata.persistentContainersBeforeShutdown -ne 3 -or
@@ -514,7 +515,7 @@ if ($TargetPlatform -ne 'Editor') {
             $recordedRawProfilerSha256 -cnotmatch '^[0-9a-f]{64}$' -or
             $actualRawProfilerSha256 -cne $recordedRawProfilerSha256 -or
             -not [string]::IsNullOrWhiteSpace([string]$captureMetadata.failure) -or
-            [string]$snapshotProgress.schemaVersion -cne '3' -or
+            [string]$snapshotProgress.schemaVersion -cne '4' -or
             [string]$snapshotProgress.captureId -cne $captureId -or
             [string]$snapshotProgress.captureMode -cne 'production' -or
             [int]$snapshotProgress.shutdownInvocationCount -ne 1 -or
@@ -529,6 +530,10 @@ if ($TargetPlatform -ne 'Editor') {
             [string]::IsNullOrWhiteSpace([string]$snapshotProgress.completedUtc)) {
             throw 'Windows Player 采集元数据与最终三快照进度没有形成同一轮成功闭包。'
         }
+        $snapshotFinalizationEvidence = Assert-Stage7SnapshotFinalizationEvidence `
+            -Metadata $captureMetadata `
+            -Progress $snapshotProgress `
+            -CaptureMode 'production'
         $cooldownEvidence = Assert-Stage7CaptureCooldownEvidence `
             -Metadata $captureMetadata `
             -Progress $snapshotProgress
@@ -701,6 +706,9 @@ if ($TargetPlatform -ne 'Editor') {
     }
     if ($null -ne $cooldownEvidence) {
         $targetMetrics['cooldownEvidence'] = $cooldownEvidence
+    }
+    if ($null -ne $snapshotFinalizationEvidence) {
+        $targetMetrics['snapshotFinalizationEvidence'] = $snapshotFinalizationEvidence
     }
 }
 elseif (-not [string]::IsNullOrWhiteSpace($MetricsPath) -or

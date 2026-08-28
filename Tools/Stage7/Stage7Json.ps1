@@ -55,6 +55,121 @@ function Get-Stage7RequiredProperty {
     return $property.Value
 }
 
+function Assert-Stage7SnapshotFinalizationEvidence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]$Metadata,
+        [Parameter(Mandatory = $true)]$Progress,
+        [Parameter(Mandatory = $true)][string]$CaptureMode
+    )
+
+    $expectedSnapshotCount = switch -CaseSensitive ($CaptureMode) {
+        'production' { 3; break }
+        'production-baseline' { 3; break }
+        'three-no-shutdown' { 3; break }
+        'single-after-shutdown' { 1; break }
+        default {
+            throw "阶段7快照回调收尾证据不支持采集模式：$CaptureMode。"
+        }
+    }
+
+    $metadataSchema = [string](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'schemaVersion' -Description '阶段7采集元数据')
+    $progressSchema = [string](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'schemaVersion' -Description '阶段7快照进度')
+    $metadataCaptureId = [string](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'captureId' -Description '阶段7采集元数据')
+    $progressCaptureId = [string](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'captureId' -Description '阶段7快照进度')
+    if ($metadataSchema -cne '4' -or
+        $progressSchema -cne '4' -or
+        [string](Get-Stage7RequiredProperty `
+            -Value $Metadata -Name 'captureMode' -Description '阶段7采集元数据') -cne $CaptureMode -or
+        [string](Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'captureMode' -Description '阶段7快照进度') -cne $CaptureMode -or
+        [string]::IsNullOrWhiteSpace($metadataCaptureId) -or
+        $progressCaptureId -cne $metadataCaptureId -or
+        [string](Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'state' -Description '阶段7快照进度') -cne 'completed' -or
+        [int](Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'sequence' -Description '阶段7快照进度') -ne $expectedSnapshotCount -or
+        [string](Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'snapshot' -Description '阶段7快照进度') -cne
+            'memory-after-shutdown.snap') {
+        throw '阶段7快照回调收尾证据的版本、模式、身份或最终快照状态无效。'
+    }
+
+    $acceptedCallbackCount = [int](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'acceptedSnapshotCallbackCount' -Description '阶段7采集元数据')
+    $completedFinalizationCount = [int](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'completedSnapshotFinalizationCount' -Description '阶段7采集元数据')
+    $minimumFinalizationDelay = [long](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'minimumSnapshotFinalizationPlayerLoopDelay' -Description '阶段7采集元数据')
+    $lastCallbackSequence = [long](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'lastSnapshotCallbackPlayerLoopSequence' -Description '阶段7采集元数据')
+    $lastFinalizationSequence = [long](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'lastSnapshotFinalizationPlayerLoopSequence' -Description '阶段7采集元数据')
+    $progressCallbackSequence = [long](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'callbackPlayerLoopSequence' -Description '阶段7快照进度')
+    $progressFinalizationSequence = [long](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'finalizationPlayerLoopSequence' -Description '阶段7快照进度')
+    $deferredLoopCount = [long](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'deferredPlayerLoopCount' -Description '阶段7快照进度')
+    if ($acceptedCallbackCount -ne $expectedSnapshotCount -or
+        $completedFinalizationCount -ne $expectedSnapshotCount -or
+        $minimumFinalizationDelay -lt 1L -or
+        $lastCallbackSequence -le 0L -or
+        $lastFinalizationSequence -le $lastCallbackSequence -or
+        $progressCallbackSequence -ne $lastCallbackSequence -or
+        $progressFinalizationSequence -ne $lastFinalizationSequence -or
+        $progressFinalizationSequence -le $progressCallbackSequence -or
+        $deferredLoopCount -ne ($progressFinalizationSequence - $progressCallbackSequence) -or
+        $deferredLoopCount -lt 1L -or
+        $deferredLoopCount -lt $minimumFinalizationDelay) {
+        throw '阶段7快照回调必须按模式完整接收，并至少延后一轮 PlayerLoop 才能完成主线程收尾。'
+    }
+
+    $metadataCallbackUtcText = [string](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'lastSnapshotCallbackReceivedUtc' -Description '阶段7采集元数据')
+    $progressCallbackUtcText = [string](Get-Stage7RequiredProperty `
+        -Value $Progress -Name 'callbackReceivedUtc' -Description '阶段7快照进度')
+    if ([string]::IsNullOrWhiteSpace($metadataCallbackUtcText) -or
+        $progressCallbackUtcText -cne $metadataCallbackUtcText) {
+        throw '阶段7最终快照回调 UTC 在元数据与进度证据中不一致。'
+    }
+
+    $callbackUtc = ConvertTo-Stage7DateTimeOffset `
+        -Value $progressCallbackUtcText `
+        -Description '阶段7最终快照回调接收时间'
+    $startedUtc = ConvertTo-Stage7DateTimeOffset `
+        -Value (Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'startedUtc' -Description '阶段7快照进度') `
+        -Description '阶段7最终快照开始时间'
+    $completedUtc = ConvertTo-Stage7DateTimeOffset `
+        -Value (Get-Stage7RequiredProperty `
+            -Value $Progress -Name 'completedUtc' -Description '阶段7快照进度') `
+        -Description '阶段7最终快照收尾完成时间'
+    $captureEndedUtc = ConvertTo-Stage7DateTimeOffset `
+        -Value (Get-Stage7RequiredProperty `
+            -Value $Metadata -Name 'captureEndedUtc' -Description '阶段7采集元数据') `
+        -Description '阶段7采集结束时间'
+    if ($callbackUtc -le $startedUtc -or
+        $completedUtc -le $callbackUtc -or
+        $captureEndedUtc -lt $completedUtc) {
+        throw '阶段7最终快照请求、回调与主线程收尾的 UTC 审计顺序无效。'
+    }
+
+    return [pscustomobject][ordered]@{
+        captureId = $metadataCaptureId
+        expectedSnapshotCount = $expectedSnapshotCount
+        acceptedSnapshotCallbackCount = $acceptedCallbackCount
+        completedSnapshotFinalizationCount = $completedFinalizationCount
+        minimumSnapshotFinalizationPlayerLoopDelay = $minimumFinalizationDelay
+        finalDeferredPlayerLoopCount = $deferredLoopCount
+        finalCallbackReceivedUtc = $callbackUtc.ToUniversalTime().ToString('O')
+    }
+}
+
 function Assert-Stage7CaptureCooldownEvidence {
     [CmdletBinding()]
     param(
@@ -75,8 +190,8 @@ function Assert-Stage7CaptureCooldownEvidence {
         -Value $Progress -Name 'captureId' -Description '阶段7快照进度')
     $captureMode = [string](Get-Stage7RequiredProperty `
         -Value $Metadata -Name 'captureMode' -Description '阶段7采集元数据')
-    if ($metadataSchema -cne '3' -or
-        $progressSchema -cne '3' -or
+    if ($metadataSchema -cne '4' -or
+        $progressSchema -cne '4' -or
         $captureMode -cne 'production' -or
         [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'shutdownInvocationCount' -Description '阶段7采集元数据') -ne 1 -or
         [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'persistentContainersBeforeShutdown' -Description '阶段7采集元数据') -ne 3 -or
@@ -94,6 +209,11 @@ function Assert-Stage7CaptureCooldownEvidence {
         [string](Get-Stage7RequiredProperty -Value $Progress -Name 'state' -Description '阶段7快照进度') -cne 'completed') {
         throw '阶段7采集元数据与最终快照进度的版本、身份或最终状态无效。'
     }
+
+    $finalizationEvidence = Assert-Stage7SnapshotFinalizationEvidence `
+        -Metadata $Metadata `
+        -Progress $Progress `
+        -CaptureMode $captureMode
 
     $requiredExactFields = [ordered]@{
         configuredAfterPeakSettleFrames = $expectedPeakFrames
@@ -235,5 +355,6 @@ function Assert-Stage7CaptureCooldownEvidence {
         afterShutdownSettleFrames = $actualFrames
         afterShutdownSettleSeconds = $actualSeconds
         finalSnapshotCompletedUtc = $progressCompletedUtc.ToUniversalTime().ToString('O')
+        finalDeferredPlayerLoopCount = $finalizationEvidence.finalDeferredPlayerLoopCount
     }
 }
