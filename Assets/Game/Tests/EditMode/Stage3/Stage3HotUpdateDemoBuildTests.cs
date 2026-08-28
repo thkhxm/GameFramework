@@ -90,5 +90,133 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.That(source, Does.Contain("notificationPushHandler?.Dispose"));
             Assert.That(source, Does.Contain(behaviorVersion));
         }
+
+        [Test]
+        public void DataV2续建入口不得重新生成或构建Player()
+        {
+            var source = ReadProjectFile(
+                "Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs");
+            var resumeBlock = SliceBetween(
+                source,
+                "public static void ResumeDataV2Build()",
+                "public static Stage3HotUpdateDemoRequirements CreateRequirements()");
+
+            Assert.That(resumeBlock, Does.Contain("ValidateResumePrerequisites("));
+            Assert.That(resumeBlock, Does.Contain("BuildRemoteDataVariant("));
+            Assert.That(resumeBlock, Does.Not.Contain("BuildPlayerOnce("));
+            Assert.That(resumeBlock, Does.Not.Contain("Stage3HybridClrGate.GenerateAll("));
+            Assert.That(resumeBlock, Does.Not.Contain("CompileVariant("));
+            Assert.That(resumeBlock, Does.Not.Contain("ResetDirectory(demoRoot"));
+        }
+
+        [Test]
+        public void DataV2临时资源Id必须在Config与Content构建前刷新并恢复()
+        {
+            var source = ReadProjectFile(
+                "Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs");
+            var buildBlock = SliceBetween(
+                source,
+                "private static RemoteDataVariantEvidence BuildRemoteDataVariant(",
+                "private static string WriteDemoBuildEvidence(");
+            var scopeBlock = SliceBetween(
+                source,
+                "private sealed class RemoteDataVariantAssetScope",
+                "private sealed class FileSnapshot");
+
+            var applyIndex = buildBlock.IndexOf("scope.Apply();", StringComparison.Ordinal);
+            var configIndex = buildBlock.IndexOf(
+                "ResourcePackageId.Config,",
+                applyIndex,
+                StringComparison.Ordinal);
+            var contentIndex = buildBlock.IndexOf(
+                "ResourcePackageId.Content,",
+                configIndex + 1,
+                StringComparison.Ordinal);
+
+            Assert.That(applyIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(configIndex, Is.GreaterThan(applyIndex));
+            Assert.That(contentIndex, Is.GreaterThan(configIndex));
+            Assert.That(
+                scopeBlock,
+                Does.Contain("Stage3ResourceIdGenerator.OutputFilePath"));
+            Assert.That(
+                scopeBlock,
+                Does.Contain("Stage3ResourceIdGenerator.Generate();"));
+            Assert.That(
+                scopeBlock,
+                Does.Contain("Stage3ResourceIdGenerator.ValidateGeneratedSource();"));
+        }
+
+        [Test]
+        public void PowerShell续建必须先核对固定交接身份再调用Unity()
+        {
+            var script = ReadProjectFile("Tools/HybridCLR/Invoke-HotUpdateDemo.ps1");
+            var preflightIndex = script.IndexOf(
+                "Assert-ResumeBaseline",
+                StringComparison.Ordinal);
+            var executeIndex = script.IndexOf(
+                "TGF.Game.Editor.Stage3.Stage3HotUpdateDemoBuilder.ResumeDataV2Build",
+                StringComparison.Ordinal);
+
+            Assert.That(script, Does.Contain("[switch]$ResumeDataV2Only"));
+            Assert.That(script, Does.Contain("2e959fdeb298546e0f451a6fe884a9bf61fa23a7"));
+            Assert.That(script, Does.Contain("6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492"));
+            Assert.That(script, Does.Contain("bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99"));
+            Assert.That(script, Does.Contain("1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117"));
+            Assert.That(preflightIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(executeIndex, Is.GreaterThan(preflightIndex));
+        }
+
+        [Test]
+        public void DataV2续建完成后必须继续进入既有SkipBuild严格验证链()
+        {
+            var script = ReadProjectFile("Tools/HybridCLR/Invoke-HotUpdateDemo.ps1");
+            var resumeReadyIndex = script.LastIndexOf(
+                "[STAGE3_DEMO_DATA_V2_RESUME_READY]",
+                StringComparison.Ordinal);
+            var recordIndex = script.IndexOf(
+                "ConvertFrom-KeyValueEvidence -Path (Join-Path $demoRoot 'demo-build.txt')",
+                StringComparison.Ordinal);
+            var dataLayoutIndex = script.IndexOf(
+                "Assert-RemoteLayout -Root $remoteDataV2 -DataV2",
+                recordIndex,
+                StringComparison.Ordinal);
+            var resumeReturnIndex = script.IndexOf(
+                "if ($ResumeDataV2Only) {",
+                dataLayoutIndex,
+                StringComparison.Ordinal);
+
+            Assert.That(script, Does.Contain("if ($ResumeDataV2Only -and $SkipBuild)"));
+            Assert.That(recordIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(dataLayoutIndex, Is.GreaterThan(recordIndex));
+            Assert.That(resumeReturnIndex, Is.GreaterThan(dataLayoutIndex));
+            Assert.That(resumeReadyIndex, Is.GreaterThan(resumeReturnIndex));
+            Assert.That(
+                script,
+                Does.Contain("data-v2 三轮运行清理失败"));
+            Assert.That(
+                script,
+                Does.Contain("$runtimeCache = Join-Path $playerDirectory \"$($playerName)_Data\\yoo\""));
+            Assert.That(
+                script,
+                Does.Not.Contain("Reset-Directory -Path $evidenceRoot -AllowedRoot $logsRoot"));
+        }
+
+        private static string ReadProjectFile(string relativePath)
+        {
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var path = Path.Combine(projectRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            Assert.That(File.Exists(path), Is.True, $"缺少合同源文件：{path}。");
+            return File.ReadAllText(path);
+        }
+
+        private static string SliceBetween(string source, string start, string end)
+        {
+            var startIndex = source.IndexOf(start, StringComparison.Ordinal);
+            Assert.That(startIndex, Is.GreaterThanOrEqualTo(0), $"缺少合同起点：{start}。");
+            var endIndex = source.IndexOf(end, startIndex + start.Length, StringComparison.Ordinal);
+            Assert.That(endIndex, Is.GreaterThan(startIndex), $"缺少合同终点：{end}。");
+            return source.Substring(startIndex, endIndex - startIndex);
+        }
     }
 }

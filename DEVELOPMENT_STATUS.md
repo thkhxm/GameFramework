@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T20:53:35+08:00
-任务结果：**Stage 9 Windows 发布链证据闭环未完成待续；A1 下 AC-1 至 AC-3 已验证，AC-4 在唯一 Player 构建后的 data-v2 准备阶段真实阻塞**
+更新时间：2026-08-28T21:47:57+08:00
+任务结果：**Stage 9 Windows 发布链证据闭环未完成待续；A1 下 AC-1 至 AC-3 已验证，AC-4 的 data-v2 续建缺陷已修复，但同一 Player 运行时拒绝新 ConfigPackage 清单并完成事务回滚，AC-4 仍未通过且必须持续接力**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + Stage 9 Windows 发布链证据闭环 + A0 + Stage 9`。
+- 当前唯一 `TaskKey`：`Framework + AC-4 data-v2 续建闭环 + A0 + Stage 9`。
 - 当前任务等级为 `C2`；只闭合 Windows 所需的 Stage 9 发布链证据，不代表整个 Framework 完成。
-- 启动基线为已验证提交 `6b502becee6ac3b03eac12caca9d5d07e2cd065e`。
+- 本独立接力启动基线为中文检查点 `2e959fdeb298546e0f451a6fe884a9bf61fa23a7`；唯一 Player 内嵌源码绑定仍为 `05eb1ef07443bc43670a773b4f14c3cd6679fada`。
 
 ## 2. 冻结验收合同 A1
 
@@ -18,7 +18,7 @@
 | `AC-1` | 已验证 | 已从项目清单、锁文件和官方来源核对 Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；未调用本机不安全的 Git LFS `3.6.0`，仓库外便携 Git LFS `3.7.1` 的官方 ZIP 哈希、123/123 对象水合与 fsck 已通过，NuGet 精确恢复和 HybridCLR 本地 libil2cpp Installer 均一次通过。 |
 | `AC-2` | 已验证 | Windows HybridCLR Generate All、六包 YooAsset SBP 和发布相容校验均通过；两次生成的 `BuildManifest.json` 字节一致，文件 SHA-256 为 `76ddf3de8e85da0857086547e8e4615d8427f5d0980656a67e150127dd75d0d1`，内部摘要为 `5a7ad78aee7edb54bdb9e8b0c684e88688552bad274fc136f4059e492dfebf7e`，并绑定 `development-windows`、`Windows64`、`stage9-windows-4c6a2a87` 与源码提交 `4c6a2a87d252a27828baf00881f1268bbdf1ae73`；事务恢复 118 个受跟踪变化后工作树干净，冻结字体未被写入。 |
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
-| `AC-4` | 阻塞 | 唯一专用 Host IL2CPP Player 已构建一次，v1 与仅替换 CodePackage 的 v2 远端目录已生成；随后 data-v2 临时配置阶段被既有强类型资源 ID 过期门禁拒绝。ConfigPackage/ContentPackage 的 data-v2、三次同 EXE 运行、HTTP 请求、摘要、绑定和回滚正负门禁均未执行或未形成，不能宣称通过。重新构建会违反单 Player 合同，现有 `-SkipBuild` 又只接受完整产物；修复需要扩大到当前未获归属的 Stage3 构建器与可验证续建路径。 |
+| `AC-4` | 未通过待续 | 既有强类型资源 ID 过期缺陷已在 Stage3 构建器内最小修复，data-v2 ConfigPackage/ContentPackage 已在不重建 Player 的续建入口中生成；同一 EXE 的 v1、v2 代码行为真实通过，data-v2 的 Config/Content HTTP 请求也已命中。但运行时以“ConfigPackage 清单结构无效或清单版本不受支持”拒绝发布并回滚到 v1 基线，未形成 `data-v2-binding.txt` 与 `summary.txt`。唯一 `-SkipBuild` 预算已消耗，不能宣称 AC-4 通过；仓库内根因由唯一后继任务持续处理。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
 | `AC-6` | 阻塞 | Development 统一归档合同硬要求本轮 Stage 7 证据，而本任务明确禁止重跑 Stage 7 或从其他工作区复制产物；Release 归档同时受 `AC-5` 上游真实材料阻塞。未生成任何 Development/Release 正式归档，也未删除、替换或降级原归档与回滚验收项。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告本 TaskKey 完成。 |
@@ -50,7 +50,7 @@
 ### 允许写入
 
 - 单一状态源：`DEVELOPMENT_STATUS.md`。
-- 仅在可复现的 Stage 9 Windows 直接缺陷需要修复时：`Tools/Build/`、`Tools/CI/`、`Assets/Game/Editor/Build/`、`Assets/Game/Tests/EditMode/Stage9/` 及对应 `BUILD.md`；任何实质范围变化必须先停止并变更合同。
+- 本独立接力仅获授权修改 `Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs`、该构建器的直接 `Assets/Game/Tests/EditMode/Stage3/Stage3HotUpdateDemoBuildTests.cs`、确有必要的 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 与本状态源；其他源码、测试、工具和文档均不在归属内。
 - 本轮可重现、被 Git 忽略的工件：`Builds/`、`Bundles/`、`Artifacts/`、`Logs/`、`Assets/StreamingAssets/yoo/`。
 - 构建期间变化的受跟踪生成物只能由既有事务机制临时拥有，并必须按原始字节与 SHA-256 恢复；不得作为本任务实现提交。
 
@@ -69,17 +69,19 @@
 
 ## 5. 验证预算与停止条件
 
+- 本接力禁止调用 `BuildPlayerOnce` 或任何非 `-SkipBuild` 全链；原始 `build.log` 中 `[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]` 必须始终恰好一次。一次 data-v2 续建和一次 `-SkipBuild` 三轮运行预算均已消耗，不再重跑。
+- Stage3 直接合同测试只允许既有 8 条 fixture；最终已用同一个直接 Unity Editor `Start-Process -Wait` 路径得到 8/8，不再发明测试包装或运行统一 CI。
 - Git LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装各执行一次正式环境准备；失败后只按新证据做受影响复验。
 - Development 与 Release Windows 各最多执行一次正式完整生成/构建；局部失败修复后只重跑原失败项和直接受影响边界。
 - 顶层 Windows 完整质量门只在变更冻结、证据准备收口时执行一次；Stage 7 历史证据直接沿用其已收口结论，不执行其采集、矩阵或 Player 流程。
 - 同一根因只允许原始失败和两次有效修复复验；第三次仍失败即停止叠加修复并交接。
 - 外部服务、凭据或授权资产经环境配置核对和一次确认性验证后仍不可用，立即记录真实阻塞，不构造更多替代机制。
 - 单任务累计活跃执行上限 4 小时；每 90 分钟运行治理检查点；上下文压缩上限 2 次。
-- 直接子代理预算 3/3，全部只读且不得派生；不再创建其他子代理。
+- 本接力直接子代理已使用 2/3，均只读且未派生；收口阶段不再创建其他子代理。
 
 ## 6. 启动现场与已知事实
 
-- 当前 worktree：`C:\Users\Administrator\.codex\worktrees\7845\Framework`，detached HEAD `05eb1ef07443bc43670a773b4f14c3cd6679fada`。
+- 当前唯一 worktree：`C:\Users\Administrator\.codex\worktrees\7845\Framework`，本接力启动时 detached HEAD 为 `2e959fdeb298546e0f451a6fe884a9bf61fa23a7`；不得在 Codex 默认 cwd 或其他 worktree 读写、恢复、构建或测试。
 - 本接力启动时仅出现冻结字体的 LFS 归一化假阳性；其长度、working raw、原 HEAD、index 与目标提交 blob 均精确符合冻结值。进程级禁用 LFS filter 切换后，HEAD 与工作树闸门通过，字体原字节未改变。
 - 当前进程对 `TGF_RESOURCE_PRIMARY_URL`、`TGF_RESOURCE_FALLBACK_URL`、`TGF_SERVER_ENDPOINT`、`TGF_WINDOWS_SIGN_HOOK_PATH`、`TGF_WINDOWS_CERTIFICATE_SHA256` 和 `TGF_WINDOWS_TIMESTAMP_URL` 的只读核对均为未配置；`AC-5` 和 Release 归档已记录真实阻塞。
 - 统一 `development-windows` 完整 CI 会硬绑定本轮 Stage 7 采集和当前 Stage 7 归档工件。本任务不得调用该完整模式伪造成功，只使用仓库既有窄入口形成 Windows Stage 9 证据。
@@ -133,25 +135,37 @@
 
 ### AC-4 独立接力冻结合同与 Python 安全勘误
 
-- 本接力继续使用唯一 `TaskKey`：`Framework + Stage 9 Windows 发布链证据闭环 + A0 + Stage 9`；单一可交付结果仅为 `AC-4`。完成边界是：同一专用 Windows64 IL2CPP Host Player 只构建一次，v1/v2 代码行为与 data-v2 配置/普通资源均由该同一 EXE 真实切换，三份绑定、内嵌清单、当前 EXE、构建记录和最终摘要的 SHA-256/HEAD 身份一致，本轮 loopback HTTP 请求日志覆盖 CodePackage 以及切换前后的 ConfigPackage/ContentPackage，既有资源回滚正负门禁通过。
+- 本接力继续使用唯一 `TaskKey`：`Framework + AC-4 data-v2 续建闭环 + A0 + Stage 9`；单一可交付结果仅为 `AC-4`。完成边界是：同一专用 Windows64 IL2CPP Host Player 只构建一次，v1/v2 代码行为与 data-v2 配置/普通资源均由该同一 EXE 真实切换，三份绑定、内嵌清单、当前 EXE、构建记录和最终摘要的 SHA-256/HEAD 身份一致，本轮 loopback HTTP 请求日志覆盖 CodePackage 以及切换前后的 ConfigPackage/ContentPackage，既有资源回滚正负门禁通过。
 - 明确非目标：不重建 Development 正式 Player，不运行或修改 Stage 7，不增加等待或重试，不进入 Release、签名、归档、最终 Windows 质量门、Android、WebGL、iOS、Entities、依赖升级或架构重构；本地 HTTP 夹具只证明 Development 演示合同，不解除 `AC-5`。
-- 文件归属：只允许提交 `DEVELOPMENT_STATUS.md`；`Builds/Stage3HotUpdateDemo`、`Logs/Stage3Validation/HotUpdateDemo`、`Artifacts/CITransactions` 及 Unity 既有忽略目录仅作为本轮可重现证据。演示执行前必须建立受跟踪文件事务，并精确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`；事务只能恢复非排除项的原始字节，字体只审计不写入。未出现可复现 AC-4 直接缺陷时不修改代码、测试、BUILD 或依赖文件。
-- 验证预算：本 worktree 的便携 Git LFS 水合、NuGet `-RestoreOnly` 与 HybridCLR 本地 libil2cpp Installer 各一次；正式演示首次仅一次且禁止 `-SkipBuild`。若单个 Player 已成功构建后仅运行阶段失败，只能在同一 HEAD、同一端口、同一完整产物与新证据均成立时按文档用 `-SkipBuild` 做一次受影响复验，绝不再次构建 Player。完成后只运行事务自测、严格演示证据复核和与回滚直接相关的既有窄测试，不运行统一 CI 或顶层完整质量门。
+- 文件归属：本接力只允许提交 `Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs`、其直接 Stage3 EditMode 合同测试、必要的 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 与 `DEVELOPMENT_STATUS.md`；`Builds/Stage3HotUpdateDemo`、`Logs/Stage3Validation/HotUpdateDemo`、`Artifacts/Stage9` 及 Unity 既有忽略目录仅作为本轮证据。演示执行前必须建立受跟踪文件事务，并精确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`；事务只能恢复非排除项的原始字节，字体只审计不写入。
+- 验证预算：只先运行既有 8 条 Stage3 fixture，再执行一次只构建 ConfigPackage/ContentPackage 的 data-v2 续建与一次 `-SkipBuild` 三轮运行；两项正式执行预算现均已消耗。不得重建 Player、重跑运行、运行统一 CI 或顶层完整质量门。
 - 停止条件：官方工具版本、下载摘要或接入方式无法核验；环境恢复任一正式尝试在新证据下仍无法闭环；字体长度/raw/HEAD/index 任一漂移；事务恢复失败或出现本任务归属外状态项；演示需要第二次 Player 构建、Stage 7、其他工作区产物、Production 替代证据、代码范围扩大或新增权限；同一根因达到原始失败加两次有效复验；累计活跃执行达到 4 小时、第二次上下文压缩或 90 分钟检查点无法安全继续。
 - Python 安全勘误：官方 [Python 3.13.15 发布页](https://www.python.org/downloads/release/python-31315/)确认它是 2026-08-05 发布的当前 3.13 维护版本，官方[版本支持表](https://devguide.python.org/versions/)确认 3.13 仍处 bugfix 支持；64 位 Windows embeddable ZIP 的官方 SHA-256 为 `d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf`。本接力只允许把该 ZIP 放入仓库外任务级目录并通过进程 `PATH` 暴露 `python.exe`，不全局安装、不修改系统 Python、仓库依赖或版本锁。官方 [`http.server`](https://docs.python.org/3.13/library/http.server.html) 接口支持 `-m http.server <port> --bind 127.0.0.1 --directory <dir>`，并明确不适合 Production；因此只用于脚本已冻结的 loopback 静态文件夹具。
 
-### AC-4 正式尝试与阻塞证据
+### AC-4 首次正式尝试与原阻塞证据
 
 - 本 worktree 环境恢复均按冻结预算一次完成：便携 Git LFS `3.7.1` ZIP SHA-256 为 `8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`，123/123 精确路径水合与两次对象 fsck 通过且字体零命中；NuGet `-RestoreOnly` 输出 `[NUGET_CLEAN_RESTORE_READY]`；既有 Installer 日志 `Logs/Stage9/Environment/hybridclr-install-ac4.log` 输出 HybridCLR `8.14.1` 完成标记，本地 `libil2cpp/hybridclr` 含 81 个文件。
-- 仓库外 Python `3.13.15` embeddable ZIP 实测 SHA-256 精确等于官方值 `d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf`；`python.exe` 自报 `Python 3.13.15`，文件 SHA-256 为 `85b71d8c6ec1905935f74be0c9869aae198d00e98f39df699ec66f9c5a84cecd`，`http.server --help` 同时确认 `--bind` 与 `--directory`。它尚未进入 Player 运行阶段，不构成任何 HTTP 请求证据。
+- 仓库外 Python `3.13.15` embeddable ZIP 实测 SHA-256 精确等于官方值 `d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf`；`python.exe` 自报 `Python 3.13.15`，文件 SHA-256 为 `85b71d8c6ec1905935f74be0c9869aae198d00e98f39df699ec66f9c5a84cecd`，`http.server --help` 同时确认 `--bind` 与 `--directory`。本接力随后只把它用于 `127.0.0.1:28765` 的静态文件夹具，实际 HTTP 请求证据见续建小节；它不构成 Production 服务证据。
 - 正式演示从 2026-08-28T12:34:29Z 开始，外层事务快照 1237 个受跟踪文件并精确排除冻结字体。Windows Generate All、资源 ID/六包设置、v1 CodePackage 与唯一 Player 构建均通过；构建日志中的 `[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]` 恰好一次。当前 `Builds/Stage3HotUpdateDemo/Player/Framework.exe` 为 667648 字节，SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；整个 Player 目录含 1078 个文件、2750265120 字节，按演示脚本同算法得到目录指纹 `bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99`。
 - Player 内嵌 `Framework_Data/StreamingAssets/tgf/BuildManifest.json` 的文件 SHA-256 为 `1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`，内部 `manifestSha256` 为 `5d57ff99359ee81a75ec85a77984aff6e0891cdbb0b93bfe7951bf6bf2452f6f`，并绑定 `stage3-hotupdate-demo`、`Windows64`、`HostPlayMode`、`http://127.0.0.1:28765` 与源码提交 `05eb1ef07443bc43670a773b4f14c3cd6679fada`。这些哈希仅证明唯一 Player 半成品身份，不等于 AC-4 运行证据。
 - `Remote/v1` 六包均完整生成且版本均为 `stage3-demo-v1`；按脚本同算法，Bootstrap/Code/Config/Content/Localization/Platform 指纹依次为 `6fd144b37dc20d416abfb353f7bf37e20c0942c2039e8c1d1a9c4a9e1d3fbe17`、`0365bcfbf4749928ccfb3cc4e8f5298b610745876e8f0bb3b90672773e3fd678`、`5f729295ce57b257bf13a657921b96b3ac9babf325a9c376af91c92d9adfade2`、`1441e17689ecaa9ae93b1c3733018d828754ccf513805d43ed2f940a67992015`、`ac79d128968bb84ddcddb5ab3405b886cba5fc2842cfae65988d38978d5e5d94`、`fe00a9abc18844a750a9d3e659207aedfbe398a0bd79a08236cba23ce5bbe889`。`Remote/v2` 也有六包，仅 CodePackage 版本为 `stage3-demo-v2` 且指纹变为 `0546a4d8364429301a0a6461eb6c680c2c1b25dc4417708aa677df33c69fc08b`，其余五包与 v1 指纹一致。
 - 进入 data-v2 临时配置后，`Assets/Game/Editor/Stage3/Stage3ResourceIdGenerator.cs:81` 经 `Stage3YooAssetBuildGate.cs:151` 拒绝 `GameResourceIds.Generated.cs` 过期，`Stage3HotUpdateDemoBuilder.cs:214` 抛出异常。`Remote/data-v2` 虽存在六包目录，但六个版本和指纹逐一与 v1 相同，只是尚未替换的复制基线；ConfigPackage/ContentPackage v2 未构建，不能视为完整 data-v2。
-- 失败发生在 Unity 构建器内部、启动 Python 本地服务之前。`demo-build.txt`、`summary.txt`、`v1-binding.txt`、`v2-binding.txt`、`data-v2-binding.txt` 以及三份运行结果均不存在；`[STAGE3_DEMO_BUILD_READY]` 为 0 次。不得把唯一 Player、半成品 v1/v2 目录或本地工具就绪冒充同 Player 热更新通过。
+- 该次失败发生在 Unity 构建器内部、启动 Python 本地服务之前；当时 `demo-build.txt`、`summary.txt`、三份 binding 与三份运行结果均不存在，`[STAGE3_DEMO_BUILD_READY]` 为 0 次。不得把当时的唯一 Player、半成品 v1/v2 目录或本地工具就绪冒充同 Player 热更新通过；后续续建结果见下一小节。
 - 外层事务在失败后恢复 107 个受跟踪变化，审计记录 `restored=true`；`Artifacts/Stage9/AC4/transaction-audit.json` SHA-256 为 `c6ec6abe4afa7b3c06e3f8fa9fd90a1626de7c7a8e0e2b53ede6732b38fa383b`。构建日志 SHA-256 为 `6a46fc5ce91eed48b560652f4eb44ef365403f8573bb1d0345df0fb5833fe7ec`，调用日志 SHA-256 为 `7e12546672e60b9aaa60b93bb6df36c691be10347bd24857e0db0f4bd88a0123`。冻结字体仍为 350200 字节且 raw/HEAD/index 均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；端口 `28765` 无监听，本任务 Unity 进程为 0。
-- 不能直接使用现有 `-SkipBuild`：它要求完整的 `demo-build.txt`、v1/v2/data-v2 与路径/摘要身份，而本轮缺少 data-v2 和构建记录。再次非 `-SkipBuild` 会重置演示根并产生第二个 Player，违反冻结验收与验证预算。根监督任务已确认在本检查点提交后创建唯一独立后继，并只授权 Stage3 直接构建器缺陷、对应窄测试和必要续建入口；当前任务不得先行修改、手工伪造记录或包。
-- 受影响验证已经收口：`pwsh -NoProfile -File Tools/CI/Test-FrameworkTrackedFileTransaction.ps1` 输出 `[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY]`；只读导入既有 `Read-Stage3StrictEvidenceRecord` 与 `Assert-Stage3SamePlayerDemoEvidence` 后，当前调用日志因缺少且不可能恰好包含一次 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]` 被严格门禁拒绝，输出 `[AC4_PARTIAL_EVIDENCE_REJECTED]`；HEAD、唯一 Player SHA、一次构建标记、精确失败调用链、事务恢复 107 项、冻结字体及状态归属复核输出 `[AC4_BLOCKER_EVIDENCE_READY]`。由于运行阶段从未开始且当前 A0 禁止修复构建器，既有回滚正负门禁未运行，不能宣称 AC-4 通过。
+- 当时不能直接使用 `-SkipBuild`：它要求完整的 `demo-build.txt`、v1/v2/data-v2 与路径/摘要身份，而该次尝试缺少 data-v2 和构建记录；再次非 `-SkipBuild` 又会产生第二个 Player。该结论触发了本独立接力对 Stage3 直接构建器缺陷、窄测试和 fail-closed 续建入口的精确授权，不代表当前仍停留在原失败点。
+- 原受影响验证输出 `[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY]`、`[AC4_PARTIAL_EVIDENCE_REJECTED]` 与 `[AC4_BLOCKER_EVIDENCE_READY]`，证明当时运行阶段尚未开始、既有回滚门禁未运行。该历史结论已由下一小节的实际续建与三轮运行尝试推进，但 AC-4 仍须以正向 data-v2 绑定和摘要为准，不能宣称通过。
+
+### AC-4 data-v2 续建、运行与新根因证据
+
+- 本独立接力先以合同测试复现直接缺陷：8 条 Stage3 fixture 中既有 4 条通过、新增 4 条按预期失败。最小实现只在既有构建器加入 fail-closed `ResumeDataV2Build`，复用原验证、临时资源范围、SBP 与记录逻辑；`RemoteDataVariantAssetScope.Apply` 在临时资源生效和同步刷新后调用既有 `Stage3ResourceIdGenerator.Generate()`，再只构建 ConfigPackage/ContentPackage，退出范围时按原字节恢复生成文件并重新验证。续建入口不调用 `BuildPlayerOnce`、`GenerateAll` 或代码变体编译。
+- PowerShell 只在一次性交接入口中核对固定 HEAD、Player/目录/内嵌清单/原日志/事务审计、v1/v2/data-v2 复制基线、受控工具差异、相关进程与端口，再明确调用续建入口；固定交接哈希没有进入产品公共 API。测试启动先后纠正重复 `-batchmode`、自动 `-quit` 与 GUI 未等待问题；PID `22952` 已自然退出并完成 XML/Git/字体核对，最终固定为已知 Unity Editor 的 `Start-Process -Wait`。最终报告 `Artifacts/TestResults/stage3-resume-cleanup-retest.xml` 为 8/8、0 失败、0 跳过，SHA-256 为 `08f0e1e33e7f446fe7ebccb9facce5a89d157a8a5f94101f43f01f973ede35e1`；没有把任何启动失败算作通过，也未运行统一 CI。
+- 一次实际 data-v2 续建成功输出 `[STAGE3_DEMO_DATA_V2_RESUME_READY]`；`resume-build.log` 中 Player 构建标记为 0，原 `build.log` SHA-256 仍为 `6a46fc5ce91eed48b560652f4eb44ef365403f8573bb1d0345df0fb5833fe7ec` 且 Player 成功标记仍恰好一次。data-v2 的 Bootstrap/Code/Localization/Platform 四包与 v1 指纹相同；ConfigPackage、ContentPackage 版本均为 `stage3-demo-data-v2`，指纹分别为 `73d796f8164a142af6dfb0415503dd7c3a8527edd06c46149e609084aee15838`、`5d5c415af6065b84c94257a55855271cb60b25ee60b966d062d0b321a4a5be3f`。`demo-build.txt` SHA-256 为 `f00722d89c4e5829065323e0a50cf8ceda63ac1232292ccd39b6d14e9ae4ebae`，绑定原源码 `05eb1ef...`、续建检查点 `2e959f...` 与当时工具摘要 `7933a2c3dec071371ec8ec2bf266da272cdd231be5546ef86addb5bb619e2f59`。
+- 唯一一次 `-SkipBuild` 使用同一个 `Framework.exe` 完成 v1 与 v2：`v1-result.txt`、`v2-result.txt` 分别以 `[STAGE3_CODE_SWAP_ACCEPTED]` 接受 `hotupdate-code-v1`、`hotupdate-code-v2`，SHA-256 分别为 `97fd5012441325a46d44d2e294463e294a96062ef5e3813f80059a76624e6a6e`、`011cf85924c33438d593e3bb44d02cc802819bf6c09e331d852e652a4b7dfbf9`，两份运行绑定均存在。HTTP 日志随后命中 `ConfigPackage_stage3-demo-data-v2.hash/bytes` 与 `ContentPackage_stage3-demo-data-v2.hash/bytes`，`server.stderr.log` SHA-256 为 `717bee30c16d2a393a31ffd4e3f7d332eccfc67ee85333ddc0ffb0862f86aa25`。
+- data-v2 运行没有通过：`data-v2-result.txt` SHA-256 为 `5d14b3bdfe2d4baf56a1a071d900babd3b01f496b97cd5be7eb071079be44b3c`，标记为 `[STAGE3_REMOTE_CONFIG_CONTENT_UPDATE_REJECTED]`，直接原因是 `InvalidDataException: ConfigPackage 清单结构无效或清单版本不受支持`。运行日志随后明确记录 `ConfigContentTransactionRolledBack`，发布配置保持 `configVersion=1.0.0`、`configContentSha256=0d60097c6ec7117644aea1b9426f45fbc2bd3afa6b0e5747ea7f21a269c1fe66`；`data-v2-player.log` SHA-256 为 `fde24ae81a34c0ab5dba50c8157968991718c3ab29a20d83118716ce36955187`。这证明既有负门禁与事务回滚生效，但不证明 data-v2 正向发布通过。
+- 失败后发现 Player 目录新增 `Framework_Data/yoo` 运行缓存且 `Remote/live` 仍是 data-v2；本接力先证明仅排除该缓存即可精确得到冻结目录指纹，再把失败缓存与 live 快照可恢复地移入 `Artifacts/Stage9/AC4Runtime`，并把 live 恢复为 v1。脚本的既有三轮运行段随后增加任务专用 `try/finally`，成功或失败均恢复 live 并清理本轮运行缓存，现有目录指纹门禁在清理后执行；该补丁仅做合同测试，未重跑三轮运行。
+- 收口只读核对：唯一 EXE SHA-256 仍为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，Player 目录指纹恢复为 `bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99`，内嵌清单文件/内部摘要/源码绑定仍为 `1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`、`5d57ff99359ee81a75ec85a77984aff6e0891cdbb0b93bfe7951bf6bf2452f6f`、`05eb1ef07443bc43670a773b4f14c3cd6679fada`；live 与 v1 指纹相同，端口 `28765`、Unity/Framework/Python 进程均为 0。事务审计仍为 `c6ec6abe4afa7b3c06e3f8fa9fd90a1626de7c7a8e0e2b53ede6732b38fa383b`，冻结字体仍为 350200 字节且 working raw/HEAD/index 均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。
+- `data-v2-binding.txt` 与 `summary.txt` 均不存在，因此严格正向证据门禁应继续拒绝，AC-4 不能改为已验证。失败后脚本清理补丁使当前三文件工具摘要变为 `eda42106834e90b9be83e9180c4361da911664f437ede10c5bcbc8729c79932d`，与历史 `demo-build.txt` 绑定摘要不同；该记录只作为本次真实执行证据，不得手工改写或冒充当前工具可直接复跑的记录。
+- 清单结构不兼容属于仓库内可继续定位的问题，不是需要用户决策的外部阻塞。下一独立任务必须以“定位并修复 data-v2 清单结构兼容根因并完成 AC-4 三轮运行”为唯一 A0，从本接力提交继续；允许范围只按失败调用链的新证据逐步冻结，不得顺带进入 `AC-5`、`AC-6`、`AC-7`，不得重建第二个 Player，未证明根因前不得消费新的正式运行预算。
 
 ## 8. 上一里程碑不可变结论
 
@@ -162,7 +176,7 @@
 ## 9. 治理账本
 
 - 前序安全检查点冻结时间：2026-08-28T20:07:44+08:00；前序任务累计约 41 分钟、上下文压缩 2/2、直接子代理 3/3，均已收口，不在本接力继续运行或修改来源。
-- 本独立接力从完整读取全局规范与长任务协议后重新计时，启动时间约为 2026-08-28T20:09:00+08:00；当前累计活跃执行约 45 分钟，未到累计 90 分钟治理检查点。
-- 本接力上下文压缩 0/2；直接子代理 0/3。剩余工作紧耦合于同一 worktree 与单一构建进程，本接力不创建子代理。
-- 已完成并验证 `AC-1`、`AC-2` 和 `AC-3`；`AC-4` 在唯一 Player 构建后真实阻塞；`AC-5`、`AC-6` 继续保持真实阻塞，`AC-7` 未运行。
-- 唯一下一动作：根监督任务从本检查点创建唯一独立后继任务，并在新的 A0 中只授权 `Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs` 的直接缺陷、对应窄测试与必要的 fail-closed 续建入口；下一任务必须复用并核对上述 HEAD/Player/清单/远端包指纹，在不重建 Player 的前提下完成 data-v2 后继续原 AC-4。当前任务不创建后继，也不得修改这些文件、重新构建 Player或伪造 data-v2/绑定证据。
+- 本独立接力从完整读取全局规范、长任务协议和本状态源后重新计时，启动时间约为 2026-08-28T20:54:00+08:00；截至本状态更新累计活跃执行约 54 分钟，未到累计 90 分钟治理检查点。
+- 本接力上下文压缩 1/2；直接子代理 2/3，分别只读核对交接基线与失败调用链，均未派生且已结束。当前收口不再创建子代理。
+- 已完成并验证 `AC-1`、`AC-2` 和 `AC-3`；AC-4 的原强类型资源 ID 过期缺陷已修复并完成 data-v2 续建，但运行时清单结构兼容根因尚未修复，故 `AC-4` 仍未完成；`AC-5`、`AC-6` 的真实阻塞原样保留，`AC-7` 未运行，Stage 9 与 Framework 均不得宣称完成。
+- 本接力只在上述四个获授权文件形成中文提交并恢复干净工作区。提交后只创建一个独立后继任务，从该提交继续，以“定位并修复 data-v2 清单结构兼容根因并完成 AC-4 三轮运行”为唯一 A0；后继不得顺带进入 `AC-5`、`AC-6`、`AC-7`，也不得读取旧会话全文或回到本任务堆积上下文。

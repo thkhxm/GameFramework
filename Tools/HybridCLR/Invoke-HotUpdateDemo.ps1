@@ -8,7 +8,8 @@ param(
     [int]$BuildTimeoutSeconds = 7200,
     [ValidateRange(30, 600)]
     [int]$PlayerTimeoutSeconds = 180,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$ResumeDataV2Only
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,14 @@ $demoConfigDataVersionV2 = '1.0.1'
 $demoConfigMinimumClientVersionV2 = '1.0.0'
 $demoStarterItemCountV2 = 20
 $demoContentMarkerV2 = '阶段三 ContentPackage 远端更新标记 v2。'
+$resumeCheckpointRevision = '2e959fdeb298546e0f451a6fe884a9bf61fa23a7'
+$resumePlayerSourceRevision = '05eb1ef07443bc43670a773b4f14c3cd6679fada'
+$resumePlayerSha256 = '6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492'
+$resumePlayerDirectorySha256 = 'bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99'
+$resumeManifestFileSha256 = '1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117'
+$resumeManifestSha256 = '5d57ff99359ee81a75ec85a77984aff6e0891cdbb0b93bfe7951bf6bf2452f6f'
+$resumeBuildLogSha256 = '6a46fc5ce91eed48b560652f4eb44ef365403f8573bb1d0345df0fb5833fe7ec'
+$resumeTransactionAuditSha256 = 'c6ec6abe4afa7b3c06e3f8fa9fd90a1626de7c7a8e0e2b53ede6732b38fa383b'
 $packageNames = @(
     'BootstrapPackage',
     'CodePackage',
@@ -30,6 +39,15 @@ $packageNames = @(
     'ContentPackage',
     'PlatformPackage'
 )
+$resumeV1Fingerprints = @{
+    BootstrapPackage = '6fd144b37dc20d416abfb353f7bf37e20c0942c2039e8c1d1a9c4a9e1d3fbe17'
+    CodePackage = '0365bcfbf4749928ccfb3cc4e8f5298b610745876e8f0bb3b90672773e3fd678'
+    ConfigPackage = '5f729295ce57b257bf13a657921b96b3ac9babf325a9c376af91c92d9adfade2'
+    LocalizationPackage = 'ac79d128968bb84ddcddb5ab3405b886cba5fc2842cfae65988d38978d5e5d94'
+    ContentPackage = '1441e17689ecaa9ae93b1c3733018d828754ccf513805d43ed2f940a67992015'
+    PlatformPackage = 'fe00a9abc18844a750a9d3e659207aedfbe398a0bd79a08236cba23ce5bbe889'
+}
+$resumeV2CodeFingerprint = '0546a4d8364429301a0a6461eb6c680c2c1b25dc4417708aa677df33c69fc08b'
 
 function Resolve-ChildPath {
     param([string]$Path, [string]$AllowedRoot)
@@ -211,6 +229,195 @@ function Assert-OnlyConfigAndContentPackagesChanged {
             throw "配置与普通资源远端变体不允许修改 $packageName。"
         }
     }
+}
+
+function Assert-FileSha256 {
+    param([string]$Path, [string]$Expected, [string]$Label)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "$Label 不存在：$Path"
+    }
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -cne $Expected) {
+        throw "$Label SHA-256 不匹配：期望 $Expected，实际 $actual"
+    }
+}
+
+function Get-ResumeToolingSha256 {
+    param([string]$ProjectRoot)
+
+    $relativePaths = @(
+        'Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs',
+        'Assets/Game/Tests/EditMode/Stage3/Stage3HotUpdateDemoBuildTests.cs',
+        'Tools/HybridCLR/Invoke-HotUpdateDemo.ps1'
+    )
+    $lines = foreach ($relativePath in $relativePaths) {
+        $path = Join-Path $ProjectRoot $relativePath
+        $item = Get-Item -LiteralPath $path
+        $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$relativePath|$($item.Length)|$hash"
+    }
+    $content = (($lines -join [Environment]::NewLine) + [Environment]::NewLine)
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        return ([BitConverter]::ToString(
+            $sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($content))
+        )).Replace('-', '').ToLowerInvariant()
+    }
+    finally {
+        $sha256.Dispose()
+    }
+}
+
+function Assert-ResumeOwnedChanges {
+    param([string]$ProjectRoot)
+
+    $allowed = @(
+        'Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs',
+        'Assets/Game/Tests/EditMode/Stage3/Stage3HotUpdateDemoBuildTests.cs',
+        'Tools/HybridCLR/Invoke-HotUpdateDemo.ps1',
+        'DEVELOPMENT_STATUS.md'
+    )
+    $changed = @(& git -C $ProjectRoot diff --name-only $resumePlayerSourceRevision --)
+    if ($LASTEXITCODE -ne 0) {
+        throw '无法核对续建相对 Player 源码提交的受控差异。'
+    }
+    $untracked = @(& git -C $ProjectRoot ls-files --others --exclude-standard)
+    if ($LASTEXITCODE -ne 0) {
+        throw '无法核对续建工作树的未跟踪文件。'
+    }
+    $unexpected = @(
+        @($changed + $untracked) |
+            ForEach-Object { ([string]$_).Replace('\', '/') } |
+            Where-Object { $_ -and $_ -notin $allowed } |
+            Sort-Object -Unique
+    )
+    if ($unexpected.Count -ne 0) {
+        throw "续建现场包含未获授权的源码或工具差异：$($unexpected -join ', ')"
+    }
+}
+
+function Assert-NoResumeProcessOrPort {
+    param([string]$ProjectRoot, [string]$PlayerPath, [int]$Port)
+
+    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
+    if ($listeners.Count -ne 0) {
+        throw "续建专用端口 $Port 已被监听，拒绝复用不明服务。"
+    }
+
+    $owned = @(Get-CimInstance Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and -not [string]::IsNullOrWhiteSpace([string]$_.CommandLine) -and (
+            ([string]$_.ExecutablePath -ieq $PlayerPath) -or
+            (([string]$_.Name -ieq 'Unity.exe') -and ([string]$_.CommandLine).Contains($ProjectRoot)) -or
+            (([string]$_.Name -match '^python') -and
+                ([string]$_.CommandLine).Contains('http.server') -and
+                ([string]$_.CommandLine).Contains($Port.ToString()))
+        )
+    })
+    if ($owned.Count -ne 0) {
+        throw "续建现场仍有相关 Player、Unity 或 HTTP 服务进程：$($owned.ProcessId -join ', ')"
+    }
+}
+
+function Reset-DemoEvidence {
+    param([string]$EvidenceRoot, [string]$LogsRoot, [switch]$PreserveBuildLogs)
+
+    $resolved = Resolve-ChildPath -Path $EvidenceRoot -AllowedRoot $LogsRoot
+    New-Item -ItemType Directory -Path $resolved -Force | Out-Null
+    foreach ($item in Get-ChildItem -LiteralPath $resolved -Force) {
+        if ($PreserveBuildLogs -and $item.Name -in @('build.log', 'resume-build.log')) {
+            continue
+        }
+        $child = Resolve-ChildPath -Path $item.FullName -AllowedRoot $resolved
+        Remove-Item -LiteralPath $child -Recurse -Force
+    }
+}
+
+function Assert-ResumeBaseline {
+    param(
+        [string]$ProjectRoot,
+        [string]$PlayerPath,
+        [string]$RemoteV1,
+        [string]$RemoteV2,
+        [string]$RemoteDataV2,
+        [string]$BuildLog,
+        [string]$EmbeddedManifestPath,
+        [int]$Port
+    )
+
+    if ($Port -ne 28765) {
+        throw "data-v2 续建必须复用 Player 内嵌端口 28765，实际为 $Port。"
+    }
+    $head = Get-GitHead -Root $ProjectRoot
+    if ($head -cne $resumeCheckpointRevision) {
+        throw "data-v2 续建 HEAD 不匹配：期望 $resumeCheckpointRevision，实际 $head"
+    }
+    Assert-ResumeOwnedChanges -ProjectRoot $ProjectRoot
+    Assert-NoResumeProcessOrPort -ProjectRoot $ProjectRoot -PlayerPath $PlayerPath -Port $Port
+    Assert-FileSha256 -Path $PlayerPath -Expected $resumePlayerSha256 -Label '唯一 Player'
+    $playerDirectory = Split-Path -Parent $PlayerPath
+    $playerDirectoryHash = Get-DirectoryFingerprint -Path $playerDirectory
+    if ($playerDirectoryHash -cne $resumePlayerDirectorySha256) {
+        throw "Player 目录指纹不匹配：期望 $resumePlayerDirectorySha256，实际 $playerDirectoryHash"
+    }
+    Assert-FileSha256 -Path $EmbeddedManifestPath -Expected $resumeManifestFileSha256 -Label 'Player 内嵌清单'
+    $manifest = Get-Content -LiteralPath $EmbeddedManifestPath -Raw | ConvertFrom-Json
+    if (
+        [string]$manifest.manifestSha256 -cne $resumeManifestSha256 -or
+        [string]$manifest.sourceRevision -cne $resumePlayerSourceRevision -or
+        [string]$manifest.profileId -cne $demoProfileId -or
+        [string]$manifest.primaryResourceUrl -cne "http://127.0.0.1:$Port"
+    ) {
+        throw 'Player 内嵌清单身份、源码绑定或本地资源地址不匹配。'
+    }
+
+    Assert-RemoteLayout -Root $RemoteV1
+    Assert-RemoteLayout -Root $RemoteV2 -CodeV2
+    Assert-RemoteLayout -Root $RemoteDataV2
+    foreach ($packageName in $packageNames) {
+        $v1 = Get-DirectoryFingerprint (Join-Path $RemoteV1 $packageName)
+        $v2 = Get-DirectoryFingerprint (Join-Path $RemoteV2 $packageName)
+        $pending = Get-DirectoryFingerprint (Join-Path $RemoteDataV2 $packageName)
+        if ($v1 -cne $resumeV1Fingerprints[$packageName]) {
+            throw "v1 $packageName 指纹不匹配。"
+        }
+        $expectedV2 = if ($packageName -eq 'CodePackage') {
+            $resumeV2CodeFingerprint
+        }
+        else {
+            $resumeV1Fingerprints[$packageName]
+        }
+        if ($v2 -cne $expectedV2) {
+            throw "v2 $packageName 指纹不匹配。"
+        }
+        if ($pending -cne $resumeV1Fingerprints[$packageName]) {
+            throw "data-v2 复制基线 $packageName 已漂移。"
+        }
+    }
+
+    Assert-FileSha256 -Path $BuildLog -Expected $resumeBuildLogSha256 -Label '原始构建日志'
+    $buildText = Get-Content -LiteralPath $BuildLog -Raw
+    if (
+        [regex]::Matches($buildText, [regex]::Escape('[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]')).Count -ne 1 -or
+        [regex]::Matches($buildText, [regex]::Escape('[STAGE3_DEMO_BUILD_READY]')).Count -ne 0
+    ) {
+        throw '原始构建日志必须恰好包含一次 Player 构建成功标记且没有最终完成标记。'
+    }
+    $auditPath = Join-Path $ProjectRoot 'Artifacts\Stage9\AC4\transaction-audit.json'
+    Assert-FileSha256 -Path $auditPath -Expected $resumeTransactionAuditSha256 -Label '原事务审计'
+    foreach ($missingPath in @(
+        (Join-Path (Split-Path -Parent $PlayerPath) '..\demo-build.txt'),
+        (Join-Path $ProjectRoot 'Logs\Stage3Validation\HotUpdateDemo\summary.txt'),
+        (Join-Path $ProjectRoot 'Logs\Stage3Validation\HotUpdateDemo\v1-result.txt'),
+        (Join-Path $ProjectRoot 'Logs\Stage3Validation\HotUpdateDemo\v2-result.txt'),
+        (Join-Path $ProjectRoot 'Logs\Stage3Validation\HotUpdateDemo\data-v2-result.txt')
+    )) {
+        if (Test-Path -LiteralPath $missingPath) {
+            throw "续建前不应存在最终或运行证据：$missingPath"
+        }
+    }
+
+    return Get-ResumeToolingSha256 -ProjectRoot $ProjectRoot
 }
 
 function Get-TraceDelta {
@@ -565,7 +772,43 @@ $liveRoot = Join-Path $demoRoot 'Remote\live'
 $logsRoot = [IO.Path]::GetFullPath((Join-Path $resolvedProject 'Logs\Stage3Validation'))
 $evidenceRoot = Join-Path $logsRoot 'HotUpdateDemo'
 $remoteUrl = "http://127.0.0.1:$($Port)"
-$sourceRevision = Get-GitHead -Root $resolvedProject
+$currentRevision = Get-GitHead -Root $resolvedProject
+$sourceRevision = $currentRevision
+$buildLog = Join-Path $evidenceRoot 'build.log'
+$embeddedManifestPath = Join-Path $demoRoot 'Player\Framework_Data\StreamingAssets\tgf\BuildManifest.json'
+$resumeToolingSha256 = ''
+if ($ResumeDataV2Only -and $SkipBuild) {
+    throw 'data-v2 续建入口与 -SkipBuild 互斥；必须先续建，再单独执行一次 -SkipBuild。'
+}
+if ($ResumeDataV2Only) {
+    $sourceRevision = $resumePlayerSourceRevision
+    $resumeToolingSha256 = Assert-ResumeBaseline `
+        -ProjectRoot $resolvedProject `
+        -PlayerPath $playerPath `
+        -RemoteV1 $remoteV1 `
+        -RemoteV2 $remoteV2 `
+        -RemoteDataV2 $remoteDataV2 `
+        -BuildLog $buildLog `
+        -EmbeddedManifestPath $embeddedManifestPath `
+        -Port $Port
+}
+elseif ($SkipBuild) {
+    $existingRecordPath = Join-Path $demoRoot 'demo-build.txt'
+    $existingRecord = $null
+    if (Test-Path -LiteralPath $existingRecordPath -PathType Leaf) {
+        $existingRecord = ConvertFrom-KeyValueEvidence -Path $existingRecordPath
+        $sourceRevision = Require-Record $existingRecord 'sourceRevision'
+    }
+    Assert-NoResumeProcessOrPort -ProjectRoot $resolvedProject -PlayerPath $playerPath -Port $Port
+    if ($null -ne $existingRecord -and $existingRecord.ContainsKey('resumeRevision')) {
+        Assert-FileSha256 -Path $playerPath -Expected $resumePlayerSha256 -Label '唯一 Player'
+        if ((Get-DirectoryFingerprint -Path (Split-Path -Parent $playerPath)) -cne $resumePlayerDirectorySha256) {
+            throw '运行前 Player 目录指纹与唯一交接现场不一致。'
+        }
+        Assert-FileSha256 -Path $embeddedManifestPath -Expected $resumeManifestFileSha256 -Label 'Player 内嵌清单'
+        Assert-FileSha256 -Path $buildLog -Expected $resumeBuildLogSha256 -Label '原始构建日志'
+    }
+}
 $environmentNames = @(
     'TGF_RESOURCE_PRIMARY_URL',
     'TGF_RESOURCE_FALLBACK_URL',
@@ -574,7 +817,14 @@ $environmentNames = @(
     'TGF_CODE_VERSION',
     'TGF_SOURCE_REVISION',
     'TGF_BUILD_NUMBER',
-    'TGF_CHANNEL'
+    'TGF_CHANNEL',
+    'TGF_STAGE3_RESUME_HEAD',
+    'TGF_STAGE3_RESUME_SOURCE_REVISION',
+    'TGF_STAGE3_RESUME_PLAYER_SHA256',
+    'TGF_STAGE3_RESUME_MANIFEST_FILE_SHA256',
+    'TGF_STAGE3_RESUME_MANIFEST_SHA256',
+    'TGF_STAGE3_RESUME_BUILD_LOG_SHA256',
+    'TGF_STAGE3_RESUME_TOOLING_SHA256'
 )
 $previousEnvironment = @{}
 foreach ($name in $environmentNames) {
@@ -583,7 +833,10 @@ foreach ($name in $environmentNames) {
 
 $server = $null
 try {
-    Reset-Directory -Path $evidenceRoot -AllowedRoot $logsRoot | Out-Null
+    Reset-DemoEvidence `
+        -EvidenceRoot $evidenceRoot `
+        -LogsRoot $logsRoot `
+        -PreserveBuildLogs:($ResumeDataV2Only -or $SkipBuild)
     [Environment]::SetEnvironmentVariable('TGF_RESOURCE_PRIMARY_URL', $remoteUrl, [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('TGF_RESOURCE_FALLBACK_URL', $null, [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('TGF_SERVER_ENDPOINT', $null, [EnvironmentVariableTarget]::Process)
@@ -592,9 +845,53 @@ try {
     [Environment]::SetEnvironmentVariable('TGF_SOURCE_REVISION', $sourceRevision, [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('TGF_BUILD_NUMBER', "stage3-demo-$([DateTime]::UtcNow.ToString('yyyyMMddHHmmss'))", [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('TGF_CHANNEL', $demoProfileId, [EnvironmentVariableTarget]::Process)
+    if ($ResumeDataV2Only) {
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_HEAD', $currentRevision, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_SOURCE_REVISION', $sourceRevision, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_PLAYER_SHA256', $resumePlayerSha256, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_MANIFEST_FILE_SHA256', $resumeManifestFileSha256, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_MANIFEST_SHA256', $resumeManifestSha256, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_BUILD_LOG_SHA256', $resumeBuildLogSha256, [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('TGF_STAGE3_RESUME_TOOLING_SHA256', $resumeToolingSha256, [EnvironmentVariableTarget]::Process)
+    }
 
-    $buildLog = Join-Path $evidenceRoot 'build.log'
-    if (-not $SkipBuild) {
+    if ($ResumeDataV2Only) {
+        $unityCliPath = Get-UnityCliPath -CommandName $UnityCommand
+        $resumeLog = Join-Path $evidenceRoot 'resume-build.log'
+        $startedAt = [DateTime]::UtcNow
+        $unityArguments = @(
+            'run',
+            $resolvedProject,
+            '--timeout',
+            $BuildTimeoutSeconds.ToString(),
+            '--non-interactive',
+            '--format',
+            'json',
+            '--',
+            '-disable-assembly-updater',
+            '-nographics',
+            '-executeMethod',
+            'TGF.Game.Editor.Stage3.Stage3HotUpdateDemoBuilder.ResumeDataV2Build',
+            '-logFile',
+            $resumeLog
+        )
+        & $unityCliPath @unityArguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "阶段三 data-v2 续建失败，退出码：$LASTEXITCODE，日志：$resumeLog"
+        }
+        if (-not (Test-Path -LiteralPath $resumeLog -PathType Leaf) -or (Get-Item -LiteralPath $resumeLog).LastWriteTimeUtc -lt $startedAt.AddSeconds(-2)) {
+            throw "阶段三 data-v2 续建日志不存在或不是本轮生成：$resumeLog"
+        }
+        $resumeText = Get-Content -LiteralPath $resumeLog -Raw
+        if ($resumeText -notmatch [regex]::Escape('[STAGE3_DEMO_DATA_V2_RESUME_READY]')) {
+            throw "阶段三 data-v2 续建日志缺少成功标记：$resumeLog"
+        }
+        if ($resumeText -match [regex]::Escape('[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]')) {
+            throw 'data-v2 续建日志出现 Player 构建标记，拒绝接受第二个 Player。'
+        }
+        Assert-FileSha256 -Path $buildLog -Expected $resumeBuildLogSha256 -Label '原始构建日志'
+    }
+    elseif (-not $SkipBuild) {
         $unityCliPath = Get-UnityCliPath -CommandName $UnityCommand
         $startedAt = [DateTime]::UtcNow
         $unityArguments = @(
@@ -658,6 +955,15 @@ try {
             throw "阶段三演示构建证据字段 $name 不匹配。"
         }
     }
+    if ($ResumeDataV2Only -or $record.ContainsKey('resumeRevision')) {
+        $expectedToolingSha256 = Get-ResumeToolingSha256 -ProjectRoot $resolvedProject
+        if (
+            (Require-Record $record 'resumeRevision') -cne $resumeCheckpointRevision -or
+            (Require-Record $record 'resumeToolingSha256') -cne $expectedToolingSha256
+        ) {
+            throw 'data-v2 续建记录未绑定固定检查点或当前受控构建工具字节。'
+        }
+    }
     if (
         [IO.Path]::GetFullPath((Require-Record $record 'player')) -cne [IO.Path]::GetFullPath($playerPath) -or
         [IO.Path]::GetFullPath((Require-Record $record 'remoteV1')) -cne [IO.Path]::GetFullPath($remoteV1) -or
@@ -716,6 +1022,17 @@ try {
     Assert-RemoteLayout -Root $remoteDataV2 -DataV2
     Assert-OnlyCodePackageChanged -V1Root $remoteV1 -V2Root $remoteV2
     Assert-OnlyConfigAndContentPackagesChanged -V1Root $remoteV1 -DataV2Root $remoteDataV2
+    if ($ResumeDataV2Only) {
+        Assert-FileSha256 -Path $buildLog -Expected $resumeBuildLogSha256 -Label '原始构建日志'
+        if ((Get-FileHash -LiteralPath $playerPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $resumePlayerSha256) {
+            throw 'data-v2 续建完成后唯一 Player SHA-256 发生变化。'
+        }
+        if ((Get-DirectoryFingerprint -Path (Split-Path -Parent $playerPath)) -cne $resumePlayerDirectorySha256) {
+            throw 'data-v2 续建完成后 Player 目录指纹发生变化。'
+        }
+        Write-Output '[STAGE3_DEMO_DATA_V2_RESUME_READY]'
+        return
+    }
     Reset-Directory -Path $liveRoot -AllowedRoot $demoRoot | Out-Null
     Copy-DirectoryContents -Source $remoteV1 -Destination $liveRoot
     Assert-RemoteLayout -Root $liveRoot
@@ -735,7 +1052,12 @@ try {
     }
     $python = [string]$pythonCommand.Source
     $pythonVersion = (& $python --version 2>&1 | Select-Object -First 1)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace([string]$pythonVersion)) {
+    $pythonSha256 = (Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (
+        $LASTEXITCODE -ne 0 -or
+        [string]$pythonVersion -cne 'Python 3.13.15' -or
+        $pythonSha256 -cne '85b71d8c6ec1905935f74be0c9869aae198d00e98f39df699ec66f9c5a84cecd'
+    ) {
         throw "无法执行本地 HTTP 服务所需 Python：$python"
     }
     $serverStdout = Join-Path $evidenceRoot 'server.stdout.log'
@@ -768,22 +1090,58 @@ try {
         throw "本地 YooAsset 演示服务器未能启动或未暴露 v1 内容：$remoteUrl"
     }
 
-    Invoke-DemoPlayer -Label 'v1' -ExpectedBehavior 'hotupdate-code-v1' -ExpectedCodeVersion $demoVersionV1 -PlayerPath $playerPath -StateRoot $stateRoot -EvidenceRoot $evidenceRoot -Manifest $manifest -PlayerHash $playerHashBefore
-    $liveCodePackage = Join-Path $liveRoot 'CodePackage'
-    Reset-Directory -Path $liveCodePackage -AllowedRoot $liveRoot | Out-Null
-    Copy-DirectoryContents -Source (Join-Path $remoteV2 'CodePackage') -Destination $liveCodePackage
-    Assert-RemoteLayout -Root $liveRoot -CodeV2
-    Invoke-DemoPlayer -Label 'v2' -ExpectedBehavior 'hotupdate-code-v2' -ExpectedCodeVersion $demoVersionV2 -PlayerPath $playerPath -StateRoot $stateRoot -EvidenceRoot $evidenceRoot -Manifest $manifest -PlayerHash $playerHashBefore
+    try {
+        Invoke-DemoPlayer -Label 'v1' -ExpectedBehavior 'hotupdate-code-v1' -ExpectedCodeVersion $demoVersionV1 -PlayerPath $playerPath -StateRoot $stateRoot -EvidenceRoot $evidenceRoot -Manifest $manifest -PlayerHash $playerHashBefore
+        $liveCodePackage = Join-Path $liveRoot 'CodePackage'
+        Reset-Directory -Path $liveCodePackage -AllowedRoot $liveRoot | Out-Null
+        Copy-DirectoryContents -Source (Join-Path $remoteV2 'CodePackage') -Destination $liveCodePackage
+        Assert-RemoteLayout -Root $liveRoot -CodeV2
+        Invoke-DemoPlayer -Label 'v2' -ExpectedBehavior 'hotupdate-code-v2' -ExpectedCodeVersion $demoVersionV2 -PlayerPath $playerPath -StateRoot $stateRoot -EvidenceRoot $evidenceRoot -Manifest $manifest -PlayerHash $playerHashBefore
 
-    Reset-Directory -Path $liveRoot -AllowedRoot $demoRoot | Out-Null
-    Copy-DirectoryContents -Source $remoteV1 -Destination $liveRoot
-    Assert-RemoteLayout -Root $liveRoot
-    $dataStateRoot = Reset-Directory -Path (Join-Path $evidenceRoot 'data-state') -AllowedRoot $evidenceRoot
-    Invoke-RemoteDataUpdatePlayer -PlayerPath $playerPath -StateRoot $dataStateRoot -EvidenceRoot $evidenceRoot -LiveRoot $liveRoot -DataV2Root $remoteDataV2 -DemoRoot $demoRoot -Manifest $manifest -PlayerHash $playerHashBefore
+        Reset-Directory -Path $liveRoot -AllowedRoot $demoRoot | Out-Null
+        Copy-DirectoryContents -Source $remoteV1 -Destination $liveRoot
+        Assert-RemoteLayout -Root $liveRoot
+        $dataStateRoot = Reset-Directory -Path (Join-Path $evidenceRoot 'data-state') -AllowedRoot $evidenceRoot
+        Invoke-RemoteDataUpdatePlayer -PlayerPath $playerPath -StateRoot $dataStateRoot -EvidenceRoot $evidenceRoot -LiveRoot $liveRoot -DataV2Root $remoteDataV2 -DemoRoot $demoRoot -Manifest $manifest -PlayerHash $playerHashBefore
+    }
+    finally {
+        if ($record.ContainsKey('resumeRevision')) {
+            $cleanupFailures = @()
+            try {
+                Reset-Directory -Path $liveRoot -AllowedRoot $demoRoot | Out-Null
+                Copy-DirectoryContents -Source $remoteV1 -Destination $liveRoot
+                Assert-RemoteLayout -Root $liveRoot
+            }
+            catch {
+                $cleanupFailures += "live 基线恢复失败：$($_.Exception.Message)"
+            }
+
+            try {
+                $runtimeCache = Join-Path $playerDirectory "$($playerName)_Data\yoo"
+                if (Test-Path -LiteralPath $runtimeCache) {
+                    $resolvedRuntimeCache = Resolve-ChildPath -Path $runtimeCache -AllowedRoot $playerDirectory
+                    Remove-Item -LiteralPath $resolvedRuntimeCache -Recurse -Force
+                }
+            }
+            catch {
+                $cleanupFailures += "Player 运行缓存清理失败：$($_.Exception.Message)"
+            }
+
+            if ($cleanupFailures.Count -ne 0) {
+                throw "data-v2 三轮运行清理失败：$($cleanupFailures -join '；')"
+            }
+        }
+    }
 
     $playerHashAfter = (Get-FileHash -LiteralPath $playerPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($playerHashBefore -cne $playerHashAfter) {
         throw 'CodePackage、ConfigPackage 或 ContentPackage 替换期间 Player SHA-256 发生变化。'
+    }
+    if ($record.ContainsKey('resumeRevision')) {
+        Assert-FileSha256 -Path $buildLog -Expected $resumeBuildLogSha256 -Label '原始构建日志'
+        if ((Get-DirectoryFingerprint -Path (Split-Path -Parent $playerPath)) -cne $resumePlayerDirectorySha256) {
+            throw '三轮运行后 Player 目录指纹发生变化。'
+        }
     }
 
     $summary = @(

@@ -88,6 +88,7 @@ namespace TGF.Game.Editor.Stage3
         public const string DemoContentMarkerV2 = "阶段三 ContentPackage 远端更新标记 v2。";
         public const string ReadyMarker = "[STAGE3_DEMO_BUILD_READY]";
         public const string PlayerBuildMarker = "[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]";
+        public const string ResumeReadyMarker = "[STAGE3_DEMO_DATA_V2_RESUME_READY]";
 
         private const string BaselineProfileId = "development-windows";
         private const string BuildManifestAssetAddress =
@@ -204,66 +205,90 @@ namespace TGF.Game.Editor.Stage3
             }
 
             var remoteDataV2 = ToAbsolute(RemoteDataV2RelativePath);
-            CopyDirectory(remoteV1, remoteDataV2);
-            RemoteDataVariantEvidence dataVariant;
-            using (var scope = new RemoteDataVariantAssetScope(projectRoot, demoRoot))
-            {
-                scope.Apply();
-                dataVariant = ReadRemoteDataVariantEvidence();
-
-                var configPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
-                    ResourcePackageId.Config,
-                    DemoDataPackageVersionV2);
-                CopyPackageToRemote(
-                    ResourcePackageId.Config,
-                    configPackage,
-                    remoteDataV2,
-                    true);
-
-                var contentPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
-                    ResourcePackageId.Content,
-                    DemoDataPackageVersionV2);
-                CopyPackageToRemote(
-                    ResourcePackageId.Content,
-                    contentPackage,
-                    remoteDataV2,
-                    true);
-
-                ValidateRemoteDataVariant(remoteV1, remoteDataV2, dataVariant);
-            }
-
-            var embeddedManifestPath = GetEmbeddedManifestPath(playerPath);
-            var output =
-                $"{ReadyMarker}{Environment.NewLine}"+
-                $"player={playerPath}{Environment.NewLine}"+
-                $"playerSha256={playerHashBeforeCodeV2}{Environment.NewLine}"+
-                $"playerBuildCount=1{Environment.NewLine}"+
-                $"profile={requirements.ProfileId}{Environment.NewLine}"+
-                $"resourceMode={requirements.ResourceMode}{Environment.NewLine}"+
-                $"serverEnvironment={requirements.ServerEnvironment}{Environment.NewLine}"+
-                $"resourceVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
-                $"codeVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
-                $"codeVersionV2={requirements.CodeVersionV2}{Environment.NewLine}"+
-                $"dataPackageVersionV2={DemoDataPackageVersionV2}{Environment.NewLine}"+
-                $"dataConfigVersionV2={dataVariant.ConfigDataVersion}{Environment.NewLine}"+
-                $"dataConfigContentSha256V2={dataVariant.ConfigContentSha256}{Environment.NewLine}"+
-                $"dataMinimumClientVersionV2={dataVariant.MinimumClientVersion}{Environment.NewLine}"+
-                $"dataStarterItemCountV2={dataVariant.StarterItemCount}{Environment.NewLine}"+
-                $"dataContentMarkerV2={dataVariant.ContentMarker}{Environment.NewLine}"+
-                $"embeddedManifest={embeddedManifestPath}{Environment.NewLine}"+
-                $"embeddedManifestSha256={manifest.manifestSha256}{Environment.NewLine}"+
-                $"sourceRevision={sourceRevision}{Environment.NewLine}"+
-                $"compatibilityPackageCount={compatibility.packageCount}{Environment.NewLine}"+
-                $"remoteV1={remoteV1}{Environment.NewLine}"+
-                $"remoteV2={remoteV2}{Environment.NewLine}"+
-                $"remoteDataV2={remoteDataV2}{Environment.NewLine}"+
-                $"project={projectRoot}{Environment.NewLine}";
-            File.WriteAllText(
-                Path.Combine(demoRoot, "demo-build.txt"),
-                output,
-                new UTF8Encoding(false));
+            var dataVariant = BuildRemoteDataVariant(
+                projectRoot,
+                demoRoot,
+                remoteV1,
+                remoteDataV2,
+                true);
+            var output = WriteDemoBuildEvidence(
+                projectRoot,
+                demoRoot,
+                playerPath,
+                playerHashBeforeCodeV2,
+                requirements,
+                manifest,
+                sourceRevision,
+                compatibility.packageCount,
+                remoteV1,
+                remoteV2,
+                remoteDataV2,
+                dataVariant,
+                string.Empty,
+                string.Empty);
             Debug.Log(output);
             }
+        }
+
+        /// <summary>
+        /// 只续建交接现场缺失的 data-v2，不重新生成代码包或构建 Player。
+        /// </summary>
+        public static void ResumeDataV2Build()
+        {
+            var requirements = CreateRequirements();
+            var projectRoot = GetProjectRoot();
+            var demoRoot = ToAbsolute(DemoRoot);
+            var playerPath = ToAbsolute(PlayerRelativePath);
+            var remoteV1 = ToAbsolute(RemoteV1RelativePath);
+            var remoteV2 = ToAbsolute(RemoteV2RelativePath);
+            var remoteDataV2 = ToAbsolute(RemoteDataV2RelativePath);
+            var sourceRevision = RequireEnvironment("TGF_STAGE3_RESUME_SOURCE_REVISION");
+            var resumeRevision = ResolveGitHead(projectRoot);
+            RequireExactEnvironment("TGF_STAGE3_RESUME_HEAD", resumeRevision);
+            ValidateDemoEnvironment(requirements, sourceRevision);
+            EnsureSupportedBuildTarget(requirements.Target);
+            EnsureActiveBuildTarget(requirements.Target);
+
+            var manifest = ValidateResumePrerequisites(
+                requirements,
+                sourceRevision,
+                playerPath,
+                remoteV1,
+                remoteV2,
+                remoteDataV2,
+                demoRoot);
+            var playerHash = Sha256Utility.ComputeFile(playerPath);
+            var dataVariant = BuildRemoteDataVariant(
+                projectRoot,
+                demoRoot,
+                remoteV1,
+                remoteDataV2,
+                false);
+            if (!string.Equals(
+                    playerHash,
+                    Sha256Utility.ComputeFile(playerPath),
+                    StringComparison.Ordinal))
+            {
+                throw new BuildFailedException(
+                    "data-v2 续建期间 Player SHA-256 发生变化。" );
+            }
+
+            var output = WriteDemoBuildEvidence(
+                projectRoot,
+                demoRoot,
+                playerPath,
+                playerHash,
+                requirements,
+                manifest,
+                sourceRevision,
+                ResourcePackageCatalog.OrderedIds.Count,
+                remoteV1,
+                remoteV2,
+                remoteDataV2,
+                dataVariant,
+                resumeRevision,
+                RequireEnvironment("TGF_STAGE3_RESUME_TOOLING_SHA256"));
+            Debug.Log(output + ResumeReadyMarker);
         }
 
         /// <summary>
@@ -609,10 +634,11 @@ namespace TGF.Game.Editor.Stage3
             }
         }
 
-        private static void ValidateEmbeddedManifest(
+        private static BuildManifestDocument ValidateEmbeddedManifest(
             string playerPath,
             Stage3HotUpdateDemoRequirements requirements,
-            string sourceRevision)
+            string sourceRevision,
+            bool requireCurrentStreamingCopy = true)
         {
             var embeddedPath = GetEmbeddedManifestPath(playerPath);
             if (!File.Exists(embeddedPath))
@@ -621,18 +647,87 @@ namespace TGF.Game.Editor.Stage3
                     $"阶段三演示 Player 未嵌入 StreamingAssets BuildManifest：{embeddedPath}。" );
             }
 
-            var sourcePath = ToAbsolute(FrameworkBuildManifestGenerator.StreamingManifestAssetPath);
             var embeddedBytes = File.ReadAllBytes(embeddedPath);
-            var sourceBytes = File.ReadAllBytes(sourcePath);
-            if (!embeddedBytes.SequenceEqual(sourceBytes))
+            if (requireCurrentStreamingCopy)
             {
-                throw new BuildFailedException(
-                    "阶段三演示 Player 内嵌 BuildManifest 与 Player 构建前 StreamingAssets 副本不一致。" );
+                var sourcePath = ToAbsolute(
+                    FrameworkBuildManifestGenerator.StreamingManifestAssetPath);
+                var sourceBytes = File.ReadAllBytes(sourcePath);
+                if (!embeddedBytes.SequenceEqual(sourceBytes))
+                {
+                    throw new BuildFailedException(
+                        "阶段三演示 Player 内嵌 BuildManifest 与 Player 构建前 StreamingAssets 副本不一致。" );
+                }
             }
 
             var embedded = JsonUtility.FromJson<BuildManifestDocument>(
                 Encoding.UTF8.GetString(embeddedBytes));
             ValidateDemoManifest(requirements, embedded, sourceRevision);
+            return embedded;
+        }
+
+        private static BuildManifestDocument ValidateResumePrerequisites(
+            Stage3HotUpdateDemoRequirements requirements,
+            string sourceRevision,
+            string playerPath,
+            string remoteV1,
+            string remoteV2,
+            string remoteDataV2,
+            string demoRoot)
+        {
+            var finalEvidencePath = Path.Combine(demoRoot, "demo-build.txt");
+            if (File.Exists(finalEvidencePath))
+            {
+                throw new BuildFailedException(
+                    "data-v2 续建只接受缺少最终构建记录的交接现场。" );
+            }
+
+            var playerHash = Sha256Utility.ComputeFile(playerPath);
+            RequireExactEnvironment("TGF_STAGE3_RESUME_PLAYER_SHA256", playerHash);
+            var embeddedPath = GetEmbeddedManifestPath(playerPath);
+            RequireExactEnvironment(
+                "TGF_STAGE3_RESUME_MANIFEST_FILE_SHA256",
+                Sha256Utility.ComputeFile(embeddedPath));
+            var embedded = ValidateEmbeddedManifest(
+                playerPath,
+                requirements,
+                sourceRevision,
+                false);
+            RequireExactEnvironment(
+                "TGF_STAGE3_RESUME_MANIFEST_SHA256",
+                embedded.manifestSha256);
+
+            ValidateRemoteLayout(remoteV1, false, requirements);
+            ValidateRemoteLayout(remoteV2, true, requirements);
+            ValidateOnlyCodePackageChanged(remoteV1, remoteV2);
+            ValidateRemoteLayout(remoteDataV2, false, requirements);
+            foreach (var id in ResourcePackageCatalog.OrderedIds)
+            {
+                var packageName = ResourcePackageCatalog.GetPackageName(id);
+                var baseline = ComputeDirectoryFingerprint(Path.Combine(remoteV1, packageName));
+                var pending = ComputeDirectoryFingerprint(Path.Combine(remoteDataV2, packageName));
+                if (!string.Equals(baseline, pending, StringComparison.Ordinal))
+                {
+                    throw new BuildFailedException(
+                        $"data-v2 续建基线已漂移：{packageName} 与 v1 不一致。" );
+                }
+            }
+
+            Stage3ResourceIdGenerator.ValidateGeneratedSource();
+            var buildLogPath = ToAbsolute(
+                "Logs/Stage3Validation/HotUpdateDemo/build.log");
+            RequireExactEnvironment(
+                "TGF_STAGE3_RESUME_BUILD_LOG_SHA256",
+                Sha256Utility.ComputeFile(buildLogPath));
+            var buildLog = File.ReadAllText(buildLogPath, Encoding.UTF8);
+            if (CountOccurrences(buildLog, PlayerBuildMarker) != 1
+                || CountOccurrences(buildLog, ReadyMarker) != 0)
+            {
+                throw new BuildFailedException(
+                    "data-v2 续建要求原始构建日志恰好包含一次 Player 成功标记且没有最终完成标记。" );
+            }
+
+            return embedded;
         }
 
         private static string GetEmbeddedManifestPath(string playerPath)
@@ -727,6 +822,105 @@ namespace TGF.Game.Editor.Stage3
                         $"v1 到 v2 的远端演示不允许修改 {packageName}。" );
                 }
             }
+        }
+
+        private static RemoteDataVariantEvidence BuildRemoteDataVariant(
+            string projectRoot,
+            string demoRoot,
+            string remoteV1,
+            string remoteDataV2,
+            bool initializeFromV1)
+        {
+            if (initializeFromV1)
+            {
+                CopyDirectory(remoteV1, remoteDataV2);
+            }
+
+            RemoteDataVariantEvidence dataVariant;
+            using (var scope = new RemoteDataVariantAssetScope(projectRoot, demoRoot))
+            {
+                scope.Apply();
+                dataVariant = ReadRemoteDataVariantEvidence();
+
+                var configPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
+                    ResourcePackageId.Config,
+                    DemoDataPackageVersionV2);
+                CopyPackageToRemote(
+                    ResourcePackageId.Config,
+                    configPackage,
+                    remoteDataV2,
+                    true);
+
+                var contentPackage = Stage3YooAssetBuildGate.BuildSbpPackage(
+                    ResourcePackageId.Content,
+                    DemoDataPackageVersionV2);
+                CopyPackageToRemote(
+                    ResourcePackageId.Content,
+                    contentPackage,
+                    remoteDataV2,
+                    true);
+
+                ValidateRemoteDataVariant(remoteV1, remoteDataV2, dataVariant);
+            }
+
+            Stage3ResourceIdGenerator.ValidateGeneratedSource();
+            return dataVariant;
+        }
+
+        private static string WriteDemoBuildEvidence(
+            string projectRoot,
+            string demoRoot,
+            string playerPath,
+            string playerHash,
+            Stage3HotUpdateDemoRequirements requirements,
+            BuildManifestDocument manifest,
+            string sourceRevision,
+            int compatibilityPackageCount,
+            string remoteV1,
+            string remoteV2,
+            string remoteDataV2,
+            RemoteDataVariantEvidence dataVariant,
+            string resumeRevision,
+            string resumeToolingSha256)
+        {
+            var embeddedManifestPath = GetEmbeddedManifestPath(playerPath);
+            var output =
+                $"{ReadyMarker}{Environment.NewLine}"+
+                $"player={playerPath}{Environment.NewLine}"+
+                $"playerSha256={playerHash}{Environment.NewLine}"+
+                $"playerBuildCount=1{Environment.NewLine}"+
+                $"profile={requirements.ProfileId}{Environment.NewLine}"+
+                $"resourceMode={requirements.ResourceMode}{Environment.NewLine}"+
+                $"serverEnvironment={requirements.ServerEnvironment}{Environment.NewLine}"+
+                $"resourceVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
+                $"codeVersionV1={requirements.ResourceVersionV1}{Environment.NewLine}"+
+                $"codeVersionV2={requirements.CodeVersionV2}{Environment.NewLine}"+
+                $"dataPackageVersionV2={DemoDataPackageVersionV2}{Environment.NewLine}"+
+                $"dataConfigVersionV2={dataVariant.ConfigDataVersion}{Environment.NewLine}"+
+                $"dataConfigContentSha256V2={dataVariant.ConfigContentSha256}{Environment.NewLine}"+
+                $"dataMinimumClientVersionV2={dataVariant.MinimumClientVersion}{Environment.NewLine}"+
+                $"dataStarterItemCountV2={dataVariant.StarterItemCount}{Environment.NewLine}"+
+                $"dataContentMarkerV2={dataVariant.ContentMarker}{Environment.NewLine}"+
+                $"embeddedManifest={embeddedManifestPath}{Environment.NewLine}"+
+                $"embeddedManifestSha256={manifest.manifestSha256}{Environment.NewLine}"+
+                $"sourceRevision={sourceRevision}{Environment.NewLine}"+
+                $"compatibilityPackageCount={compatibilityPackageCount}{Environment.NewLine}"+
+                $"remoteV1={remoteV1}{Environment.NewLine}"+
+                $"remoteV2={remoteV2}{Environment.NewLine}"+
+                $"remoteDataV2={remoteDataV2}{Environment.NewLine}"+
+                $"project={projectRoot}{Environment.NewLine}";
+            if (!string.IsNullOrWhiteSpace(resumeRevision))
+            {
+                output +=
+                    $"resumeRevision={resumeRevision}{Environment.NewLine}"+
+                    $"resumeToolingSha256={resumeToolingSha256}{Environment.NewLine}";
+            }
+
+            File.WriteAllText(
+                Path.Combine(demoRoot, "demo-build.txt"),
+                output,
+                new UTF8Encoding(false));
+            return output;
         }
 
         private static RemoteDataVariantEvidence ReadRemoteDataVariantEvidence()
@@ -917,6 +1111,7 @@ namespace TGF.Game.Editor.Stage3
                 "Assets/Game/Content/ConfigPackage/Data/game_tbitemconfig.bytes",
                 "Assets/Game/Content/ConfigPackage/Data/game_tbstarterloadout.bytes",
                 "Assets/Game/Content/ContentPackage/PackageMarker.txt",
+                Stage3ResourceIdGenerator.OutputFilePath,
             };
 
             private readonly string projectRoot;
@@ -968,6 +1163,7 @@ namespace TGF.Game.Editor.Stage3
 
                 ExecuteLubanRemoteVariant(projectRoot, demoRoot);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                Stage3ResourceIdGenerator.Generate();
             }
 
             public void Dispose()
@@ -996,6 +1192,7 @@ namespace TGF.Game.Editor.Stage3
                     }
 
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                    Stage3ResourceIdGenerator.ValidateGeneratedSource();
                 }
                 catch (Exception exception)
                 {
@@ -1281,6 +1478,19 @@ namespace TGF.Game.Editor.Stage3
             }
 
             return true;
+        }
+
+        private static int CountOccurrences(string value, string marker)
+        {
+            var count = 0;
+            var offset = 0;
+            while ((offset = value.IndexOf(marker, offset, StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                offset += marker.Length;
+            }
+
+            return count;
         }
 
         private static bool IsLoopbackHost(string host)
