@@ -1,7 +1,7 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T19:52:59+08:00
-任务结果：**Stage 9 Windows 发布链证据闭环执行中；A1 已冻结，尚未完成**
+更新时间：2026-08-28T20:07:44+08:00
+任务结果：**Stage 9 Windows 发布链证据闭环未完成待续；A1 下 AC-1 至 AC-3 已验证，任务达到 2/2 上下文边界**
 
 ## 1. 当前任务与单一目标
 
@@ -16,11 +16,11 @@
 | 编号 | 状态 | 验收项与证据边界 |
 | --- | --- | --- |
 | `AC-1` | 已验证 | 已从项目清单、锁文件和官方来源核对 Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；未调用本机不安全的 Git LFS `3.6.0`，仓库外便携 Git LFS `3.7.1` 的官方 ZIP 哈希、123/123 对象水合与 fsck 已通过，NuGet 精确恢复和 HybridCLR 本地 libil2cpp Installer 均一次通过。 |
-| `AC-2` | 待验证 | Windows 目标的既有生成器、Build Profile、HybridCLR Generate All、六包 YooAsset SBP、发布相容校验和受跟踪文件恢复具有确定性；两份 `BuildManifest.json` 字节一致并绑定同一 Profile、版本、构建号和源码提交。 |
-| `AC-3` | 待验证 | `development-windows` 真实 IL2CPP Player 构建成功；BuildReport、实际 Windows64 平台、输出路径、内嵌清单、源码提交和 Player SHA-256 一致；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，且缺少 TGF 端点时只进入明确的未配置分支。 |
+| `AC-2` | 已验证 | Windows HybridCLR Generate All、六包 YooAsset SBP 和发布相容校验均通过；两次生成的 `BuildManifest.json` 字节一致，文件 SHA-256 为 `76ddf3de8e85da0857086547e8e4615d8427f5d0980656a67e150127dd75d0d1`，内部摘要为 `5a7ad78aee7edb54bdb9e8b0c684e88688552bad274fc136f4059e492dfebf7e`，并绑定 `development-windows`、`Windows64`、`stage9-windows-4c6a2a87` 与源码提交 `4c6a2a87d252a27828baf00881f1268bbdf1ae73`；事务恢复 118 个受跟踪变化后工作树干净，冻结字体未被写入。 |
+| `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 待验证 | 在不重建同一演示 Player 的前提下完成 v1/v2 代码切换以及配置/普通资源切换；Player 摘要保持一致，资源版本与请求证据可复核；既有回滚正负门禁通过。Mock 或本地夹具只证明相应局部合同，不冒充真实生产服务。 |
-| `AC-5` | 待验证 | `release-windows` 真实 IL2CPP Player、Production 清单、无 Development/Profiler 漂移、外部 Authenticode 与时间戳、签名后启动冒烟全部通过；缺少真实 HTTPS 资源根、WSS TGF 服务、签名钩子、受信证书或时间戳时准确标记真实阻塞，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 待验证 | Development/Release 的逐文件 SHA-256 归档、双清单、六包 SBP/Builtin Catalog、CodePackage、BuildReport、测试和冒烟证据闭包通过；成组回滚 Player、资源、代码、配置和协议的门禁通过。Stage 7 历史证据不得从其他工作区复制，也不得为满足 Development 归档而重跑。 |
+| `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
+| `AC-6` | 阻塞 | Development 统一归档合同硬要求本轮 Stage 7 证据，而本任务明确禁止重跑 Stage 7 或从其他工作区复制产物；Release 归档同时受 `AC-5` 上游真实材料阻塞。未生成任何 Development/Release 正式归档，也未删除、替换或降级原归档与回滚验收项。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告本 TaskKey 完成。 |
 
 ### 完成条件
@@ -81,7 +81,7 @@
 
 - 当前 worktree：`C:\Users\Administrator\.codex\worktrees\5ab7\Framework`，detached HEAD。
 - A0 冻结前 HEAD 为 `6b502becee6ac3b03eac12caca9d5d07e2cd065e`，工作树干净。
-- 当前进程未配置 Production 资源根、TGF 服务端点、Windows 签名钩子、证书 SHA-256 或时间戳 URL；`AC-5` 和 Release 归档存在待确认真实阻塞。
+- 当前进程对 `TGF_RESOURCE_PRIMARY_URL`、`TGF_RESOURCE_FALLBACK_URL`、`TGF_SERVER_ENDPOINT`、`TGF_WINDOWS_SIGN_HOOK_PATH`、`TGF_WINDOWS_CERTIFICATE_SHA256` 和 `TGF_WINDOWS_TIMESTAMP_URL` 的只读核对均为未配置；`AC-5` 和 Release 归档已记录真实阻塞。
 - 统一 `development-windows` 完整 CI 会硬绑定本轮 Stage 7 采集和当前 Stage 7 归档工件。本任务不得调用该完整模式伪造成功，只使用仓库既有窄入口形成 Windows Stage 9 证据。
 
 ## 7. A1 安全勘误与官方核验
@@ -90,8 +90,8 @@
 - 用户已明确要求以仓库外便携 `3.7.1` 纠正执行事实。该变化只替换一次性任务工具，不改变 TaskKey、产品范围、仓库依赖、版本锁、验收项、完成条件或停止条件，故按长任务协议记为 `A1`，不属于产品范围扩张。
 - Git LFS [v3.7.1 官方发布页](https://github.com/git-lfs/git-lfs/releases/tag/v3.7.1)确认 Windows amd64 ZIP 的 SHA-256 为 `8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`；[官方安全公告 GHSA-6pvw-g552-53c5](https://github.com/git-lfs/git-lfs/security/advisories/GHSA-6pvw-g552-53c5)要求升级到 `3.7.1`。
 - Unity `6000.5.10f1`、Unity CLI `1.0.0-beta.5`、HybridCLR `8.14.1`、YooAsset `2.3.19`、NuGetForUnity `4.5.0` 和 MessagePack `3.1.7` 的准确版本、支持状态与既有接入方式均已从各自官方发布页、文档或官方仓库完成只读核验。Unity CLI 仍为 experimental beta；YooAsset `2.3.19` 与项目实际 SBP `2.6.1` 的组合必须由真实 Windows 构建验证，不冒充官方认证兼容。
-- NuGet 清单恢复入口 `Tools/Validation/Test-NuGetCleanRestore.ps1 -RestoreOnly` 符合 NuGetForUnity `4.5.0` 官方首次打开 Unity 前的 CLI 恢复流程；当前 `Assets/Packages` 不存在，尚未实际执行。
-- HybridCLR 既有 Installer 使用本地 libil2cpp 安装模式，符合 `8.14.1` 官方入口；尚未实际执行。Stage 9 EditMode 测试应使用完整测试名白名单 `^TGF\.Game\.Tests\.EditMode\.Stage9\.`，避免触发 Stage 7。
+- NuGet 清单恢复入口 `Tools/Validation/Test-NuGetCleanRestore.ps1 -RestoreOnly` 符合 NuGetForUnity `4.5.0` 官方首次打开 Unity 前的 CLI 恢复流程；本轮已使用 .NET SDK `10.0.400` 一次恢复成功，精确包集合见 AC-1 执行证据。
+- HybridCLR 既有 Installer 使用本地 libil2cpp 安装模式，符合 `8.14.1` 官方入口；本轮安装一次通过，随后真实 Windows Generate All 和 IL2CPP 构建均通过。Stage 9 EditMode 测试使用完整测试名白名单 `^TGF\.Game\.Tests\.EditMode\.Stage9\.`，未执行任何 Stage 7 用例。
 
 官方版本来源：
 
@@ -115,7 +115,21 @@
 
 - 既有 `FrameworkTrackedFileTransaction.ps1` 会快照并无条件覆盖全部受跟踪文件，与冻结字体“不得覆盖或还原”冲突。最小修复为事务接受精确排除路径：对排除项只保存长度/摘要并纳入漂移审计，恢复循环绝不写入；排除项发生变化时以“拒绝自动还原”fail closed。统一 CI 明确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`。
 - `Tools/CI/Test-FrameworkTrackedFileTransaction.ps1` 定向测试通过：普通受跟踪文件仍按原始字节恢复，排除路径漂移被精确识别、自动恢复失败且测试确认其修改字节未被覆盖；字体真实文件仍为 350200 字节和 raw blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。
-- Unity CLI Stage 9 EditMode 白名单 `^TGF\.Game\.Tests\.EditMode\.Stage9\.` 报告 `Artifacts/TestResults/stage9-editmode.xml` 为 56/56 通过、0 失败、0 跳过；报告中 Stage 9 之外用例为 0，Stage 7 用例为 0。该结果是局部修复受影响验证，不冒充 AC-2 完整生成或最终 Windows 质量门。
+- Unity CLI Stage 9 EditMode 白名单 `^TGF\.Game\.Tests\.EditMode\.Stage9\.` 报告 `Artifacts/TestResults/stage9-editmode.xml` 为 56/56 通过、0 失败、0 跳过；报告中 Stage 9 之外用例为 0，Stage 7 用例为 0。该结果是局部修复受影响验证，AC-2 完整生成证据见下一节；它不冒充最终 Windows 质量门。
+
+### AC-2 与 AC-3 Windows Development 执行证据
+
+- 在排除冻结字体的受跟踪文件事务内，Unity `6000.5.10f1` 完成 StandaloneWindows64 HybridCLR Generate All，`Logs/Stage9/Generation/hybridclr-Windows.log` 含 `[STAGE3_HYBRIDCLR_GENERATE_ALL_OK]`；六包 YooAsset SBP 构建完成，`Logs/Stage9/Generation/yooasset-Windows.log` 含 `[STAGE3_YOOASSET_SBP_OK]`。
+- 两次确定性清单生成的文件字节一致，SHA-256 均为 `76ddf3de8e85da0857086547e8e4615d8427f5d0980656a67e150127dd75d0d1`；清单内部摘要为 `5a7ad78aee7edb54bdb9e8b0c684e88688552bad274fc136f4059e492dfebf7e`，身份为 `development-windows` / `Windows64` / `OfflinePlayMode` / `Development` / `stage9-windows-4c6a2a87` / `4c6a2a87d252a27828baf00881f1268bbdf1ae73`。发布相容报告 `Artifacts/BuildReports/release-compatibility-development-windows.json` 与日志标记 `[FRAMEWORK_RELEASE_COMPATIBILITY_READY]` 核对六包通过。
+- `Artifacts/BuildReports/development-windows.json` 为 schema 2、`Succeeded`、实际 `StandaloneWindows64`、`platformMatches=true`、`outputPathMatches=true`、0 error、3 warning、总计 `2750024369` 字节和 `134.7041135` 秒；内嵌清单仍为上述文件摘要与内部摘要。`Builds/Development/Windows/TGFFramework.exe` SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。
+- 一次性外层编排在 Player 已成功构建后误读不存在的 `outputMatches` 字段而非报告真实字段 `outputPathMatches`，因此外层进程随后退出；本轮没有以该编排错误否定已落盘的成功 BuildReport，也没有重建 Player。对真实字段、实际路径、内嵌清单和 Player 哈希的只读复核全部通过。
+- `Logs/PlayerSmoke/windows-player-20260828-120517-580-23192.log` 依序包含 `[FRAMEWORK_RUNTIME_BUILD_IDENTITY_READY]`、`[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]`、`[FRAMEWORK_SMOKE_FULL_READY]` 与 `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`；既有冒烟脚本返回 `[FRAMEWORK_WINDOWS_PLAYER_SMOKE_READY]`，进程退出码为 0。TGF 未配置消息精确出现两次，分别对应配置来源检查和禁用初始化分支，没有连接 Mock 或 fallback。
+- 事务最终恢复 118 个受跟踪变化；冻结字体前后均为 350200 字节、raw blob/HEAD/index 哈希 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`，工作树恢复干净。首次导入的 4 个 TextMesh Pro ShaderGraph JSON 异常未导致本轮真实 IL2CPP 构建错误。
+
+### AC-4 后继执行前置
+
+- 既有 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 是不调用 Stage 7 的窄入口，合同要求只构建一个专用 Host IL2CPP Player，并以同一可执行文件验证 v1/v2 代码和 data-v2 配置/普通资源切换；本任务尚未执行，也不存在 `Builds/Stage3HotUpdateDemo`。
+- 本机 `C:\Python313\python.exe` 自报 `3.13.7`；Python 3.13 分支仍处官方支持周期，但 `3.13.7` 已被当前补丁版本取代。后继任务必须先依据 [Python 3.13.7 官方发布页](https://www.python.org/downloads/release/python-3137/)、[版本支持表](https://devguide.python.org/versions/)和 [`http.server` 官方文档](https://docs.python.org/3.13/library/http.server.html)完成任务级安全决策，再使用仅绑定 `127.0.0.1` 的标准库本地夹具；不得把本地夹具冒充 Production 服务。
 
 ## 8. 上一里程碑不可变结论
 
@@ -126,11 +140,12 @@
 ## 9. 治理账本
 
 - A0 冻结时间：2026-08-28T19:26:52+08:00。
-- 累计活跃执行：约 40 分钟；下一检查点为累计 90 分钟。
-- 上下文压缩：1/2；已冻结新增顶层子目标并开始准备精简交接，不改变当前 Stage 9 Windows 单一目标。
+- 累计活跃执行：约 41 分钟；未到累计 90 分钟运行检查点。
+- 上下文压缩：2/2；已按长任务协议冻结全部新增实现、构建和验证扩张，只允许写回现有证据、形成 Git 安全检查点并启动一个独立后继任务，不改变当前 Stage 9 Windows 单一目标。
 - 直接子代理：3/3，均为只读官方版本核验且已收口：
   - `verify_lfs`：Git LFS `3.6.0` 官方来源与安全水合边界。
   - `verify_nuget`：NuGetForUnity `4.5.0`、MessagePack `3.1.7` 与清洁恢复入口。
   - `verify_unity_hybrid`：Unity、Unity CLI、HybridCLR `8.14.1`、YooAsset `2.3.19`。
-- 已完成 AC-1 的 LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装；尚未执行 HybridCLR Generate All、YooAsset SBP、Stage 9 测试、Player 构建、启动冒烟或归档。
-- 唯一下一动作：用修复后的事务建立排除字体的原字节快照，再执行 `AC-2` 的 Windows HybridCLR Generate All、双清单、六包 YooAsset SBP 与发布相容校验；不得触发 Stage 7。
+- 已完成并验证 `AC-1`、`AC-2` 和 `AC-3`；未执行 `AC-4` 同 Player 演示、`AC-5` Release 构建与签名、`AC-6` 正式归档或 `AC-7` 最终 Windows 质量门。
+- `AC-5` 的 Production HTTPS/WSS 与签名材料缺失，`AC-6` 的 Development 统一归档又硬依赖禁止重跑/复制的本轮 Stage 7 工件；两者均保持真实阻塞，不以替代证据冒充通过。
+- 唯一下一动作：独立后继任务从本检查点读取状态，先完成 Python 执行版本安全决策，再在排除冻结字体的事务内只运行 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 的同一 Host Player 演示；不得触发 Stage 7、Release、归档或最终门，直到该窄验收形成可提交检查点。
