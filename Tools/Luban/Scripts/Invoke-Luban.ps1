@@ -227,6 +227,7 @@ $manifest = [ordered]@{
     contentHash = $dataFingerprint.Fingerprint
 }
 $manifestJson = $manifest | ConvertTo-Json -Depth 8
+$manifestJson = $manifestJson.Replace("`r`n", "`n").Replace("`r", "`n").TrimEnd()
 [System.IO.File]::WriteAllText($ManifestPath, $manifestJson + "`n", [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "Luban 代码输出：$OutputCodeDirectory"

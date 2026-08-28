@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using NUnit.Framework;
 using TGF.Game.Editor.Stage3;
 using TGF.Game.Resource;
@@ -148,6 +152,100 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
+        public void DataV2临时Luban清单必须覆盖运行时所需三张表()
+        {
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var demoRoot = Path.Combine(
+                projectRoot,
+                "Builds",
+                "Stage3HotUpdateDemo",
+                "ManifestContractTest");
+            var scopeType = typeof(Stage3HotUpdateDemoBuilder).GetNestedType(
+                "RemoteDataVariantAssetScope",
+                BindingFlags.NonPublic);
+            Assert.That(scopeType, Is.Not.Null, "缺少 data-v2 临时资源范围。" );
+
+            var constructor = scopeType.GetConstructor(
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new[] { typeof(string), typeof(string) },
+                null);
+            var apply = scopeType.GetMethod(
+                "Apply",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(constructor, Is.Not.Null, "缺少 data-v2 临时资源范围构造入口。" );
+            Assert.That(apply, Is.Not.Null, "缺少 data-v2 临时资源应用入口。" );
+
+            IDisposable scope = null;
+            try
+            {
+                scope = (IDisposable)constructor.Invoke(new object[] { projectRoot, demoRoot });
+                apply.Invoke(scope, null);
+
+                var dataDirectory = Path.Combine(
+                    projectRoot,
+                    "Assets",
+                    "Game",
+                    "Content",
+                    "ConfigPackage",
+                    "Data");
+                var manifestPath = Path.Combine(
+                    projectRoot,
+                    "Assets",
+                    "Game",
+                    "Content",
+                    "ConfigPackage",
+                    "ConfigPackageManifest.json");
+                var expectedPaths = new[]
+                {
+                    "game_tbconfigpackagemetadata.bytes",
+                    "game_tbitemconfig.bytes",
+                    "game_tbstarterloadout.bytes",
+                };
+                var actualPaths = Directory
+                    .GetFiles(dataDirectory, "*.bytes", SearchOption.TopDirectoryOnly)
+                    .Select(Path.GetFileName)
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .ToArray();
+                Assert.That(actualPaths, Is.EqualTo(expectedPaths));
+
+                var manifest = JsonUtility.FromJson<ConfigPackageManifestProbe>(
+                    File.ReadAllText(manifestPath, Encoding.UTF8));
+                Assert.That(manifest, Is.Not.Null);
+                Assert.That(manifest.schemaVersion, Is.EqualTo("1"));
+                Assert.That(
+                    manifest.dataVersion,
+                    Is.EqualTo(Stage3HotUpdateDemoBuilder.DemoConfigDataVersionV2));
+                Assert.That(
+                    manifest.minimumClientVersion,
+                    Is.EqualTo(Stage3HotUpdateDemoBuilder.DemoConfigMinimumClientVersionV2));
+                Assert.That(manifest.files, Is.Not.Null);
+                Assert.That(
+                    manifest.files.Select(file => file.path).OrderBy(path => path, StringComparer.Ordinal),
+                    Is.EqualTo(expectedPaths));
+
+                var records = new List<string>();
+                foreach (var file in manifest.files.OrderBy(file => file.path, StringComparer.Ordinal))
+                {
+                    var dataPath = Path.Combine(dataDirectory, file.path);
+                    Assert.That(File.Exists(dataPath), Is.True, $"清单引用的数据文件不存在：{file.path}。" );
+                    var data = File.ReadAllBytes(dataPath);
+                    Assert.That(file.size, Is.EqualTo(data.LongLength));
+                    Assert.That(file.sha256, Is.EqualTo(ComputeSha256(data)));
+                    records.Add($"{file.path}\0{file.size}\0{file.sha256}\n");
+                }
+
+                Assert.That(
+                    manifest.contentHash,
+                    Is.EqualTo(ComputeSha256(Encoding.UTF8.GetBytes(string.Concat(records)))));
+            }
+            finally
+            {
+                scope?.Dispose();
+            }
+        }
+
+        [Test]
         public void PowerShell续建必须先核对固定交接身份再调用Unity()
         {
             var script = ReadProjectFile("Tools/HybridCLR/Invoke-HotUpdateDemo.ps1");
@@ -217,6 +315,32 @@ namespace TGF.Game.Tests.EditMode.Stage3
             var endIndex = source.IndexOf(end, startIndex + start.Length, StringComparison.Ordinal);
             Assert.That(endIndex, Is.GreaterThan(startIndex), $"缺少合同终点：{end}。");
             return source.Substring(startIndex, endIndex - startIndex);
+        }
+
+        private static string ComputeSha256(byte[] data)
+        {
+            using (var sha = SHA256.Create())
+            {
+                return string.Concat(sha.ComputeHash(data).Select(value => value.ToString("x2")));
+            }
+        }
+
+        [Serializable]
+        private sealed class ConfigPackageManifestProbe
+        {
+            public string schemaVersion;
+            public string dataVersion;
+            public string minimumClientVersion;
+            public ConfigPackageManifestFileProbe[] files;
+            public string contentHash;
+        }
+
+        [Serializable]
+        private sealed class ConfigPackageManifestFileProbe
+        {
+            public string path;
+            public long size;
+            public string sha256;
         }
     }
 }
