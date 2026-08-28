@@ -1,118 +1,97 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T19:16:23+08:00
-任务结果：**Stage 7 Windows 正式性能验收被当前固定 Unity 引擎外部阻塞；本任务已按停止条件收口**
+更新时间：2026-08-28T19:26:52+08:00
+任务结果：**Stage 9 Windows 发布链证据闭环执行中；A0 已冻结，尚未完成**
 
-## 1. 项目目标与本任务结论
+## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
-- 项目总验收合同仍为 `A0`，来源为 `docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前 `TaskKey`：`Framework + Stage 7 Windows 同进程三快照证据闭环 + A0 + Stage 7`。
-- 本任务只处理 Windows Stage 7 同进程三快照证据，没有进入 Android、WebGL、iOS、四平台最终 CI 或其他里程碑。
-- 最终结论：进度文件共享竞争已用最小读取侧修复消除；唯一正式矩阵的 9 轮证据全部有效，但 6 个同进程三快照运行均在第三张 Unity 原生 MemoryCapture 内无回调，3 个关闭后单快照对照全部完成。当前固定 Unity `6000.5.10f1` 没有公开取消、重置或恢复挂起快照的 API，因此 Stage 7 Windows 正式性能验收保持真实外部阻塞，不得冒充通过。
+- 项目总验收合同仍为 `A0`，来源为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
+- 当前唯一 `TaskKey`：`Framework + Stage 9 Windows 发布链证据闭环 + A0 + Stage 9`。
+- 当前任务等级为 `C2`；只闭合 Windows 所需的 Stage 9 发布链证据，不代表整个 Framework 完成。
+- 启动基线为已验证提交 `6b502becee6ac3b03eac12caca9d5d07e2cd065e`。
 
-### A0 验收项
+## 2. 冻结验收合同 A0
 
 | 编号 | 状态 | 验收项与证据边界 |
 | --- | --- | --- |
-| `AC-1` | 已验证 | 从项目清单、锁文件、已安装官方包和官方资料核对 Unity `6000.5.10f1`、Memory Profiler `1.1.12`、PowerShell `7.6.4` 及环境恢复工具的准确版本、支持状态和 API 边界。 |
-| `AC-2` | 已验证 | 只把看门狗读取 `snapshot-progress.json` 的共享标志改为 `ReadWrite | Delete`；Player/C#、schema 4、写端 `File.Replace`、CaptureFlags 和验收语义未变。直接合约与看门狗原子替换回归通过。 |
-| `AC-3` | 已验证 | 唯一正式 Windows Development IL2CPP Profiler Player 构建成功并绑定实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd`；BuildReport 证明 Unity、平台、后端、Profiler 标志和 0 error。 |
-| `AC-4` | 已验证 | 唯一既定三模式、每模式三次矩阵有效完成；9/9 轮证据有效、离线资源账本规范，生成最终分类报告，没有把跨进程单快照冒充同进程三快照。 |
-| `AC-5` | 外部阻塞（已证实） | `production-baseline` 0/3、`three-no-shutdown` 0/3、`single-after-shutdown` 3/3，分类 `same-process-third-snapshot-stall`；第三快照阻塞位于当前固定 Unity 原生 MemoryCapture，正式 Windows 三快照性能证据不能通过。 |
-| `AC-6` | 已验证 | 本文件已更新为最终单一事实来源；只提交本 TaskKey 拥有的代码与状态，不提交字体、构建生成物或性能制品，并按长任务协议继续原 Framework 接力。 |
+| `AC-1` | 待验证 | 从项目清单、锁文件和官方来源核对 Git LFS `3.6.0`、Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；按仓库锁定入口完成 LFS、NuGet 和本地 libil2cpp 环境恢复。 |
+| `AC-2` | 待验证 | Windows 目标的既有生成器、Build Profile、HybridCLR Generate All、六包 YooAsset SBP、发布相容校验和受跟踪文件恢复具有确定性；两份 `BuildManifest.json` 字节一致并绑定同一 Profile、版本、构建号和源码提交。 |
+| `AC-3` | 待验证 | `development-windows` 真实 IL2CPP Player 构建成功；BuildReport、实际 Windows64 平台、输出路径、内嵌清单、源码提交和 Player SHA-256 一致；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，且缺少 TGF 端点时只进入明确的未配置分支。 |
+| `AC-4` | 待验证 | 在不重建同一演示 Player 的前提下完成 v1/v2 代码切换以及配置/普通资源切换；Player 摘要保持一致，资源版本与请求证据可复核；既有回滚正负门禁通过。Mock 或本地夹具只证明相应局部合同，不冒充真实生产服务。 |
+| `AC-5` | 待验证 | `release-windows` 真实 IL2CPP Player、Production 清单、无 Development/Profiler 漂移、外部 Authenticode 与时间戳、签名后启动冒烟全部通过；缺少真实 HTTPS 资源根、WSS TGF 服务、签名钩子、受信证书或时间戳时准确标记真实阻塞，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
+| `AC-6` | 待验证 | Development/Release 的逐文件 SHA-256 归档、双清单、六包 SBP/Builtin Catalog、CodePackage、BuildReport、测试和冒烟证据闭包通过；成组回滚 Player、资源、代码、配置和协议的门禁通过。Stage 7 历史证据不得从其他工作区复制，也不得为满足 Development 归档而重跑。 |
+| `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A0 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告本 TaskKey 完成。 |
 
-停止条件已经触发：不得在当前任务继续增加 Player/C# 状态、等待帧、重试、替代流程、第二份 Player 或第二次矩阵。停止无效重试和如实记录外部阻塞不属于降低目标。
+### 完成条件
 
-## 2. Git、安全状态与文件归属
+1. `AC-1` 至 `AC-7` 全部为“已验证”。
+2. Development 与 Release Windows 的真实构建、启动、身份、归档和回滚证据均绑定本任务提交。
+3. 顶层 Windows 质量门通过，受跟踪文件恢复后工作树符合交付约定。
+4. 当前任务获授权变更已经使用中文主题和正文提交。
 
-- 当前是独立 Codex worktree 的 detached HEAD；启动基线为 `f868b2eb09bd3579ad30c7930f7b309d52a9329b`。
-- schema 4 延迟最终化提交 `c7d6e9ebb8223dd081af02eee19d2b2215418a8e` 保持不变，没有回退。
-- 最小修复实施提交：`136cff4cc5ca4e87ee7f815df4184c547a0eb0fd`（`修复阶段七进度文件共享竞争`）。
-- 实施提交只包含：
-  - `Tools/Stage7/Stage7WindowsPlayerCaptureProcess.ps1`
-  - `Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1`
-  - `Tools/Stage7/Test-Stage7WindowsPlayerCaptureWatchdog.ps1`
-  - `DEVELOPMENT_STATUS.md`
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf` 是 Git LFS 归一化假阳性，不属于本任务：工作区文件始终为 350200 字节，未经过滤哈希、HEAD 与 index raw blob 始终同为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。提交、环境恢复和构建均没有覆盖、还原或夹带该字体。
-- 三个可恢复 stash 均未应用：
-  - `9c4152bd7035a861ebbaaf045bf98cf4656a4862`：本轮正式 Player 构建产生的 118 个受跟踪生成变化，仅位于既定 BuildManifest、CodePackage、StreamingAssets 清单和 `ProjectSettings.asset` 范围。
-  - `7b90c95e63d60f2d7a420e95c2ff008bdeaab788`：LFS 未水合时 Unity 首次导入把 URP 全局设置 `m_RuntimeSettings` 清空的单文件噪声，已按精确路径可恢复隔离。
-  - `294bdf7f67e2adaade9c606e388f9d257ce5d300`：上一任务的 schema 4 Player 构建生成变化，始终未应用。
-- 性能制品和 Player 位于忽略目录，不进入提交；当前没有 Unity Editor、Player、构建或矩阵进程运行。
+### 阻塞条件
 
-## 3. 固定版本与官方支持边界
+- 官方来源无法确认锁定工具的准确版本、支持状态或既有接入方式。
+- Production HTTPS/WSS 服务、Authenticode 签名钩子、受信证书或时间戳材料缺失。
+- 仓库冻结合同仍要求本轮 Stage 7 产物才能归档，而用户明确禁止重跑或从其他工作区复制 Stage 7 产物。
+- Unity、HybridCLR、YooAsset 或 IL2CPP 在本机真实执行中出现不能在当前范围内消除的外部失败。
 
-| 项目 | 固定版本 | 核验结论 |
-| --- | --- | --- |
-| Unity Editor | `6000.5.10f1` / `3bd4f66ad299` | 项目版本、本机 Editor 与官方发布页完全一致。 |
-| Memory Profiler | `1.1.12` | manifest、lock、官方 Registry 和精确包一致；是当前稳定版，最低 Unity 为 `2022.3`，未发现弃用声明。 |
-| Profile Analyzer | `1.4.0` | 处理 `.pdata`，不是运行时 `MemoryProfiler.TakeSnapshot` 的实现依赖。 |
-| PowerShell | `7.6.4` | 官方精确源码显示 FileSystem `Get-Content` 使用 `FileShare.ReadWrite`，不包含 `Delete`。 |
-| NuGetForUnity / MessagePack | `4.5.0` / `3.1.7` | 项目本地工具、Git 包和 `packages.config` 精确锁定；官方 README 推荐 fresh checkout 在首次 Unity 编译前用 CLI 恢复。 |
-| HybridCLR | `8.14.1` | 包、锁文件、本地 libil2cpp 版本一致；官方 8.14.1 修复 Unity 6000.5.x Installer 分支选择，项目安装兼容性门禁通过。 |
+## 3. 明确非目标
 
-官方依据：
+- 不进入 Android、WebGL、iOS、四平台最终汇总 CI 或其他顶层里程碑。
+- 不重跑 Stage 7，不修改其 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试或判定语义，不把单快照冒充同进程三快照。
+- 不启用 Entities，不升级 Unity、包、CLI、依赖或外部工具，不重构架构。
+- 不接入新的服务、平台、原生代码、通用框架、安全边界或持久状态机。
+- 不伪造真实 TGF 服务、Production 资源、授权资产、签名材料或外部设备证据。
 
-1. Unity `6000.5.10f1`：<https://unity.com/releases/editor/whats-new/6000.5.10f1>。
-2. Memory Profiler Registry、精确包、`TakeSnapshot` 文档与精确引擎绑定：<https://packages.unity.com/com.unity.memoryprofiler>、<https://download.packages.unity.com/com.unity.memoryprofiler/-/com.unity.memoryprofiler-1.1.12.tgz>、<https://docs.unity3d.com/6000.5/Documentation/ScriptReference/Unity.Profiling.Memory.MemoryProfiler.TakeSnapshot.html>、<https://github.com/Unity-Technologies/UnityCsReference/blob/6000.5.10f1/Runtime/Profiler/ScriptBindings/MemoryProfiling.bindings.cs>。
-3. PowerShell FileSystemProvider 与 .NET `FileShare.Delete`：<https://github.com/PowerShell/PowerShell/blob/v7.6.4/src/System.Management.Automation/namespaces/FileSystemProvider.cs>、<https://learn.microsoft.com/dotnet/api/system.io.fileshare>。
-4. NuGetForUnity `v4.5.0` 与 fresh checkout CLI 恢复说明：<https://github.com/GlitchEnzo/NuGetForUnity/releases/tag/v4.5.0>、<https://github.com/GlitchEnzo/NuGetForUnity#restoring-packages-after-a-fresh-checkout>。
-5. HybridCLR `8.14.1` 发布记录与 Installer 官方说明：<https://github.com/focus-creative-games/hybridclr_unity/blob/main/RELEASELOG.md#8141>、<https://www.hybridclr.cn/en/docs/basic/com.code-philosophy.hybridclr>。
+## 4. 文件与环境归属
 
-`MemoryProfiler.TakeSnapshot(path, finishCallback, captureFlags)` 是当前非弃用 API。官方要求上一张完成回调触发后才能开始下一张；项目严格遵守。官方没有规定回调后的额外帧冷却，也没有公开 `Cancel`、`Abort`、`Reset` 或挂起恢复接口。项目使用的 `ManagedObjects | NativeObjects | NativeAllocations` 与官方示例一致；当前固定版本资料、官方包 CHANGELOG、精确源码和 Issue Tracker 中没有直接匹配“同一 Player 第三次快照必然挂起”的记录。
+### 允许写入
 
-## 4. 最小修复与受影响验证
+- 单一状态源：`DEVELOPMENT_STATUS.md`。
+- 仅在可复现的 Stage 9 Windows 直接缺陷需要修复时：`Tools/Build/`、`Tools/CI/`、`Assets/Game/Editor/Build/`、`Assets/Game/Tests/EditMode/Stage9/` 及对应 `BUILD.md`；任何实质范围变化必须先停止并变更合同。
+- 本轮可重现、被 Git 忽略的工件：`Builds/`、`Bundles/`、`Artifacts/`、`Logs/`、`Assets/StreamingAssets/yoo/`。
+- 构建期间变化的受跟踪生成物只能由既有事务机制临时拥有，并必须按原始字节与 SHA-256 恢复；不得作为本任务实现提交。
 
-- 根因假设：上一矩阵最后一轮的 `File.Replace` 失败由看门狗并发 `Get-Content` 缺少共享删除权限直接造成。
-- 实施：新增局部 `Read-Stage7SnapshotProgressForWatchdog`，仅用 `FileShare.ReadWrite | FileShare.Delete` 读取进度 JSON，并复用既有 `ConvertFrom-Stage7Json`。写端、原子替换、轮询、超时和进程树行为不变。
-- `Test-Stage7WindowsPlayerCaptureContract.ps1` 最终通过，输出 `[FRAMEWORK_STAGE7_WINDOWS_CAPTURE_CONTRACT_READY]`；静态锁定共享删除并禁止该路径回退到 `Get-Content`。
-- `Test-Stage7WindowsPlayerCaptureWatchdog.ps1` 最终通过，输出 `[FRAMEWORK_STAGE7_WATCHDOG_SELF_TEST_READY]`；真实验证读句柄保持打开时 `File.Replace` 仍可发布完整新 JSON，旧读者仍取得完整旧 JSON。
-- 唯一正式矩阵 9/9 轮均有效，所有日志中 `File.Replace`、`IOException` 和“无法删除要被替换的文件”为 0，修复假设得到本次实证支持。
-- 未修改 `Stage7PlayerCaptureController.cs`、快照完成闩锁、CaptureFlags、schema 4、矩阵或任何验收判断；本修复没有宣称解除第三快照原生阻塞。
+### 禁止触碰
 
-## 5. 环境准备与唯一正式构建
+- `Tools/Stage7/`、Stage 7 Player/C#、schema 4 与实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：其工作区文件应保持 350200 字节，raw blob、HEAD 与 index 哈希应保持 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；不得提交、覆盖、还原或夹带。
+- 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
+- 不复制其他 worktree 的 Player、包、日志、报告或性能产物，不把同机其他任务进程和文件当作本轮证据。
 
-- 新 worktree 首次启动缺少被忽略的 `Assets/Packages`，Unity 在 Player 构建前因 MessagePack 类型缺失终止。按仓库既有 `Tools/Validation/Test-NuGetCleanRestore.ps1 -RestoreOnly` 恢复锁定包，输出 `[NUGET_CLEAN_RESTORE_READY]`；这次缺包启动不计正式构建。
-- 之后 Generate All 安装门发现 worktree 缺少本地 libil2cpp，仍在 Player 构建前 fail-closed。只用项目既有 `Stage0DependencyInstaller.InstallHybridClr` 安装 HybridCLR `8.14.1`；独立门禁输出 `[STAGE3_HYBRIDCLR_INSTALL_OK]`，包版本、本地版本和 Unity 兼容性一致。
-- Git LFS 共享对象库在精确排除历史字体假阳性后通过 `fsck`；只对 `git lfs ls-files --name-only` 返回的 123 个真实指针执行 checkout。恢复后 123/123 水合、指针数 0，Noto 字体由 132 字节指针恢复为 8,331,336 字节，字体假阳性未被触及。
-- 环境门禁闭合后执行唯一正式构建：
-  - BuildReport：`Artifacts/BuildReports/development-windows.json`
-  - Player：`Builds/Development/Windows/TGFFramework.exe`
-  - revision：`136cff4cc5ca4e87ee7f815df4184c547a0eb0fd`
-  - buildNumber / packageVersion：`stage7win-136cff4-01`
-  - Unity：`6000.5.10f1`
-  - 结果：`Succeeded`，Windows64，`Development`、`Il2CPP`、`ConnectWithProfiler`，0 error、3 warning，138.186 秒
-  - Player SHA-256：`6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`
-  - BuildManifest SHA-256：`c2e444eb28949435b7e52ea4deb8e12d6dd223d600ec3918cfa79ce93b087135`
+## 5. 验证预算与停止条件
 
-## 6. 唯一正式矩阵与外部阻塞证据
+- Git LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装各执行一次正式环境准备；失败后只按新证据做受影响复验。
+- Development 与 Release Windows 各最多执行一次正式完整生成/构建；局部失败修复后只重跑原失败项和直接受影响边界。
+- 顶层 Windows 完整质量门只在变更冻结、证据准备收口时执行一次；Stage 7 历史证据直接沿用其已收口结论，不执行其采集、矩阵或 Player 流程。
+- 同一根因只允许原始失败和两次有效修复复验；第三次仍失败即停止叠加修复并交接。
+- 外部服务、凭据或授权资产经环境配置核对和一次确认性验证后仍不可用，立即记录真实阻塞，不构造更多替代机制。
+- 单任务累计活跃执行上限 4 小时；每 90 分钟运行治理检查点；上下文压缩上限 2 次。
+- 直接子代理预算 3/3，全部只读且不得派生；不再创建其他子代理。
 
-- 最终报告：`Artifacts/Stage7/Diagnostics/136cff4cc5ca4e87ee7f815df4184c547a0eb0fd/diagnostic-matrix.json`
-- 报告身份：schema `2`、Unity `6000.5.10f1`、IL2CPP、revision `136cff4...`、每模式 3 次、单快照超时 60 秒。
-- 报告 SHA 绑定：Player `6a3b0d15...`、BuildReport `cd723b92fe3f6a97fd734c2c1c0a10465a98dfb069d73aec56601e912c8cb072`、控制器源码 `81c48eb66e8b11ee8a50fe0a811c45521147d7c93281e1a15ec5c141b56b620d`。
+## 6. 启动现场与已知事实
 
-| 模式 | 有效结果 | 终态 |
-| --- | --- | --- |
-| `production-baseline` | 3/3 有效；均完成前两张，第三张超时 | `timed-out` |
-| `three-no-shutdown` | 3/3 有效；均完成前两张，第三张超时 | `timed-out` |
-| `single-after-shutdown` | 3/3 有效；关闭后唯一快照完成 | `completed` |
+- 当前 worktree：`C:\Users\Administrator\.codex\worktrees\5ab7\Framework`，detached HEAD。
+- A0 冻结前 HEAD 为 `6b502becee6ac3b03eac12caca9d5d07e2cd065e`，工作树干净。
+- 当前进程未配置 Production 资源根、TGF 服务端点、Windows 签名钩子、证书 SHA-256 或时间戳 URL；`AC-5` 和 Release 归档存在待确认真实阻塞。
+- 统一 `development-windows` 完整 CI 会硬绑定本轮 Stage 7 采集和当前 Stage 7 归档工件。本任务不得调用该完整模式伪造成功，只使用仓库既有窄入口形成 Windows Stage 9 证据。
 
-六个同进程超时运行具有一致原生边界：第三次均记录 `Header Serialization`、`Waiting for current load operation`、`Metadata Serialization`、`Capture flags Serialization`、`Managed Heaps`、`Managed Stacks`，随后 60 秒内不再进入 `Managed Metadata`，没有 `MemoryCapture took`、没有完成回调，schema 4 进度保持 `sequence=3/state=started`。每轮均留下可哈希的 `.tmpsnap`，大小 44,650,496–51,138,560 字节；超时证据的单调观测和 UTC 初始年龄共同满足硬超时合同。
+## 7. 上一里程碑不可变结论
 
-三个关闭后单快照对照均完整经过 `Managed Metadata`、Native Objects/Allocations 和 System Memory 阶段，分别在 1015、1014、993 ms 完成；schema 4 元数据均为接受回调 1 次、最终化 1 次、最小最终化延迟 1 个 PlayerLoop，且生成完整 `.snap`、raw profiler 与 SHA-256。
+- Stage 7 唯一正式矩阵 9/9 轮有效，分类为 `same-process-third-snapshot-stall`。
+- Unity `6000.5.10f1` 同进程第三次原生 MemoryCapture 外部阻塞已经正式记录；schema 4 和提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 必须保留。
+- 本任务不得通过重跑、增加等待/重试、改变 Player/C# 或复制旧产物重新解释该结论。
 
-因此最终分类为 `same-process-third-snapshot-stall`。`three-no-shutdown` 与生产模式同样阻塞，排除 Shutdown 是必要原因；关闭后首张 3/3 完成，排除目标机器或 CaptureFlags 对单次采集普遍不可用。应用层严格等待前一回调，进度竞争已消除，阻塞发生在 Unity 原生 MemoryCapture 且公开 API 无恢复入口，故当前固定版本下属于真实外部引擎阻塞。
+## 8. 治理账本
 
-## 7. 治理账本与项目后续
-
-- 任务等级：`C2`；累计活跃执行约 2 小时，未到 4 小时边界。
-- 上下文压缩：1/2；没有新增顶层目标。
-- 直接子代理：3/3，均已完成且只读，未写入共享来源，也未派生子代理。
-  - `official_unity_sources`：固定版本、API、支持状态和公开恢复边界核验。
-  - `stage7_evidence_analysis`：历史证据与第三快照停滞边界分析。
-  - `stage7_replace_review`：`File.Replace` 并发竞争和最小读取侧修复审查。
-- 当前没有 Unity、Player、构建或矩阵原子动作运行；本 TaskKey 不再实施其他代码、构建或采集。
-- Stage 7 Windows 正式性能验收保持外部阻塞；当前局部任务完成不等于整个 Framework 完成。
-- 冻结 revision 的最终完整质量门、Android、WebGL、iOS 基本构建与平台启动、四平台最终 CI，以及需要真实资产、服务、凭据或设备的验收仍未完成。
-- 按持续交付约束，本状态结论提交后必须创建且只创建一个全新独立后继任务，从本轮已验证提交继续下一个单一顶层里程碑；后继任务只读全局规范、长任务协议、本文件、Git 现场和该里程碑必需文件，不回放旧会话。
+- A0 冻结时间：2026-08-28T19:26:52+08:00。
+- 累计活跃执行：约 10 分钟；下一检查点为累计 90 分钟。
+- 上下文压缩：0/2。
+- 直接子代理：3/3，均为只读官方版本核验，当前执行中：
+  - `verify_lfs`：Git LFS `3.6.0` 官方来源与安全水合边界。
+  - `verify_nuget`：NuGetForUnity `4.5.0`、MessagePack `3.1.7` 与清洁恢复入口。
+  - `verify_unity_hybrid`：Unity、Unity CLI、HybridCLR `8.14.1`、YooAsset `2.3.19`。
+- 当前无 Unity Editor、Player、构建、测试或恢复命令由本任务启动。
+- 唯一下一动作：完成三组官方核验后，按 `AC-1` 精确恢复本 worktree 环境并保存隔离证据。
