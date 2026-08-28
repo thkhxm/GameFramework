@@ -514,8 +514,14 @@ if ($TargetPlatform -ne 'Editor') {
             $recordedRawProfilerSha256 -cnotmatch '^[0-9a-f]{64}$' -or
             $actualRawProfilerSha256 -cne $recordedRawProfilerSha256 -or
             -not [string]::IsNullOrWhiteSpace([string]$captureMetadata.failure) -or
-            [string]$snapshotProgress.schemaVersion -cne '2' -or
+            [string]$snapshotProgress.schemaVersion -cne '3' -or
             [string]$snapshotProgress.captureId -cne $captureId -or
+            [string]$snapshotProgress.captureMode -cne 'production' -or
+            [int]$snapshotProgress.shutdownInvocationCount -ne 1 -or
+            [int]$snapshotProgress.persistentContainersBeforeShutdown -ne 3 -or
+            [int]$snapshotProgress.persistentContainersAfterShutdown -ne 0 -or
+            [string]$snapshotProgress.serviceDisposeCompletedUtc -cne
+                [string]$captureMetadata.serviceDisposeCompletedUtc -or
             [int]$snapshotProgress.sequence -ne 3 -or
             [string]$snapshotProgress.snapshot -cne 'memory-after-shutdown.snap' -or
             [string]$snapshotProgress.state -cne 'completed' -or

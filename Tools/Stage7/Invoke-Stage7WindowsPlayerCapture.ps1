@@ -312,12 +312,18 @@ if ($recordedRawProfilerBytes -le 0 -or
     $actualRawProfilerSha256 -cne $recordedRawProfilerSha256) {
     throw '阶段7 Player 退出后的 Profiler 原始日志与封口长度或 SHA-256 不一致。'
 }
-if ([string]$finalSnapshotProgress.schemaVersion -cne '2' -or
+if ([string]$finalSnapshotProgress.schemaVersion -cne '3' -or
+    [string]$finalSnapshotProgress.captureMode -cne 'production' -or
     [string]::IsNullOrWhiteSpace([string]$finalSnapshotProgress.captureId) -or
     [string]$finalSnapshotProgress.captureId -cne [string]$captureMetadata.captureId -or
     [int]$finalSnapshotProgress.sequence -ne 3 -or
     [string]$finalSnapshotProgress.snapshot -cne 'memory-after-shutdown.snap' -or
     [string]$finalSnapshotProgress.state -cne 'completed' -or
+    [int]$finalSnapshotProgress.shutdownInvocationCount -ne 1 -or
+    [int]$finalSnapshotProgress.persistentContainersBeforeShutdown -ne 3 -or
+    [int]$finalSnapshotProgress.persistentContainersAfterShutdown -ne 0 -or
+    [string]$finalSnapshotProgress.serviceDisposeCompletedUtc -cne
+        [string]$captureMetadata.serviceDisposeCompletedUtc -or
     [string]::IsNullOrWhiteSpace([string]$finalSnapshotProgress.completedUtc)) {
     throw '阶段7 Player 的最终快照进度不是已完成的 Shutdown 后快照。'
 }

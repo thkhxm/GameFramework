@@ -335,7 +335,10 @@ namespace TGF.Game.Tests.EditMode.Stage7
                 Is.EqualTo("3"));
             Assert.That(
                 Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
-                Is.EqualTo("2"));
+                Is.EqualTo("3"));
+            Assert.That(
+                Stage7PlayerCaptureController.DiagnosticModeReadyLogMarker,
+                Is.EqualTo("[FRAMEWORK_STAGE7_DIAGNOSTIC_MODE_READY]"));
             Assert.That(
                 Stage7PlayerCaptureController.DiagnosticModeSwitch,
                 Is.EqualTo("-tgfStage7DiagnosticMode"));

@@ -11,6 +11,7 @@ function Invoke-PlayerCapture {
         [Parameter(Mandatory = $true)][string]$SnapshotTimeoutReportPath,
         [Parameter(Mandatory = $true)][int]$Timeout,
         [Parameter(Mandatory = $true)][int]$SnapshotTimeout,
+        [ValidateNotNullOrEmpty()][string]$ExpectedCaptureMode = 'production',
         [string[]]$ExpectedSnapshotNames = @(
             'memory-steady.snap',
             'memory-peak.snap',
@@ -73,7 +74,7 @@ function Invoke-PlayerCapture {
                 $progress = $null
             }
             if ($null -eq $progress -or
-                [string]$progress.schemaVersion -cne '2') {
+                [string]$progress.schemaVersion -cne '3') {
                 continue
             }
             if ([string]$progress.state -cne 'started') {
@@ -85,6 +86,7 @@ function Invoke-PlayerCapture {
 
             $sequence = [int]$progress.sequence
             if ([string]::IsNullOrWhiteSpace([string]$progress.captureId) -or
+                [string]$progress.captureMode -cne $ExpectedCaptureMode -or
                 $sequence -lt 1 -or
                 $sequence -gt $ExpectedSnapshotNames.Count -or
                 [string]$progress.snapshot -cne $ExpectedSnapshotNames[$sequence - 1]) {
@@ -113,9 +115,42 @@ function Invoke-PlayerCapture {
 
             $process.Kill($true)
             $process.WaitForExit()
+            $snapshotDirectory = Split-Path -Parent $SnapshotProgressPath
+            $partialSnapshotPath = [IO.Path]::ChangeExtension(
+                (Join-Path $snapshotDirectory ([string]$progress.snapshot)),
+                '.tmpsnap')
+            $partialSnapshotExists = Test-Path -LiteralPath $partialSnapshotPath -PathType Leaf
+            $partialSnapshotBytes = 0L
+            $partialSnapshotLastWriteUtc = ''
+            $partialSnapshotSha256 = ''
+            $partialSnapshotFooterHex = ''
+            if ($partialSnapshotExists) {
+                $partialItem = Get-Item -LiteralPath $partialSnapshotPath
+                $partialSnapshotBytes = [long]$partialItem.Length
+                $partialSnapshotLastWriteUtc = $partialItem.LastWriteTimeUtc.ToString('O')
+                if ($partialSnapshotBytes -gt 0L) {
+                    $partialSnapshotSha256 =
+                        (Get-FileHash -LiteralPath $partialSnapshotPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                }
+                if ($partialSnapshotBytes -ge 4L) {
+                    $stream = [IO.File]::OpenRead($partialSnapshotPath)
+                    try {
+                        [void]$stream.Seek(-4L, [IO.SeekOrigin]::End)
+                        $footerBytes = [byte[]]::new(4)
+                        if ($stream.Read($footerBytes, 0, $footerBytes.Length) -eq $footerBytes.Length) {
+                            $partialSnapshotFooterHex =
+                                [Convert]::ToHexString($footerBytes).ToLowerInvariant()
+                        }
+                    }
+                    finally {
+                        $stream.Dispose()
+                    }
+                }
+            }
             [ordered]@{
                 schemaVersion = 1
                 captureId = [string]$progress.captureId
+                captureMode = [string]$progress.captureMode
                 sequence = $sequence
                 snapshot = [string]$progress.snapshot
                 state = 'timed-out'
@@ -123,6 +158,12 @@ function Invoke-PlayerCapture {
                 initialUtcAgeSeconds = $snapshotInitialAgeSeconds
                 monotonicObservedSeconds = $snapshotStopwatch.Elapsed.TotalSeconds
                 elapsedSeconds = $snapshotElapsedSeconds
+                partialSnapshotPath = $partialSnapshotPath
+                partialSnapshotExists = $partialSnapshotExists
+                partialSnapshotBytes = $partialSnapshotBytes
+                partialSnapshotLastWriteUtc = $partialSnapshotLastWriteUtc
+                partialSnapshotSha256 = $partialSnapshotSha256
+                partialSnapshotFooterHex = $partialSnapshotFooterHex
                 playerProcessId = $process.Id
                 startedUtc = $startedUtc.ToString('O')
                 detectedUtc = $now.ToString('O')

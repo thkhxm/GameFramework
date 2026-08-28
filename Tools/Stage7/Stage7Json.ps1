@@ -76,11 +76,17 @@ function Assert-Stage7CaptureCooldownEvidence {
     $captureMode = [string](Get-Stage7RequiredProperty `
         -Value $Metadata -Name 'captureMode' -Description '阶段7采集元数据')
     if ($metadataSchema -cne '3' -or
-        $progressSchema -cne '2' -or
+        $progressSchema -cne '3' -or
         $captureMode -cne 'production' -or
         [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'shutdownInvocationCount' -Description '阶段7采集元数据') -ne 1 -or
         [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'persistentContainersBeforeShutdown' -Description '阶段7采集元数据') -ne 3 -or
         [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'persistentContainersAfterShutdown' -Description '阶段7采集元数据') -ne 0 -or
+        [string](Get-Stage7RequiredProperty -Value $Progress -Name 'captureMode' -Description '阶段7快照进度') -cne $captureMode -or
+        [int](Get-Stage7RequiredProperty -Value $Progress -Name 'shutdownInvocationCount' -Description '阶段7快照进度') -ne 1 -or
+        [int](Get-Stage7RequiredProperty -Value $Progress -Name 'persistentContainersBeforeShutdown' -Description '阶段7快照进度') -ne 3 -or
+        [int](Get-Stage7RequiredProperty -Value $Progress -Name 'persistentContainersAfterShutdown' -Description '阶段7快照进度') -ne 0 -or
+        [string](Get-Stage7RequiredProperty -Value $Progress -Name 'serviceDisposeCompletedUtc' -Description '阶段7快照进度') -cne
+            [string](Get-Stage7RequiredProperty -Value $Metadata -Name 'serviceDisposeCompletedUtc' -Description '阶段7采集元数据') -or
         [string]::IsNullOrWhiteSpace($metadataCaptureId) -or
         $progressCaptureId -cne $metadataCaptureId -or
         [int](Get-Stage7RequiredProperty -Value $Progress -Name 'sequence' -Description '阶段7快照进度') -ne 3 -or

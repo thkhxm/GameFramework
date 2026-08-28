@@ -137,8 +137,9 @@ try {
         $timeoutReportPath = Join-Path $testDirectory 'snapshot-timeout.json'
         $childPidPath = Join-Path $testDirectory 'child.pid'
         [ordered]@{
-            schemaVersion = '2'
+            schemaVersion = '3'
             captureId = [Convert]::ToBase64String([Guid]::NewGuid().ToByteArray())
+            captureMode = 'production'
             sequence = 3
             snapshot = 'memory-after-shutdown.snap'
             state = 'started'
@@ -146,6 +147,8 @@ try {
             completedUtc = ''
         } | ConvertTo-Json -Depth 4 |
             Set-Content -LiteralPath $progressPath -Encoding UTF8
+        $partialSnapshotPath = Join-Path $testDirectory 'memory-after-shutdown.tmpsnap'
+        [IO.File]::WriteAllBytes($partialSnapshotPath, [byte[]](1, 2, 3, 4, 5, 6, 7, 8))
 
         $pwshLiteral = ConvertTo-SingleQuotedPowerShellLiteral -Value $pwshPath
         $childPidLiteral = ConvertTo-SingleQuotedPowerShellLiteral -Value $childPidPath
@@ -188,6 +191,7 @@ Start-Sleep -Seconds 30
         $parentProcessId = [int]$timeoutReport.playerProcessId
         $childProcessId = [int](Get-Content -LiteralPath $childPidPath -Raw -Encoding UTF8)
         if ([string]$timeoutReport.schemaVersion -cne '1' -or
+            [string]$timeoutReport.captureMode -cne 'production' -or
             [int]$timeoutReport.sequence -ne 3 -or
             [string]$timeoutReport.snapshot -cne 'memory-after-shutdown.snap' -or
             [string]$timeoutReport.state -cne 'timed-out' -or
@@ -195,6 +199,12 @@ Start-Sleep -Seconds 30
             [double]$timeoutReport.initialUtcAgeSeconds -le 1.0 -or
             [double]$timeoutReport.monotonicObservedSeconds -lt 0.0 -or
             [double]$timeoutReport.elapsedSeconds -le 1.0 -or
+            $timeoutReport.partialSnapshotExists -isnot [bool] -or
+            -not [bool]$timeoutReport.partialSnapshotExists -or
+            [string]$timeoutReport.partialSnapshotPath -cne $partialSnapshotPath -or
+            [long]$timeoutReport.partialSnapshotBytes -ne 8L -or
+            [string]$timeoutReport.partialSnapshotSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+            [string]$timeoutReport.partialSnapshotFooterHex -cne '05060708' -or
             $parentProcessId -le 0 -or
             $childProcessId -le 0 -or
             $parentProcessId -eq $childProcessId) {
@@ -209,8 +219,9 @@ Start-Sleep -Seconds 30
         $futureProgressPath = Join-Path $testDirectory 'future-snapshot-progress.json'
         $futureTimeoutReportPath = Join-Path $testDirectory 'future-snapshot-timeout.json'
         [ordered]@{
-            schemaVersion = '2'
+            schemaVersion = '3'
             captureId = [Convert]::ToBase64String([Guid]::NewGuid().ToByteArray())
+            captureMode = 'production'
             sequence = 1
             snapshot = 'memory-steady.snap'
             state = 'started'

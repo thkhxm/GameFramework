@@ -67,8 +67,9 @@ $metadata = [pscustomobject][ordered]@{
     captureEndedUtc = $captureEndedUtc.ToString('O')
 }
 $progress = [pscustomobject][ordered]@{
-    schemaVersion = '2'
+    schemaVersion = '3'
     captureId = $captureId
+    captureMode = 'production'
     sequence = 3
     snapshot = 'memory-after-shutdown.snap'
     state = 'completed'
@@ -88,6 +89,10 @@ $progress = [pscustomobject][ordered]@{
     afterShutdownSnapshotRequestedRealtimeSeconds = 62.15
     actualAfterShutdownSettleFrames = 120
     actualAfterShutdownSettleSeconds = 2.1
+    shutdownInvocationCount = 1
+    persistentContainersBeforeShutdown = 3
+    persistentContainersAfterShutdown = 0
+    serviceDisposeCompletedUtc = $metadata.serviceDisposeCompletedUtc
 }
 
 $result = Assert-Stage7CaptureCooldownEvidence -Metadata $metadata -Progress $progress

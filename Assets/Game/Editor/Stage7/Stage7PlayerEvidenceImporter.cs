@@ -954,6 +954,7 @@ namespace TGF.Game.Editor.Stage7
                     Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
                     StringComparison.Ordinal) ||
                 !string.Equals(progress.captureId, metadata.captureId, StringComparison.Ordinal) ||
+                !string.Equals(progress.captureMode, metadata.captureMode, StringComparison.Ordinal) ||
                 progress.sequence != 3 ||
                 !string.Equals(progress.snapshot, "memory-after-shutdown.snap", StringComparison.Ordinal) ||
                 !string.Equals(progress.state, "completed", StringComparison.Ordinal) ||
@@ -1005,6 +1006,15 @@ namespace TGF.Game.Editor.Stage7
                 Math.Abs(
                     progress.actualAfterShutdownSettleSeconds -
                     metadata.actualAfterShutdownSettleSeconds) > 0.001 ||
+                progress.shutdownInvocationCount != metadata.shutdownInvocationCount ||
+                progress.persistentContainersBeforeShutdown !=
+                    metadata.persistentContainersBeforeShutdown ||
+                progress.persistentContainersAfterShutdown !=
+                    metadata.persistentContainersAfterShutdown ||
+                !string.Equals(
+                    progress.serviceDisposeCompletedUtc,
+                    metadata.serviceDisposeCompletedUtc,
+                    StringComparison.Ordinal) ||
                 !TryParseRoundtrip(progress.completedUtc, out DateTimeOffset completed) ||
                 !TryParseRoundtrip(progress.startedUtc, out DateTimeOffset requested) ||
                 !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset captureEnded) ||
@@ -1249,6 +1259,9 @@ namespace TGF.Game.Editor.Stage7
             public int persistentContainersBeforeShutdown;
             public int persistentContainersAfterShutdown;
             public string serviceDisposeCompletedUtc;
+            public string diagnosticNoShutdownAnchorUtc;
+            public int diagnosticNoShutdownAnchorUnityFrame;
+            public double diagnosticNoShutdownAnchorRealtimeSeconds;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;
@@ -1259,6 +1272,7 @@ namespace TGF.Game.Editor.Stage7
         {
             public string schemaVersion;
             public string captureId;
+            public string captureMode;
             public int sequence;
             public string snapshot;
             public string state;
@@ -1278,6 +1292,13 @@ namespace TGF.Game.Editor.Stage7
             public double afterShutdownSnapshotRequestedRealtimeSeconds;
             public int actualAfterShutdownSettleFrames;
             public double actualAfterShutdownSettleSeconds;
+            public int shutdownInvocationCount;
+            public int persistentContainersBeforeShutdown;
+            public int persistentContainersAfterShutdown;
+            public string serviceDisposeCompletedUtc;
+            public string diagnosticNoShutdownAnchorUtc;
+            public int diagnosticNoShutdownAnchorUnityFrame;
+            public double diagnosticNoShutdownAnchorRealtimeSeconds;
         }
 
         [Serializable]

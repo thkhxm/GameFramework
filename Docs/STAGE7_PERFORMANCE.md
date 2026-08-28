@@ -295,7 +295,7 @@ Autoconnect Profiler 的运行。它将：
 
 每次进入 Unity 原生快照调用前，Player 都会把本轮 `captureId`、严格递增的 `sequence` 与开始时间
 原子刷新到 `snapshot-progress.json`；回调成功并完成 `.tmpsnap` 原子晋升后才标记 `completed`。
-最终进度使用版本 2，`capture-metadata.json` 使用版本 3；两者共同记录峰值完成、服务关闭、第三次
+最终进度与 `capture-metadata.json` 均使用版本 3；两者共同记录峰值完成、服务关闭、第三次
 请求的 UTC、Unity 帧、单调时间、配置阈值与实际沉降量。版本 3 还固定记录采集模式、服务关闭次数、
 关闭前后三个持久 Native 容器计数及 Dispose 完成时间；Unity 导入器和进程外门禁分别复算并拒绝
 缺失、逆序、不足、容器未归零、诊断模式混入或两份文件不一致的证据。
@@ -373,8 +373,10 @@ pwsh -File Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1 `
 - `three-no-shutdown`：同进程、相同完整 CaptureFlags 连续采三份快照，但第三份前不释放阶段七性能服务；
 - `single-after-shutdown`：同一工作负载和 Profiler 流程完成后先释放阶段七性能服务，只采关闭后一份快照。
 
-脚本要求 Git 工作区干净，严格绑定当前提交、BuildReport、Player 路径与 Profiler 构建标记，并在
-`diagnostic-matrix.json` 记录 Player、控制器源码和 BuildReport 的 SHA-256。诊断成功只能写
+脚本要求 Git 工作区干净，严格绑定当前提交、Windows64 IL2CPP BuildReport、Player 内嵌
+BuildManifest 与 Profiler 构建标记，并在 `diagnostic-matrix.json` 记录启动程序、`UnityPlayer.dll`、
+`GameAssembly.dll`、`global-metadata.dat`、内嵌清单、控制器源码和 BuildReport 的 SHA-256。三个模式
+按轮次交错执行并各自固定重复三次，只有三次结果一致才允许分类；诊断成功只能写
 `[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY]`；正式导入器、证据生成器与 Windows 编排均只接受
 `captureMode=production`，因此诊断 `.snap`、原始 Profiler 或报告不能转成正式性能证据。
 

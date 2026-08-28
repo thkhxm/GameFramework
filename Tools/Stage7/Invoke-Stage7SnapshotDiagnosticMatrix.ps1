@@ -13,6 +13,9 @@ param(
     [ValidateRange(10, 600)]
     [int]$SnapshotTimeoutSeconds = 60,
 
+    [ValidateRange(3, 5)]
+    [int]$AttemptsPerMode = 3,
+
     [string]$OutputRoot = ''
 )
 
@@ -88,6 +91,7 @@ function Assert-PathInsideRoot {
 function Read-DiagnosticResult {
     param(
         [Parameter(Mandatory = $true)][string]$Mode,
+        [Parameter(Mandatory = $true)][int]$Attempt,
         [Parameter(Mandatory = $true)][string]$Directory,
         [Parameter(Mandatory = $true)][int]$ExpectedSequence,
         [Parameter(Mandatory = $true)][bool]$ProcessCompleted,
@@ -120,13 +124,77 @@ function Read-DiagnosticResult {
         ''
     }
 
+    if ($null -eq $progress -or
+        [string]$progress.schemaVersion -cne '3' -or
+        [string]$progress.captureMode -cne $Mode -or
+        [string]::IsNullOrWhiteSpace([string]$progress.captureId) -or
+        $playerLogText -notmatch
+            "\[FRAMEWORK_STAGE7_DIAGNOSTIC_MODE_READY\] mode=$([Regex]::Escape($Mode)) captureId=$([Regex]::Escape([string]$progress.captureId))") {
+        throw "诊断模式 $Mode 第 $Attempt 次运行没有证明模式参数已在 Player 内生效。"
+    }
+
+    $shutdownExpected = $Mode -cne 'three-no-shutdown'
+    if ($shutdownExpected) {
+        if ([int]$progress.shutdownInvocationCount -ne 1 -or
+            [int]$progress.persistentContainersBeforeShutdown -ne 3 -or
+            [int]$progress.persistentContainersAfterShutdown -ne 0 -or
+            [string]::IsNullOrWhiteSpace([string]$progress.serviceDisposeCompletedUtc)) {
+            throw "诊断模式 $Mode 第 $Attempt 次运行没有证明性能服务按 3 到 0 关闭并释放。"
+        }
+    }
+    elseif ([int]$progress.shutdownInvocationCount -ne 0 -or
+        [int]$progress.persistentContainersBeforeShutdown -ne 0 -or
+        [int]$progress.persistentContainersAfterShutdown -ne 0 -or
+        -not [string]::IsNullOrWhiteSpace([string]$progress.serviceDisposeCompletedUtc) -or
+        [string]::IsNullOrWhiteSpace([string]$progress.diagnosticNoShutdownAnchorUtc) -or
+        [int]$progress.diagnosticNoShutdownAnchorUnityFrame -le
+            [int]$progress.peakSnapshotCompletedUnityFrame -or
+        [int]$progress.diagnosticNoShutdownAnchorUnityFrame -
+            [int]$progress.peakSnapshotCompletedUnityFrame -ne 2 -or
+        [double]$progress.diagnosticNoShutdownAnchorRealtimeSeconds -le
+            [double]$progress.peakSnapshotCompletedRealtimeSeconds -or
+        [int]$progress.afterShutdownSnapshotRequestedUnityFrame -
+            [int]$progress.diagnosticNoShutdownAnchorUnityFrame -lt 120 -or
+        [double]$progress.afterShutdownSnapshotRequestedRealtimeSeconds -
+            [double]$progress.diagnosticNoShutdownAnchorRealtimeSeconds -lt 2.0) {
+        throw "诊断模式 $Mode 第 $Attempt 次运行没有形成等价沉降锚点或意外释放了性能服务。"
+    }
+
     if ($timedOut) {
         $timeout = ConvertFrom-Stage7Json -Json (
             Get-Content -LiteralPath $timeoutPath -Raw -Encoding UTF8)
+        $partialSnapshotPath = Join-Path $Directory 'memory-after-shutdown.tmpsnap'
+        $finalSnapshotPath = Join-Path $Directory 'memory-after-shutdown.snap'
+        $lastBeginIndex = $playerLogText.LastIndexOf(
+            '[FRAMEWORK_STAGE7_SNAPSHOT_BEGIN]',
+            [StringComparison]::Ordinal)
+        $lastSnapshotLog = if ($lastBeginIndex -ge 0) {
+            $playerLogText.Substring($lastBeginIndex)
+        }
+        else {
+            ''
+        }
         if ([string]$timeout.state -cne 'timed-out' -or
+            [string]$timeout.captureId -cne [string]$progress.captureId -or
+            [string]$timeout.captureMode -cne $Mode -or
             [int]$timeout.sequence -ne $ExpectedSequence -or
             [string]$timeout.snapshot -cne 'memory-after-shutdown.snap' -or
-            [double]$timeout.elapsedSeconds -lt $SnapshotTimeoutSeconds) {
+            [double]$timeout.elapsedSeconds -lt $SnapshotTimeoutSeconds -or
+            $timeout.partialSnapshotExists -isnot [bool] -or
+            -not [bool]$timeout.partialSnapshotExists -or
+            [string]$timeout.partialSnapshotPath -cne $partialSnapshotPath -or
+            [long]$timeout.partialSnapshotBytes -le 0L -or
+            [string]$timeout.partialSnapshotSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+            [string]$timeout.partialSnapshotFooterHex -ceq 'aecdcdab' -or
+            -not (Test-Path -LiteralPath $partialSnapshotPath -PathType Leaf) -or
+            (Get-Item -LiteralPath $partialSnapshotPath).Length -ne
+                [long]$timeout.partialSnapshotBytes -or
+            (Test-Path -LiteralPath $finalSnapshotPath -PathType Leaf) -or
+            $lastSnapshotLog -notmatch 'MemoryCapture: Managed Stacks' -or
+            $lastSnapshotLog -match 'MemoryCapture: Managed Metadata' -or
+            $lastSnapshotLog -match '\[FRAMEWORK_STAGE7_SNAPSHOT_READY\]' -or
+            $lastSnapshotLog -match '\[FRAMEWORK_STAGE7_PLAYER_CAPTURE_FAILED\]' -or
+            $lastSnapshotLog -match '\[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY\]') {
             throw "诊断模式 $Mode 的快照超时证据不完整。"
         }
     }
@@ -146,6 +214,19 @@ function Read-DiagnosticResult {
             throw "诊断模式 $Mode 退出成功但没有形成独立诊断证据闭包。"
         }
 
+        if ($shutdownExpected) {
+            if ([int]$metadata.shutdownInvocationCount -ne 1 -or
+                [int]$metadata.persistentContainersBeforeShutdown -ne 3 -or
+                [int]$metadata.persistentContainersAfterShutdown -ne 0 -or
+                [string]::IsNullOrWhiteSpace([string]$metadata.serviceDisposeCompletedUtc)) {
+                throw "诊断模式 $Mode 成功退出但性能服务关闭元数据无效。"
+            }
+        }
+        elseif ([int]$metadata.shutdownInvocationCount -ne 0 -or
+            -not [string]::IsNullOrWhiteSpace([string]$metadata.serviceDisposeCompletedUtc)) {
+            throw "诊断模式 $Mode 成功退出但错误地执行了性能服务关闭。"
+        }
+
         $requiredSnapshots = if ($Mode -ceq 'single-after-shutdown') {
             @('memory-after-shutdown.snap')
         }
@@ -159,13 +240,24 @@ function Read-DiagnosticResult {
                 throw "诊断模式 $Mode 缺少非空快照：$snapshotName。"
             }
         }
+        if ($Mode -ceq 'single-after-shutdown') {
+            foreach ($forbiddenSnapshotName in @('memory-steady.snap', 'memory-peak.snap')) {
+                if (Test-Path -LiteralPath (Join-Path $Directory $forbiddenSnapshotName)) {
+                    throw "诊断模式 $Mode 不得生成快照：$forbiddenSnapshotName。"
+                }
+            }
+        }
+        if (@(Get-ChildItem -LiteralPath $Directory -Filter '*.tmpsnap' -File).Count -gt 0) {
+            throw "诊断模式 $Mode 成功退出后仍存在未完成的临时快照。"
+        }
     }
     elseif (-not $timedOut) {
         throw "诊断模式 $Mode 失败但没有生成快照超时证据：$FailureMessage"
     }
 
-    return [ordered]@{
+    return [pscustomobject][ordered]@{
         mode = $Mode
+        attempt = $Attempt
         completed = $ProcessCompleted
         timedOut = $timedOut
         expectedSequence = $ExpectedSequence
@@ -192,6 +284,25 @@ $controllerPath = Resolve-RequiredFile `
     -Description '阶段7诊断控制器源码'
 $controllerSha256 = (Get-FileHash -LiteralPath $controllerPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $playerSha256 = (Get-FileHash -LiteralPath $resolvedPlayer -Algorithm SHA256).Hash.ToLowerInvariant()
+$playerDirectory = Split-Path -Parent $resolvedPlayer
+$playerName = [IO.Path]::GetFileNameWithoutExtension($resolvedPlayer)
+$playerDataDirectory = Join-Path $playerDirectory "${playerName}_Data"
+if ([IO.Path]::GetExtension($resolvedPlayer) -cne '.exe' -or
+    -not (Test-Path -LiteralPath $playerDataDirectory -PathType Container)) {
+    throw '阶段7诊断只接受具有同名 Data 目录的 Windows Player。'
+}
+$gameAssemblyPath = Resolve-RequiredFile `
+    -Path (Join-Path $playerDirectory 'GameAssembly.dll') `
+    -Description '阶段7诊断 Windows IL2CPP GameAssembly'
+$unityPlayerPath = Resolve-RequiredFile `
+    -Path (Join-Path $playerDirectory 'UnityPlayer.dll') `
+    -Description '阶段7诊断 UnityPlayer 原生引擎'
+$globalMetadataPath = Resolve-RequiredFile `
+    -Path (Join-Path $playerDataDirectory 'il2cpp_data\Metadata\global-metadata.dat') `
+    -Description '阶段7诊断 Windows IL2CPP global-metadata'
+$embeddedManifestPath = Resolve-RequiredFile `
+    -Path (Join-Path $playerDataDirectory 'StreamingAssets\tgf\BuildManifest.json') `
+    -Description '阶段7诊断 Windows Player 内嵌 BuildManifest'
 
 if ([string]::IsNullOrWhiteSpace($BuildReportPath)) {
     $BuildReportPath = Join-Path $resolvedProject 'Artifacts\BuildReports\development-windows.json'
@@ -221,13 +332,55 @@ $manifestSha256 = (Read-RequiredTextPropertyAlias `
         -Value $buildReport `
         -Names @('buildManifestSha256', 'manifestSha256') `
         -Description '阶段7诊断 BuildReport').ToLowerInvariant()
-if ($reportedRevision -cne $sourceRevision -or
+$projectVersionText = Get-Content `
+    -LiteralPath (Join-Path $resolvedProject 'ProjectSettings\ProjectVersion.txt') `
+    -Raw `
+    -Encoding UTF8
+if ($projectVersionText -notmatch '(?m)^m_EditorVersion:\s*(?<version>\S+)\s*$') {
+    throw '阶段7诊断无法读取项目 Unity 版本。'
+}
+$projectUnityVersion = [string]$Matches.version
+$buildOptions = @(
+    ([string]$buildReport.buildOptions -split ',') |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+$requiredBuildOptions = @('Development', 'Il2CPP', 'ConnectWithProfiler')
+$embeddedManifest = Get-Content -LiteralPath $embeddedManifestPath -Raw -Encoding UTF8 |
+    ConvertFrom-Json -Depth 16
+if ([int]$buildReport.schemaVersion -ne 2 -or
+    [string]$buildReport.profileId -cne 'development-windows' -or
+    [string]$buildReport.result -cne 'Succeeded' -or
+    [string]$buildReport.target -cne 'Windows64' -or
+    [string]$buildReport.actualPlatform -cne 'StandaloneWindows64' -or
+    $buildReport.platformMatches -isnot [bool] -or
+    -not [bool]$buildReport.platformMatches -or
+    [string]$buildReport.unityVersion -cne $projectUnityVersion -or
+    [int]$buildReport.totalErrors -ne 0 -or
+    $buildReport.outputPathMatches -isnot [bool] -or
+    -not [bool]$buildReport.outputPathMatches -or
+    @($requiredBuildOptions | Where-Object { $buildOptions -cnotcontains $_ }).Count -gt 0 -or
+    $reportedRevision -cne $sourceRevision -or
     -not [string]::Equals($reportedOutput, $resolvedPlayer, [StringComparison]::OrdinalIgnoreCase) -or
     $manifestSha256 -cnotmatch '^[0-9a-f]{64}$' -or
     $buildReport.connectWithProfiler -isnot [bool] -or
     -not [bool]$buildReport.connectWithProfiler) {
     throw '阶段7诊断 Player、BuildReport、当前源码或 Profiler 构建身份不一致。'
 }
+if ([string]$embeddedManifest.profileId -cne 'development-windows' -or
+    [string]$embeddedManifest.sourceRevision -cne $sourceRevision -or
+    [string]$embeddedManifest.buildNumber -cne $buildNumber -or
+    [string]$embeddedManifest.manifestSha256 -cne $manifestSha256) {
+    throw '阶段7诊断 Player 内嵌 BuildManifest 与 BuildReport 或当前源码不一致。'
+}
+
+$gameAssemblySha256 =
+    (Get-FileHash -LiteralPath $gameAssemblyPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$unityPlayerSha256 =
+    (Get-FileHash -LiteralPath $unityPlayerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$globalMetadataSha256 =
+    (Get-FileHash -LiteralPath $globalMetadataPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$embeddedManifestFileSha256 =
+    (Get-FileHash -LiteralPath $embeddedManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
 
 $allowedOutputRoot = Join-Path $resolvedProject 'Artifacts\Stage7\Diagnostics'
 if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
@@ -250,67 +403,103 @@ else {
 }
 
 $results = [Collections.Generic.List[object]]::new()
-foreach ($mode in @('production-baseline', 'three-no-shutdown', 'single-after-shutdown')) {
-    $modeDirectory = Join-Path $resolvedOutputRoot $mode
-    New-Item -ItemType Directory -Path $modeDirectory -Force | Out-Null
-    $expectedSequence = if ($mode -ceq 'single-after-shutdown') { 1 } else { 3 }
-    $expectedSnapshotNames = if ($expectedSequence -eq 1) {
-        @('memory-after-shutdown.snap')
+$modeOrder = @('production-baseline', 'three-no-shutdown', 'single-after-shutdown')
+for ($attempt = 1; $attempt -le $AttemptsPerMode; $attempt++) {
+    for ($modeOffset = 0; $modeOffset -lt $modeOrder.Count; $modeOffset++) {
+        $modeIndex = (($attempt - 1) + $modeOffset) % $modeOrder.Count
+        $mode = $modeOrder[$modeIndex]
+        $modeRoot = Join-Path $resolvedOutputRoot $mode
+        New-Item -ItemType Directory -Path $modeRoot -Force | Out-Null
+        $modeDirectory = Join-Path $modeRoot ('attempt-{0:D2}' -f $attempt)
+        New-Item -ItemType Directory -Path $modeDirectory -Force | Out-Null
+        $expectedSequence = if ($mode -ceq 'single-after-shutdown') { 1 } else { 3 }
+        $expectedSnapshotNames = if ($expectedSequence -eq 1) {
+            @('memory-after-shutdown.snap')
+        }
+        else {
+            @('memory-steady.snap', 'memory-peak.snap', 'memory-after-shutdown.snap')
+        }
+        $arguments = @(
+            '-logFile', (Join-Path $modeDirectory 'player.log'),
+            '-tgfStage7Capture',
+            '-tgfStage7Output', $modeDirectory,
+            '-tgfStage7SourceRevision', $sourceRevision,
+            '-tgfStage7BuildProfile', 'development-windows',
+            '-tgfStage7BuildNumber', $buildNumber,
+            '-tgfStage7BuildManifestSha256', $manifestSha256,
+            '-tgfStage7AutoconnectProfiler',
+            '-tgfStage7DiagnosticMode', $mode
+        )
+        $completed = $false
+        $failure = ''
+        try {
+            Invoke-PlayerCapture `
+                -ExecutablePath $resolvedPlayer `
+                -Arguments $arguments `
+                -StandardOutputPath (Join-Path $modeDirectory 'player.stdout.log') `
+                -StandardErrorPath (Join-Path $modeDirectory 'player.stderr.log') `
+                -SnapshotProgressPath (Join-Path $modeDirectory 'snapshot-progress.json') `
+                -SnapshotTimeoutReportPath (Join-Path $modeDirectory 'snapshot-timeout.json') `
+                -Timeout $PlayerTimeoutSeconds `
+                -SnapshotTimeout $SnapshotTimeoutSeconds `
+                -ExpectedCaptureMode $mode `
+                -ExpectedSnapshotNames $expectedSnapshotNames
+            $completed = $true
+        }
+        catch {
+            $failure = $_.Exception.Message
+        }
+
+        $results.Add((Read-DiagnosticResult `
+                -Mode $mode `
+                -Attempt $attempt `
+                -Directory $modeDirectory `
+                -ExpectedSequence $expectedSequence `
+                -ProcessCompleted $completed `
+                -FailureMessage $failure))
+    }
+}
+
+$modeSummaries = foreach ($mode in @(
+        'production-baseline',
+        'three-no-shutdown',
+        'single-after-shutdown')) {
+    $modeResults = @($results | Where-Object { $_.mode -ceq $mode })
+    $completedCount = @($modeResults | Where-Object { $_.completed }).Count
+    $timedOutCount = @($modeResults | Where-Object { $_.timedOut }).Count
+    $state = if ($completedCount -eq $AttemptsPerMode) {
+        'completed'
+    }
+    elseif ($timedOutCount -eq $AttemptsPerMode) {
+        'timed-out'
     }
     else {
-        @('memory-steady.snap', 'memory-peak.snap', 'memory-after-shutdown.snap')
+        'inconsistent'
     }
-    $arguments = @(
-        '-logFile', (Join-Path $modeDirectory 'player.log'),
-        '-tgfStage7Capture',
-        '-tgfStage7Output', $modeDirectory,
-        '-tgfStage7SourceRevision', $sourceRevision,
-        '-tgfStage7BuildProfile', 'development-windows',
-        '-tgfStage7BuildNumber', $buildNumber,
-        '-tgfStage7BuildManifestSha256', $manifestSha256,
-        '-tgfStage7AutoconnectProfiler',
-        '-tgfStage7DiagnosticMode', $mode
-    )
-    $completed = $false
-    $failure = ''
-    try {
-        Invoke-PlayerCapture `
-            -ExecutablePath $resolvedPlayer `
-            -Arguments $arguments `
-            -StandardOutputPath (Join-Path $modeDirectory 'player.stdout.log') `
-            -StandardErrorPath (Join-Path $modeDirectory 'player.stderr.log') `
-            -SnapshotProgressPath (Join-Path $modeDirectory 'snapshot-progress.json') `
-            -SnapshotTimeoutReportPath (Join-Path $modeDirectory 'snapshot-timeout.json') `
-            -Timeout $PlayerTimeoutSeconds `
-            -SnapshotTimeout $SnapshotTimeoutSeconds `
-            -ExpectedSnapshotNames $expectedSnapshotNames
-        $completed = $true
+    [pscustomobject][ordered]@{
+        mode = $mode
+        state = $state
+        completedCount = $completedCount
+        timedOutCount = $timedOutCount
+        attempts = $AttemptsPerMode
     }
-    catch {
-        $failure = $_.Exception.Message
-    }
-
-    $results.Add((Read-DiagnosticResult `
-            -Mode $mode `
-            -Directory $modeDirectory `
-            -ExpectedSequence $expectedSequence `
-            -ProcessCompleted $completed `
-            -FailureMessage $failure))
 }
-
-$baselineResult = $results[0]
-$threeResult = $results[1]
-$singleResult = $results[2]
-$classification = if ($baselineResult.completed) {
+$baselineState = [string]$modeSummaries[0].state
+$threeState = [string]$modeSummaries[1].state
+$singleState = [string]$modeSummaries[2].state
+$classification = if (@($modeSummaries | Where-Object { $_.state -ceq 'inconsistent' }).Count -gt 0) {
+    'inconclusive'
+}
+elseif ($baselineState -ceq 'completed') {
     'baseline-not-reproduced'
 }
-elseif ($threeResult.timedOut -and $singleResult.completed) {
+elseif ($threeState -ceq 'timed-out' -and $singleState -ceq 'completed') {
     'same-process-third-snapshot-stall'
 }
-elseif ($threeResult.completed -and $singleResult.timedOut) {
+elseif ($threeState -ceq 'completed' -and $singleState -ceq 'timed-out') {
     'shutdown-state-snapshot-stall'
 }
-elseif ($threeResult.timedOut -and $singleResult.timedOut) {
+elseif ($threeState -ceq 'timed-out' -and $singleState -ceq 'timed-out') {
     'combined-or-shared-snapshot-stall'
 }
 else {
@@ -323,15 +512,30 @@ $reportPath = Join-Path $resolvedOutputRoot 'diagnostic-matrix.json'
     sourceRevision = $sourceRevision
     playerPath = $resolvedPlayer
     playerSha256 = $playerSha256
+    gameAssemblyPath = $gameAssemblyPath
+    gameAssemblySha256 = $gameAssemblySha256
+    unityPlayerPath = $unityPlayerPath
+    unityPlayerSha256 = $unityPlayerSha256
+    globalMetadataPath = $globalMetadataPath
+    globalMetadataSha256 = $globalMetadataSha256
+    embeddedManifestPath = $embeddedManifestPath
+    embeddedManifestFileSha256 = $embeddedManifestFileSha256
     controllerPath = $controllerPath
     controllerSha256 = $controllerSha256
     buildReportPath = $resolvedBuildReport
     buildReportSha256 = $buildReportSha256
+    unityVersion = $projectUnityVersion
+    scriptingBackend = 'IL2CPP'
     snapshotTimeoutSeconds = $SnapshotTimeoutSeconds
+    attemptsPerMode = $AttemptsPerMode
     classification = $classification
+    modeSummaries = @($modeSummaries)
     results = @($results)
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 
 Write-Output (
     "[FRAMEWORK_STAGE7_DIAGNOSTIC_MATRIX_READY] classification=$classification " +
     "report=$reportPath")
+if ($classification -ceq 'inconclusive') {
+    throw "阶段7诊断矩阵各重复运行的结果不一致，拒绝归因：$reportPath。"
+}
