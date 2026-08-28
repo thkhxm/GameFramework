@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T05:59:32+08:00
-任务结果：**当前 `A0/C2` AC-6 Development 正式归档闭环在 `0bea` 接力的 LFS 水合后共享 Git 状态门首错停止。四缓存已按冻结 manifest 完成源/目标逐文件一致 239/239 与 Git ignore 239/239；冻结 Git、便携 Git LFS 与 ZIP 身份通过，transport 自测唯一 1/1 通过。LFS 水合器唯一 1/1 内部闭环通过：123 路径、122 OID、33187108 字节、122 个共享对象、123/123 临时实体与工作文件、0 pointer、0 缺失、字体 0；真实 index、common config 与 hooks 前后身份完全一致且无 `index.lock`。但紧随其后的共享 `Get-FrameworkGitStatus` 在精确排除冻结字体后返回 123 条 ` M`，分类 123/123 均为已水合 LFS 路径；协调已用同一 helper 独立复核。准确归因是该 helper 在真实仓库未安装/配置 LFS filter 时不具备把 hydrated entity 无写入规范化为 HEAD pointer 的 clean 语义，不是 LFS 对象、实体内容或产品代码失败。本任务未刷新 index、安装 LFS、修改真实 config/hooks、恢复 pointer 或重跑；HybridCLR Installer/Unity、正式链与回滚保持 0/1。任务临时 repo/staging 与三脚本前缀已精确清理。冻结字体只沿用外部记录且 no-read 可证明。AC-6、AC-7、Stage 9 与完整 Framework A1 均未完成。**
+更新时间：2026-08-29T06:19:34+08:00
+任务结果：**当前 `A0/C2`“共享 Git 状态 helper 的 LFS clean no-write 合同修复”切片已完成最小实现与冻结受影响门。共享 helper 现以 `porcelain v1 -z` 二进制解析状态，只后处理精确未暂存 ` M`；仅当 HEAD blob 是严格三行 LFS v1 pointer，且工作树普通文件的长度与 SHA-256 同时匹配 pointer 时抑制该项。错误 SHA/长度、staged `M`、`MM`、非 LFS、删除、未跟踪与重命名均保留，冻结排除路径在任何内容访问前跳过。主合同、CI/归档 caller 合同和 Stage 7 caller 静态合同全部通过；真实仓库 helper 调用前后 index、common config、hooks 身份不变。未安装或调用 Git LFS，未配置 filter，未刷新或恢复 index，未运行 Unity、Player、Stage 7、正式链、归档、回滚、Release、AC-7 或完整 A1。冻结字体继续只沿用外部身份且 no-read 可证明。该修复解除 Development 正式链的 helper 阻塞，但 AC-6 仍须由新的独立 Worktree 运行原冻结正式链与回滚；Release 继续受 AC-5 真实外部材料阻塞，AC-6、AC-7、Stage 9 与完整 Framework A1 均未完成。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 Development 正式归档闭环 + A0 + Stage 9 + 接力 2`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只处理 AC-6 Development 正式归档与回滚闭环；本接力已完成四缓存、transport 自测和 LFS 实体水合，但在水合后共享 Git 状态 helper 返回 123 条 ` M` 的后置门首错停止，因此不进入 Installer、Unity、正式链、回滚、AC-5、Release、AC-7、Stage 9 顶层最终门或完整 Framework A1 收口。
-- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\0bea\Framework`，启动基线为 detached HEAD `bc4f921f2434a76ce0fb9a02d09ccf030743b942`，唯一父提交为 `673f51b819bb392ed57da4b849ece3ee78d91a8f`。只从 `E:\aiproject\UnityProject\Framework` 读取四个精确缓存源与共享 LFS storage；未读取或复制其他 Worktree，未迁移 `.csproj`、Library、`.env.dev`、HybridCLRData、Player、日志、报告或工件。
+- 当前唯一 `TaskKey`：`Framework + 共享 Git 状态 helper 的 LFS clean no-write 合同修复 + A0 + Stage 9`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只修复共享 Git 状态 helper 对已水合 LFS 实体的只读 clean 语义并验证既有 CI/归档/Stage 7 caller 合同；不进入 Installer、Unity、Player、Stage 7、正式链、归档、回滚、AC-5、Release、AC-7、Stage 9 顶层最终门或完整 Framework A1 收口。
+- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\9eae\Framework`，启动基线为 detached HEAD `3a6fa5f7aa38c7113b3e75c2396a9db654855038`，唯一父提交为 `bc4f921f2434a76ce0fb9a02d09ccf030743b942`。迁移闸门用共享 helper 精确排除冻结字体后状态为 0；本切片未读取或复制其他 Worktree，未迁移或生成缓存、`.csproj`、Library、`.env.dev`、HybridCLRData、Player、日志、报告或工件。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -126,7 +126,7 @@
 - 冻结字体只沿用协调外部记录：长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。本接力没有读取其工作内容或 HEAD blob，也未哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read 可证明。
 - 本接力最终预算为：四缓存复制未开始、目标/ignore 0/239、Git 身份门 0/1、transport 自测 0/1、LFS 水合器 0/1、`git-lfs smudge` 0、Installer/冷导入 0/1、Unity 0、AC-6 Development 正式链 0/1、Stage 7 0、BuildReport 0、Development ZIP 0、回滚正向冒烟 0/1、AC-5/Release 0、AC-7 0、其他平台 0。`AC6-D1` 至 `AC6-D5` 均未通过；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 未完成，Release 继续受 AC-5 真实 Production 材料阻塞。
 
-## 1.9 当前 `0bea` AC-6 Development LFS 水合后共享状态门首错收口 A0
+## 1.9 上一 `0bea` AC-6 Development LFS 水合后共享状态门首错收口 A0
 
 - `MIGRATION_READY` 后复核唯一 cwd `C:\Users\Administrator\.codex\worktrees\0bea\Framework` 位于系统 `.codex\worktrees`，detached HEAD 为 `bc4f921f2434a76ce0fb9a02d09ccf030743b942`，唯一父提交为 `673f51b819bb392ed57da4b849ece3ee78d91a8f`；启动共享 helper 精确排除冻结字体后其他状态为 0。
 - 四缓存目标在复制前均不存在；父目录只以 `[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($target))` 与 `[IO.Directory]::CreateDirectory(...)` 处理。源/目标逐文件身份精确为：`Assets/Packages` 58/2421533/`4264d1cedf8d32901a2401089fbe7bdca86e1d37ffd658b118ea0191ae4a3571`，`Tools/TGF/.cache/toolchain` 24/27833420/`d560cfb540f35fc12192541c38b4fa6c899a17019749367065aca5ff901b9c0a`，`Tools/Luban/.cache` 2/2230588/`20faae83ae65e71694ac51d884c7594adf040de57c0bb3a5f61ff8f3e4f99a8f`，`Tools/Luban/.runtime` 155/6002879/`5f1a31231c3702a6f2b7958ca642d1ee2c4b1886982eb60ac8946232ff1fa6e2`；239/239 个目标文件逐项受 Git 忽略，迁移后共享排除状态仍为 0。
@@ -138,7 +138,18 @@
 - 本任务按首错停止，没有刷新或重建 index、安装 Git LFS、修改真实 config/hooks、恢复 pointer、修改 helper、重跑水合、启动 Installer/Unity 或进入正式链。一次递归清理请求在创建 PowerShell 进程前被宿主策略拒绝且未触及文件；最终仅对已验证位于系统临时目录且精确含三份冻结脚本的本任务前缀使用 `.NET` 目录删除，临时 repo/staging 与三脚本前缀均不存在。
 - 冻结字体只沿用协调外部记录：长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。本接力没有读取其工作内容或 HEAD blob，也未哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read 可证明。
 - 最终预算为：四缓存迁移 1/1 通过、transport 自测 1/1 通过、LFS 水合器 1/1 内部通过但共享 helper 后置门失败、`git-lfs smudge` 123、Installer/冷导入 0/1、Unity 0、AC-6 Development 正式链 0/1、Stage 7 0、BuildReport 0、Development ZIP 0、回滚正向冒烟 0/1、`tgfctl`/dev-generated/`PrepareOnly`/网络集成/AC-5/Release/AC-7/其他平台均为 0。`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；AC-6、AC-7、Stage 9 与完整 Framework A1 未完成。
-- 下一动作必须是新的独立 `Framework + 共享 Git 状态 helper 的 LFS clean no-write 合同修复 + A0 + Stage 9` 切片：先以测试复现 hydrated 后 123 条 ` M`，再以临时/显式 filter 配置或等价无状态实现，使共享 helper 在不修改真实 index/config/hooks、继续精确排除且不读取冻结字体的前提下返回 0。修复提交通过后再从该提交创建新的正式链 Worktree；本任务不得继续修复或消费任何下游预算。
+- 该收口当时冻结的下一动作是新的独立 `Framework + 共享 Git 状态 helper 的 LFS clean no-write 合同修复 + A0 + Stage 9` 切片：先以测试复现 hydrated 后 123 条 ` M`，再以等价无状态实现使共享 helper 在不修改真实 index/config/hooks、继续精确排除且不读取冻结字体的前提下返回 0。该动作已由下方 1.10 完成；后续必须从本修复提交创建新的正式链 Worktree，不得倒回 `0bea` 重跑或消费下游预算。
+
+## 1.10 当前 `9eae` 共享 Git 状态 helper LFS clean no-write 合同修复 A0
+
+- `MIGRATION_READY` 只读闸门确认 cwd 位于系统 `.codex\worktrees`，detached HEAD 为 `3a6fa5f7aa38c7113b3e75c2396a9db654855038`，唯一父提交为 `bc4f921f2434a76ce0fb9a02d09ccf030743b942`；共享 helper 通过 `Get-FrameworkFrozenGitStatusExcludedRelativePaths` 排除唯一冻结字体后状态为 0。未运行普通、raw/wide Git status 或宽泛 diff，未读取、哈希、刷新索引或改动冻结字体。
+- 生产实现修改前，扩展后的 `pwsh -NoProfile -File .\Tools\CI\Test-FrameworkTrackedFileTransaction.ps1` 以退出码 1 精确红测：临时仓库 `.gitattributes` 将 Unicode/空格路径标记为 `filter=lfs diff=lfs merge=lfs -text`，HEAD/index 均提交严格三行 LFS v1 pointer，工作树替换为 OID 与 size 匹配的二进制实体；raw Git 基线只有精确未暂存 ` M` 且因 Unicode 使用引号路径，现有 helper 仍返回该项。该临时仓库不依赖或调用 `git-lfs`。
+- 最小实现只修改 `Tools/CI/FrameworkPathContracts.ps1`：Git status 改为 `--porcelain=v1 -z`，以 NUL 二进制解析 XY、空格、引号、Unicode 与 rename/copy 双路径；返回值继续是逐项字符串。只有状态精确等于 ` M`、路径不在排除集合且工作树目标是非 reparse 的普通文件时，才先以只读 `cat-file -s` 限制 HEAD blob 不超过 512 字节，再读取 blob 并接受严格三行 pointer，最后流式计算工作实体 SHA-256；size 与 OID 同时匹配才抑制。任何解析、文件、Git 或竞态不确定性均 fail closed 保留原状态。
+- 主合同绿测最终输出 `[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY]`。新增矩阵逐项证明：匹配实体抑制为 0；错误 SHA、错误长度、staged `M`、`MM`、非 LFS、删除、未跟踪与 Unicode 重命名均保留；已有冻结路径 `FileShare.None` 独占锁 no-read 合同继续通过。临时 LFS pointer blob 为 `f69eced190e388f7eb5dc091e23e64bf0460319b`，实体为 10 字节、SHA-256 `0eed088283d1cb464ca74c2dcb5a78c3da74f64282fcb4103f8081990ecf6670`，raw 状态码为精确 `' M'`。
+- 每次 helper 调用前后均断言临时仓库控制身份不变；最终记录的 LFS 临时 index 为 633 字节、UTC mtime `2026-08-28T22:18:28.3771935Z`、SHA-256 `1689a75da832e7b998b14a229283bf457f768c8377a2adc9438e04479a385b55`，config 为 330 字节、UTC mtime `2026-08-28T22:18:28.1691951Z`、SHA-256 `b115d76b6391280aca4bb9e85cd09b9964f78a7be1289879123aa3661b4c966d`，hooks 为 14 文件、25827 字节、manifest `3da069cf997d525bf35d622de02d8f62fc2d36ac2477582b78a648630eac132c`。实现后首次绿测的空 `byte[0]` 经 PowerShell 成功流成为 `$null`，第一次最小修复后又被参数绑定拒绝空集合；二者属于同一空输出表示实现缺陷，第二次最小修复加入强类型赋值与 `AllowEmptyCollection` 后主合同通过，没有扩大范围或机械重跑。
+- e730 冻结的两个 caller 门均通过：`Tools/Build/Test-ReleaseArchiveContracts.ps1` 输出 `[FRAMEWORK_RELEASE_ARCHIVE_CONTRACT_READY]`，覆盖 CI 与 Development 回滚对共享 helper 的复用；`Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1` 输出 `[FRAMEWORK_STAGE7_WINDOWS_CAPTURE_CONTRACT_READY]`，只做静态合同验证，没有运行 Stage 7 或 Player。caller 文件未受影响，未修改。
+- 真实仓库只读副作用门输出 `FRAMEWORK_GIT_STATUS_REAL_REPOSITORY_NO_WRITE_READY`；调用 helper 前后 index 均为 `E:\aiproject\UnityProject\Framework\.git\worktrees\Framework8\index`、161034 字节、UTC mtime `2026-08-28T22:06:30.4838872Z`、SHA-256 `400e952e1faccc22354ede3bd62a7bed7d9830d2fe806ff8cacb51b7dd3f875c`，common config 均为 327 字节、SHA-256 `5abcaa2d35f58ac8dc49372dcbdbb091635d03f6c53f59c7943758abe2eedd52`，hooks 均为 18 文件、27247 字节、manifest `3138f0e93f1c131a855c1654828f0022bfe3c4727def4f03464fd52242a0dd52`。冻结排除后只准确返回本切片两个脚本修改；真实 config/hooks/index 未发生 helper 写副作用。
+- 受影响门为上述主合同与两个 caller 合同，已全部通过；本切片不是 AC-6、Stage 9 或 A1 顶层阶段，最终完整质量门明确未运行且不得在此切片运行。实现与测试脚本 SHA-256 分别为 `557c3a9262d60eafd1012113c13d73a4b4ee4045e3a826b1fa35dbab8b174105`、`0f98a973b919f12f624ea95078771a80e2a2b80ff6c7739fedb742784a30e898`。下一独立正式链 Worktree 必须从本修复提交开始，重新取得自身环境与正式链证据；不得复用本切片局部测试冒充 AC-6 通过。
 
 ## 2. 冻结验收合同 A1
 
@@ -149,7 +160,7 @@
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 阻塞（Development LFS 水合后共享状态 helper 123 条 ` M`；Installer/正式链未运行；Release 阻塞） | 当前 `0bea` 接力已完成四缓存逐文件与 239/239 ignore、冻结工具身份、transport 自测 1/1，以及 123/123 实体、122 OID、33187108 字节的 index-preserving 水合；LFS 对象、实体内容、真实 index/config/hooks 均通过。但共享 `Get-FrameworkGitStatus` 在真实仓库未安装/配置 LFS filter 时把 123 个 hydrated entity 全部报告为 ` M`，因此 `AC6-D1` 未闭合。本任务按首错停止，不刷新 index、不安装 LFS、不改真实 config/hooks、不恢复 pointer、不重跑；Installer、Unity、正式链、Player、Stage 7、BuildReport、ZIP 与回滚均未运行。必须先由新的独立 helper LFS clean no-write 合同修复切片闭环，再创建新的正式链 Worktree；Release 归档继续受 `AC-5` 上游真实材料阻塞。 |
+| `AC-6` | 阻塞（Development 正式链待新的独立 Worktree；Release 受 AC-5 阻塞） | `9eae` 切片已以严格临时仓库回归、主合同、CI/归档与 Stage 7 caller 合同，以及真实仓库 index/config/hooks no-write 身份证明完成共享 `Get-FrameworkGitStatus` 的 LFS clean no-write 修复；此前 hydrated entity 的 123 条 ` M` helper 阻塞已解除。该局部合同修复不运行或替代 Installer、Unity、Development 正式链、Player、Stage 7、BuildReport、ZIP 与回滚；这些仍须由从本修复提交创建的新独立 Worktree 取得原冻结证据。Release 归档继续受 `AC-5` 上游真实材料阻塞，故 AC-6 仍未完成。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告 Stage 9/A1 完成。 |
 
 ### 完成条件
@@ -166,8 +177,8 @@
 - Development 归档仍缺冻结合同要求的本轮 Stage 7 产物；已结束 AC-4 TaskKey 的“不重跑、不复制”范围限制只解释本任务为何未执行，不构成后继任务的外部阻塞。有权后继必须在自身明确范围和可追溯来源下满足原合同，不能以历史结论或其他工作区文件冒充本轮证据。
 - 本地 `dev-generated` 凭据、上一 `c25f` Worktree 自有工程和 `PrepareOnly` 前置已经真实验证，不再构成 AC-6 Development 前置阻塞；但 AC-6 Development 正式链尚未开始，必须由后继独立 Worktree 以新的 1/1 预算取得 Player、Stage 7、BuildReport、归档与回滚证据，不能把本前置切片冒充正式链通过。
 - Unity、HybridCLR、YooAsset 或 IL2CPP 在本机真实执行中出现不能在当前范围内消除的外部失败。
-- 冻结字体 no-read Git 隔离脚本合同已经验证，不再是脚本阻塞；当前 `c94c` 任务在四缓存第一次复制前因 `Split-Path -LiteralPath $target -Parent` 参数集冲突按首错停止。不得在本任务修订或重跑迁移器，未来后继只允许使用 `[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($target))` 或等价无歧义 `.NET` API；通过迁移与 239/239 ignore 后，仍须禁止 `Get-Command`/PATH 搜索并冻结单一完整 Git 路径，再从 transport 自测继续原合同。
-- 当前失败收口 index 身份为 `E:\aiproject\UnityProject\Framework\.git\worktrees\Framework8\index`、161034 字节、UTC mtime `2026-08-28T21:24:18.7046778Z`、SHA-256 `e95cf139566327bf06a85143e299ee430fe5de2e21efb0b64ec54eb13d0aeb6e`，无 `index.lock`；缓存目标 0/4、工作文件替换 0/123。后续 index 变化只允许来自本状态源的显式暂存和中文提交。
+- 冻结字体 no-read Git 隔离合同与 hydrated LFS entity 的 clean/no-write 合同均已验证，不再是脚本阻塞。Development 正式链仍必须在新的独立 Worktree 重新执行四缓存、冻结工具、transport、水合、Installer/冷导入、正式链与回滚的原合同；不得把本 helper 切片的局部测试当作下游环境或正式链证据。
+- 本 `9eae` helper 真实只读调用前后 index/config/hooks 身份见 1.10，均未变化；本切片之后只允许对三个归属文件执行显式暂存与中文提交。提交造成的 index 变化是授权的版本控制动作，不得与 helper 的 no-write 证明混淆。
 
 ## 3. 明确非目标
 
@@ -181,16 +192,16 @@
 
 ### 允许写入
 
-- 当前 `0bea` 切片已按授权写入四个受 Git 忽略的缓存目标与 123 个 LFS 工作实体；共享 helper 首错后只允许更新并提交 `DEVELOPMENT_STATUS.md`，不得再写入缓存、LFS 工作文件、环境目录、功能代码、脚本、包清单、锁文件、冻结生成内容或其他仓库文件。
-- 本切片没有创建 `.csproj`、Library、`.env.dev`、HybridCLRData、Builds、Bundles、Artifacts、Logs、Player 或报告；一次性临时 Git 仓库、staging 和三份 transport 脚本均已从本任务精确系统临时前缀清理，不得从其他 Worktree 迁移或补齐内容。
-- 上一 no-read 脚本修复切片的 10 文件归属已经由提交 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 收口，不属于当前切片可修改清单。
+- 当前 `9eae` 切片只允许修改并提交 `Tools/CI/FrameworkPathContracts.ps1`、`Tools/CI/Test-FrameworkTrackedFileTransaction.ps1` 与 `DEVELOPMENT_STATUS.md`。实现只属于共享 Git 状态 helper 与其直接主合同，不修改产品功能、依赖、包清单、锁文件、冻结生成内容或 caller。
+- 本切片只在系统临时根下创建按 GUID 隔离的合同仓库并由受控 `finally` 精确清理；没有创建或迁移缓存、`.csproj`、Library、`.env.dev`、HybridCLRData、Builds、Bundles、Artifacts、Logs、Player 或报告，也未从其他 Worktree 复制内容。
+- e730 no-read 脚本修复切片的 caller 归属已经由提交 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 收口；本切片只运行其冻结合同测试，不修改 CI、归档、回滚或 Stage 7 caller 文件。
 
 ### 禁止触碰
 
-- 上一 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 脚本修复切片曾仅对 `Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1`、`Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1` 与 `Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1` 三个状态门脚本授予窄修改权；该例外不延续到当前 `0bea`。当前切片对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
+- 上一 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 脚本修复切片曾仅对 `Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1`、`Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1` 与 `Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1` 三个状态门脚本授予窄修改权；该例外不延续到当前 `9eae`。当前切片对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
 - `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：协调闸门外部记录其工作区长度为 350200 字节、SHA-256 为 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、工作文件 blob 为 `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob 为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；本切片不得读取内容、重新哈希、恢复、刷新索引、暂存、覆盖、提交或夹带。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 当前 `0bea` 正式归档首错切片已完成四缓存、transport 自测与 LFS 水合器，但共享状态后置门失败；Unity、Installer、Player、AC-6 正式链、Stage 7、BuildReport、Development 归档与回滚正向冒烟调用均为 0。不得在本任务修复 helper、重跑水合、运行 AC-5、Release、签名、AC-7 或其他平台验收，也不得升级依赖或工具。
+- 当前 `9eae` 只完成 helper LFS clean/no-write 合同修复；Unity、Installer、Player、AC-6 正式链、Stage 7、BuildReport、Development 归档与回滚正向冒烟调用均为 0。不得在本任务水合真实仓库、运行 AC-5、Release、签名、AC-7 或其他平台验收，也不得升级依赖或工具。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -378,9 +389,9 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 在本 `0bea` Worktree 收到 `MIGRATION_READY` 后开始计时，累计活跃执行未达 90 分钟检查点，4 小时强制边界未触达；本任务上下文压缩 0/2，新增顶层子目标已冻结。
-- 当前任务直接且不得派生的子代理为 1/3：`transport_static_audit` 只读审查三份临时脚本并报告无阻塞发现，已经结束且未派生；没有遗留运行代理，也未读取其他 Worktree。
-- 四缓存迁移、冻结 Git/LFS 身份、三脚本静态门与 transport 自测 1/1 均通过；水合器 1/1 完成 123/123 实体、122 OID、33187108 字节并保持真实 index/config/hooks 身份，但共享 helper 后置门返回 123 条 ` M`，成为首个真实失败。真实 index 收口身份见 1.9，无 `index.lock`；任务临时 repo/staging 与三脚本前缀均已清理。
-- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；只使用共享排除 helper、只读提交对象命令和 `DEVELOPMENT_STATUS.md` 精确 pathspec。冻结字体内容与 HEAD blob 均未读取，未哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read 可证明。
-- 本切片 Git 身份门 1/1、transport 自测 1/1、LFS 水合器 1/1、`git-lfs smudge` 123、HybridCLR Installer 0/1、Unity 0、`tgfctl init` 0、`tgfctl verify` 0、`PrepareOnly` 0、Player 0、AC-6 正式链 0/1、Stage 7 0、BuildReport 0、Development 归档 0、回滚正向冒烟 0/1、AC-5/Release 0、AC-7 0、其他平台 0。
-- 当前 TaskKey 的唯一剩余收口动作是显式暂存 `DEVELOPMENT_STATUS.md`，用共享 helper 准确确认排除字体后为 123 条 hydrated LFS ` M` 加本状态源，并使用精确 pathspec 证明只暂存本文件，中文单文件提交后立即停止。不得在本任务修复 helper、重跑水合、运行 Installer/Unity/正式链或回滚；下一独立切片边界见 1.9。
+- 当前 TaskKey 在本 `9eae` Worktree 完成 `MIGRATION_READY` 后开始计时，累计活跃执行未达 90 分钟检查点，4 小时强制边界未触达；本任务上下文压缩 0/2，新增顶层子目标已冻结。
+- 用户明确禁止派生子代理；本任务直接子代理为 0，未创建、运行或遗留任何子代理，也未读取其他 Worktree。
+- 主合同先取得预期红测，再在同一空二进制输出根因上使用两次最小修复复验并通过；最终主合同、Release/CI caller 合同、Stage 7 caller 合同均为已验证。真实仓库 helper 调用前后 index/config/hooks 身份不变；临时合同仓库均已由受控清理删除。
+- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；Git 状态只使用共享排除 helper，提交对象与 index/config/hooks 只做精确只读身份核对。冻结字体内容与 HEAD blob 均未读取，未哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read 可证明。
+- 本切片 helper 主合同 1 套通过、Release/CI caller 合同 1/1、Stage 7 caller 静态合同 1/1；`git-lfs`、水合、HybridCLR Installer、Unity、`tgfctl`、`PrepareOnly`、Player、AC-6 正式链、Stage 7、BuildReport、Development 归档、回滚正向冒烟、AC-5/Release、AC-7 与其他平台调用均为 0。
+- 提交边界固定为 `Tools/CI/FrameworkPathContracts.ps1`、`Tools/CI/Test-FrameworkTrackedFileTransaction.ps1` 与 `DEVELOPMENT_STATUS.md` 三文件，使用中文提交信息收口。下一动作属于新的独立 AC-6 Development 正式链 Worktree；必须从本修复提交开始并重新满足原冻结环境、正式链与回滚合同，不得继续在本 TaskKey 消费下游预算。

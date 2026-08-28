@@ -72,6 +72,415 @@ function Assert-TemporaryGitIndexIdentity {
     }
 }
 
+function Get-TemporaryGitRepositoryControlIdentity {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RepositoryRoot
+    )
+
+    $configPath = Join-Path $RepositoryRoot '.git\config'
+    if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+        throw "LFS clean 合同临时仓库缺少 config：$configPath。"
+    }
+    $configItem = Get-Item -LiteralPath $configPath -Force
+
+    $hooksRoot = Join-Path $RepositoryRoot '.git\hooks'
+    $hookFiles = @(Get-ChildItem -LiteralPath $hooksRoot -File -Recurse -Force |
+        Sort-Object FullName)
+    $hookManifestBuilder = [Text.StringBuilder]::new()
+    $hookTotalBytes = [long]0
+    foreach ($hookFile in $hookFiles) {
+        $hookRelativePath = [IO.Path]::GetRelativePath(
+            $hooksRoot,
+            $hookFile.FullName).Replace('\', '/')
+        $hookSha256 = (Get-FileHash `
+                -LiteralPath $hookFile.FullName `
+                -Algorithm SHA256).Hash.ToLowerInvariant()
+        [void]$hookManifestBuilder.Append($hookRelativePath)
+        [void]$hookManifestBuilder.Append('|')
+        [void]$hookManifestBuilder.Append([string]$hookFile.Length)
+        [void]$hookManifestBuilder.Append('|')
+        [void]$hookManifestBuilder.Append($hookSha256)
+        [void]$hookManifestBuilder.Append([char]10)
+        $hookTotalBytes += [long]$hookFile.Length
+    }
+    $hookManifestBytes = [Text.UTF8Encoding]::new($false).GetBytes(
+        $hookManifestBuilder.ToString())
+
+    return [pscustomobject]@{
+        index = Get-TemporaryGitIndexIdentity -RepositoryRoot $RepositoryRoot
+        config = [pscustomobject]@{
+            length = [long]$configItem.Length
+            lastWriteTimeUtcTicks = [long]$configItem.LastWriteTimeUtc.Ticks
+            lastWriteTimeUtc = $configItem.LastWriteTimeUtc.ToString('O')
+            sha256 = (Get-FileHash `
+                    -LiteralPath $configItem.FullName `
+                    -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        hooks = [pscustomobject]@{
+            fileCount = $hookFiles.Count
+            totalBytes = $hookTotalBytes
+            manifestSha256 = [Convert]::ToHexString(
+                [Security.Cryptography.SHA256]::HashData($hookManifestBytes)
+            ).ToLowerInvariant()
+        }
+    }
+}
+
+function Assert-TemporaryGitRepositoryControlIdentity {
+    param(
+        [Parameter(Mandatory = $true)]
+        [object]$Expected,
+
+        [Parameter(Mandatory = $true)]
+        [string]$RepositoryRoot,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Description
+    )
+
+    $actual = Get-TemporaryGitRepositoryControlIdentity -RepositoryRoot $RepositoryRoot
+    if ([long]$actual.index.length -ne [long]$Expected.index.length -or
+        [long]$actual.index.lastWriteTimeUtcTicks -ne [long]$Expected.index.lastWriteTimeUtcTicks -or
+        [string]$actual.index.sha256 -cne [string]$Expected.index.sha256 -or
+        [long]$actual.config.length -ne [long]$Expected.config.length -or
+        [long]$actual.config.lastWriteTimeUtcTicks -ne [long]$Expected.config.lastWriteTimeUtcTicks -or
+        [string]$actual.config.sha256 -cne [string]$Expected.config.sha256 -or
+        [int]$actual.hooks.fileCount -ne [int]$Expected.hooks.fileCount -or
+        [long]$actual.hooks.totalBytes -ne [long]$Expected.hooks.totalBytes -or
+        [string]$actual.hooks.manifestSha256 -cne [string]$Expected.hooks.manifestSha256) {
+        throw (
+            "$Description 改变了临时仓库 index、config 或 hooks 身份；" +
+            "期望=$($Expected | ConvertTo-Json -Compress -Depth 5)；" +
+            "实际=$($actual | ConvertTo-Json -Compress -Depth 5)。")
+    }
+}
+
+function Invoke-FrameworkGitLfsCleanContractTest {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TemporaryBase,
+
+        [Parameter(Mandatory = $true)]
+        [string]$TemporaryPrefix,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$FrozenRelativePaths
+    )
+
+    $repositoryRoot = [IO.Path]::GetFullPath((Join-Path `
+            $TemporaryBase `
+            "tgf-lfs-clean-contract-$([Guid]::NewGuid().ToString('N'))"))
+    if (-not $repositoryRoot.StartsWith(
+            $TemporaryPrefix,
+            [StringComparison]::OrdinalIgnoreCase)) {
+        throw "LFS clean 合同临时目录越出系统临时根目录：$repositoryRoot。"
+    }
+
+    New-Item -ItemType Directory -Path $repositoryRoot -Force | Out-Null
+    try {
+        & git -C $repositoryRoot init --quiet
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法初始化 LFS clean 合同临时仓库。'
+        }
+        foreach ($configuration in @(
+                @('core.autocrlf', 'false'),
+                @('core.quotePath', 'true'),
+                @('user.name', 'Framework LFS clean 合同测试'),
+                @('user.email', 'framework-lfs-clean-test@example.invalid'),
+                @('filter.lfs.process', ''),
+                @('filter.lfs.clean', ''),
+                @('filter.lfs.smudge', ''),
+                @('filter.lfs.required', 'false'))) {
+            & git -C $repositoryRoot config --local $configuration[0] $configuration[1]
+            if ($LASTEXITCODE -ne 0) {
+                throw "无法配置 LFS clean 合同临时仓库：$($configuration[0])。"
+            }
+        }
+
+        $lfsRelativePath = 'Assets/LFS/带 空格的实体.bin'
+        $nonLfsRelativePath = 'Assets/Plain/non-lfs.txt'
+        $deletedRelativePath = 'Assets/Plain/deleted.txt'
+        $renameSourceRelativePath = 'Assets/Rename/source.txt'
+        $renameTargetRelativePath = 'Assets/Rename/重命名 目标.txt'
+        $untrackedRelativePath = 'Assets/Plain/untracked.txt'
+        $attributesRelativePath = '.gitattributes'
+        $baselinePaths = @(
+            $attributesRelativePath,
+            $lfsRelativePath,
+            $nonLfsRelativePath,
+            $deletedRelativePath,
+            $renameSourceRelativePath
+        )
+        foreach ($relativePath in $baselinePaths) {
+            $fullPath = Join-Path $repositoryRoot $relativePath
+            $parentPath = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($fullPath))
+            [void][IO.Directory]::CreateDirectory($parentPath)
+        }
+
+        $entityBytes = [byte[]](0, 1, 2, 3, 4, 5, 10, 13, 128, 255)
+        $entitySha256 = [Convert]::ToHexString(
+            [Security.Cryptography.SHA256]::HashData($entityBytes)
+        ).ToLowerInvariant()
+        $pointerText = (
+            "version https://git-lfs.github.com/spec/v1`n" +
+            "oid sha256:$entitySha256`n" +
+            "size $($entityBytes.Length)`n")
+        $pointerBytes = [Text.UTF8Encoding]::new($false).GetBytes($pointerText)
+
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $attributesRelativePath),
+            "Assets/LFS/** filter=lfs diff=lfs merge=lfs -text`n",
+            [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $pointerBytes)
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $nonLfsRelativePath),
+            "non-lfs-baseline`n",
+            [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $deletedRelativePath),
+            "delete-baseline`n",
+            [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $renameSourceRelativePath),
+            "rename-baseline`n",
+            [Text.UTF8Encoding]::new($false))
+
+        & git -C $repositoryRoot add -- $baselinePaths
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法暂存 LFS clean 合同基线。'
+        }
+        & git -C $repositoryRoot commit --quiet -m '建立 LFS clean 合同基线'
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法提交 LFS clean 合同基线。'
+        }
+
+        $blobHeaderBytes = [Text.UTF8Encoding]::new($false).GetBytes(
+            "blob $($pointerBytes.Length)$([char]0)")
+        $blobInputBytes = [byte[]]::new($blobHeaderBytes.Length + $pointerBytes.Length)
+        [Array]::Copy($blobHeaderBytes, 0, $blobInputBytes, 0, $blobHeaderBytes.Length)
+        [Array]::Copy(
+            $pointerBytes,
+            0,
+            $blobInputBytes,
+            $blobHeaderBytes.Length,
+            $pointerBytes.Length)
+        $expectedPointerBlob = [Convert]::ToHexString(
+            [Security.Cryptography.SHA1]::HashData($blobInputBytes)
+        ).ToLowerInvariant()
+        $headPointerBlob = (& git -C $repositoryRoot rev-parse "HEAD:$lfsRelativePath").Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法读取 LFS clean 合同 HEAD pointer blob 身份。'
+        }
+        $indexEntry = @(& git -C $repositoryRoot ls-files --stage -- $lfsRelativePath)
+        if ($LASTEXITCODE -ne 0 -or $indexEntry.Count -ne 1) {
+            throw '无法读取 LFS clean 合同 index pointer blob 身份。'
+        }
+        $indexPointerBlob = [string]($indexEntry[0] -split ' ')[1]
+        if ($headPointerBlob -cne $expectedPointerBlob -or
+            $indexPointerBlob -cne $expectedPointerBlob) {
+            throw (
+                'LFS clean 合同的 HEAD/index 未保持严格三行 pointer 原始字节；' +
+                "expected=$expectedPointerBlob head=$headPointerBlob index=$indexPointerBlob。")
+        }
+
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $entityBytes)
+        $rawBaselineStatus = @(& git -C $repositoryRoot status `
+                --porcelain=v1 `
+                --untracked-files=all `
+                -- `
+                $lfsRelativePath)
+        if ($LASTEXITCODE -ne 0 -or
+            $rawBaselineStatus.Count -ne 1 -or
+            $rawBaselineStatus[0].Substring(0, 2) -cne ' M' -or
+            -not $rawBaselineStatus[0].StartsWith(' M "', [StringComparison]::Ordinal)) {
+            throw (
+                'LFS clean 合同未建立 raw Git 精确未暂存 M 与引号路径基线：' +
+                "$($rawBaselineStatus -join '；')。")
+        }
+
+        $matchingIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $matchingStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $matchingIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description '匹配 LFS 实体的共享 Git 状态调用'
+        if ($matchingStatus.Count -ne 0) {
+            throw (
+                '匹配 pointer OID 与 size 的 LFS 实体未被 clean/no-write 合同抑制：' +
+                "$($matchingStatus -join '；')。")
+        }
+
+        $wrongHashBytes = [byte[]]$entityBytes.Clone()
+        $wrongHashBytes[0] = $wrongHashBytes[0] -bxor 0xff
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $wrongHashBytes)
+        $wrongHashIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $wrongHashStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $wrongHashIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description '错误 LFS SHA-256 的共享 Git 状态调用'
+        if ($wrongHashStatus.Count -ne 1 -or
+            $wrongHashStatus[0].Substring(0, 2) -cne ' M') {
+            throw "错误 LFS SHA-256 被错误抑制：$($wrongHashStatus -join '；')。"
+        }
+
+        $wrongLengthBytes = [byte[]]::new($entityBytes.Length + 1)
+        [Array]::Copy($entityBytes, $wrongLengthBytes, $entityBytes.Length)
+        $wrongLengthBytes[$wrongLengthBytes.Length - 1] = 42
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $wrongLengthBytes)
+        $wrongLengthIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $wrongLengthStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $wrongLengthIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description '错误 LFS size 的共享 Git 状态调用'
+        if ($wrongLengthStatus.Count -ne 1 -or
+            $wrongLengthStatus[0].Substring(0, 2) -cne ' M') {
+            throw "错误 LFS size 被错误抑制：$($wrongLengthStatus -join '；')。"
+        }
+
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $entityBytes)
+        & git -C $repositoryRoot add -- $lfsRelativePath
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法建立 staged LFS M 负例。'
+        }
+        $stagedIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $stagedStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $stagedIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description 'staged LFS M 的共享 Git 状态调用'
+        if ($stagedStatus.Count -ne 1 -or
+            $stagedStatus[0].Substring(0, 2) -cne 'M ') {
+            throw "staged LFS M 被错误抑制：$($stagedStatus -join '；')。"
+        }
+
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $wrongHashBytes)
+        $doubleModifiedIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $doubleModifiedStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $doubleModifiedIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description 'LFS MM 的共享 Git 状态调用'
+        if ($doubleModifiedStatus.Count -ne 1 -or
+            $doubleModifiedStatus[0].Substring(0, 2) -cne 'MM') {
+            throw "LFS MM 被错误抑制：$($doubleModifiedStatus -join '；')。"
+        }
+
+        & git -C $repositoryRoot reset --quiet HEAD -- $lfsRelativePath
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法恢复 LFS clean 合同临时 index 基线。'
+        }
+        [IO.File]::WriteAllBytes(
+            (Join-Path $repositoryRoot $lfsRelativePath),
+            $entityBytes)
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $nonLfsRelativePath),
+            "non-lfs-changed`n",
+            [Text.UTF8Encoding]::new($false))
+        Remove-Item -LiteralPath (Join-Path $repositoryRoot $deletedRelativePath) -Force
+        [IO.File]::WriteAllText(
+            (Join-Path $repositoryRoot $untrackedRelativePath),
+            "untracked`n",
+            [Text.UTF8Encoding]::new($false))
+        $ordinaryIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $ordinaryStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $ordinaryIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description '非 LFS、删除与未跟踪负例的共享 Git 状态调用'
+        $ordinaryStatusText = $ordinaryStatus -join [Environment]::NewLine
+        if ($ordinaryStatus.Count -ne 3 -or
+            $ordinaryStatusText -notmatch ' M Assets/Plain/non-lfs\.txt' -or
+            $ordinaryStatusText -notmatch ' D Assets/Plain/deleted\.txt' -or
+            $ordinaryStatusText -notmatch '\?\? Assets/Plain/untracked\.txt') {
+            throw "非 LFS、删除或未跟踪状态被错误抑制：$ordinaryStatusText。"
+        }
+
+        & git -C $repositoryRoot add -- $nonLfsRelativePath $deletedRelativePath
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法暂存普通负例清理。'
+        }
+        Remove-Item -LiteralPath (Join-Path $repositoryRoot $untrackedRelativePath) -Force
+        & git -C $repositoryRoot mv -- $renameSourceRelativePath $renameTargetRelativePath
+        if ($LASTEXITCODE -ne 0) {
+            throw '无法建立 Unicode 重命名状态负例。'
+        }
+        $renameIdentity = Get-TemporaryGitRepositoryControlIdentity `
+            -RepositoryRoot $repositoryRoot
+        $renameStatus = @(Get-FrameworkGitStatus `
+                -ProjectRoot $repositoryRoot `
+                -UntrackedFiles all `
+                -ExcludedRelativePaths $FrozenRelativePaths)
+        Assert-TemporaryGitRepositoryControlIdentity `
+            -Expected $renameIdentity `
+            -RepositoryRoot $repositoryRoot `
+            -Description 'Unicode 重命名状态的共享 Git 状态调用'
+        $renameStatusText = $renameStatus -join [Environment]::NewLine
+        if ($renameStatusText -notmatch 'R ' -or
+            $renameStatusText -notmatch [regex]::Escape($renameSourceRelativePath) -or
+            $renameStatusText -notmatch [regex]::Escape($renameTargetRelativePath)) {
+            throw "Unicode 重命名路径未被二进制安全保留：$renameStatusText。"
+        }
+
+        return [pscustomobject]@{
+            pointerBlob = $expectedPointerBlob
+            entitySha256 = $entitySha256
+            entitySize = $entityBytes.Length
+            rawStatusCode = $rawBaselineStatus[0].Substring(0, 2)
+            matchingIdentity = $matchingIdentity
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $repositoryRoot -PathType Container) {
+            $resolvedRepositoryRoot = [IO.Path]::GetFullPath($repositoryRoot)
+            if (-not $resolvedRepositoryRoot.StartsWith(
+                    $TemporaryPrefix,
+                    [StringComparison]::OrdinalIgnoreCase)) {
+                throw "拒绝清理越出系统临时根目录的 LFS clean 合同仓库：$resolvedRepositoryRoot。"
+            }
+            Remove-Item -LiteralPath $resolvedRepositoryRoot -Recurse -Force
+        }
+    }
+}
+
 $temporaryBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
 $temporaryRoot = [IO.Path]::GetFullPath((Join-Path `
         $temporaryBase `
@@ -80,6 +489,16 @@ $temporaryPrefix = $temporaryBase + [IO.Path]::DirectorySeparatorChar
 if (-not $temporaryRoot.StartsWith($temporaryPrefix, [StringComparison]::OrdinalIgnoreCase)) {
     throw "事务测试临时目录越出系统临时根目录：$temporaryRoot。"
 }
+
+$frozenRelativePaths = @(Get-FrameworkFrozenGitStatusExcludedRelativePaths)
+if ($frozenRelativePaths.Count -ne 1 -or
+    [string]$frozenRelativePaths[0] -cne 'Assets/TextMesh Pro/Fonts/LiberationSans.ttf') {
+    throw '共享冻结路径合同没有返回唯一规范相对路径。'
+}
+$lfsCleanContract = Invoke-FrameworkGitLfsCleanContractTest `
+    -TemporaryBase $temporaryBase `
+    -TemporaryPrefix $temporaryPrefix `
+    -FrozenRelativePaths $frozenRelativePaths
 
 New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 try {
@@ -142,9 +561,7 @@ try {
     $excludedOriginalBytes = [IO.File]::ReadAllBytes(
         (Join-Path $temporaryRoot $excludedRelativePath))
 
-    $frozenRelativePaths = @(Get-FrameworkFrozenGitStatusExcludedRelativePaths)
-    if ($frozenRelativePaths.Count -ne 1 -or
-        [string]$frozenRelativePaths[0] -cne $excludedRelativePath) {
+    if ([string]$frozenRelativePaths[0] -cne $excludedRelativePath) {
         throw '共享冻结路径合同没有返回唯一规范相对路径。'
     }
 
@@ -441,8 +858,19 @@ try {
 
     Write-Output (
         '[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY] ' +
-        '原始字节、删除恢复、冻结排除路径全程 no-read、精确 Git 状态、额外文件暴露与临时真实 index 身份不变均通过；' +
-        "indexLength=$($indexIdentity.length) indexMtimeUtc=$($indexIdentity.lastWriteTimeUtc) indexSha256=$($indexIdentity.sha256)。")
+        '原始字节、删除恢复、冻结排除路径全程 no-read、LFS clean/no-write、精确 Git 状态、额外文件暴露与临时仓库控制身份不变均通过；' +
+        "indexLength=$($indexIdentity.length) indexMtimeUtc=$($indexIdentity.lastWriteTimeUtc) indexSha256=$($indexIdentity.sha256) " +
+        "lfsPointerBlob=$($lfsCleanContract.pointerBlob) lfsEntitySha256=$($lfsCleanContract.entitySha256) " +
+        "lfsEntitySize=$($lfsCleanContract.entitySize) rawStatusCode='$($lfsCleanContract.rawStatusCode)' " +
+        "lfsIndexLength=$($lfsCleanContract.matchingIdentity.index.length) " +
+        "lfsIndexMtimeUtc=$($lfsCleanContract.matchingIdentity.index.lastWriteTimeUtc) " +
+        "lfsIndexSha256=$($lfsCleanContract.matchingIdentity.index.sha256) " +
+        "lfsConfigLength=$($lfsCleanContract.matchingIdentity.config.length) " +
+        "lfsConfigMtimeUtc=$($lfsCleanContract.matchingIdentity.config.lastWriteTimeUtc) " +
+        "lfsConfigSha256=$($lfsCleanContract.matchingIdentity.config.sha256) " +
+        "lfsHooksFileCount=$($lfsCleanContract.matchingIdentity.hooks.fileCount) " +
+        "lfsHooksTotalBytes=$($lfsCleanContract.matchingIdentity.hooks.totalBytes) " +
+        "lfsHooksManifestSha256=$($lfsCleanContract.matchingIdentity.hooks.manifestSha256)。")
 }
 finally {
     if (Test-Path -LiteralPath $temporaryRoot -PathType Container) {
