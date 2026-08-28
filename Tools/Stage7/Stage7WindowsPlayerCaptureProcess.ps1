@@ -10,8 +10,19 @@ function Invoke-PlayerCapture {
         [Parameter(Mandatory = $true)][string]$SnapshotProgressPath,
         [Parameter(Mandatory = $true)][string]$SnapshotTimeoutReportPath,
         [Parameter(Mandatory = $true)][int]$Timeout,
-        [Parameter(Mandatory = $true)][int]$SnapshotTimeout
+        [Parameter(Mandatory = $true)][int]$SnapshotTimeout,
+        [string[]]$ExpectedSnapshotNames = @(
+            'memory-steady.snap',
+            'memory-peak.snap',
+            'memory-after-shutdown.snap'
+        )
     )
+
+    if ($ExpectedSnapshotNames.Count -lt 1 -or
+        @($ExpectedSnapshotNames | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0 -or
+        @($ExpectedSnapshotNames | Sort-Object -Unique).Count -ne $ExpectedSnapshotNames.Count) {
+        throw '阶段7 Player 快照期望名称必须是非空且不重复的有序列表。'
+    }
 
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $ExecutablePath
@@ -72,16 +83,11 @@ function Invoke-PlayerCapture {
                 continue
             }
 
-            $expectedSnapshotNames = @(
-                'memory-steady.snap',
-                'memory-peak.snap',
-                'memory-after-shutdown.snap'
-            )
             $sequence = [int]$progress.sequence
             if ([string]::IsNullOrWhiteSpace([string]$progress.captureId) -or
                 $sequence -lt 1 -or
-                $sequence -gt $expectedSnapshotNames.Count -or
-                [string]$progress.snapshot -cne $expectedSnapshotNames[$sequence - 1]) {
+                $sequence -gt $ExpectedSnapshotNames.Count -or
+                [string]$progress.snapshot -cne $ExpectedSnapshotNames[$sequence - 1]) {
                 throw '阶段7 Player 快照进度的采集身份、序号或名称无效。'
             }
 

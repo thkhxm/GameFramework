@@ -332,10 +332,28 @@ namespace TGF.Game.Tests.EditMode.Stage7
                 Is.EqualTo("snapshot-progress.json"));
             Assert.That(
                 Stage7PlayerCaptureController.CaptureMetadataSchemaVersion,
-                Is.EqualTo("2"));
+                Is.EqualTo("3"));
             Assert.That(
                 Stage7PlayerCaptureController.SnapshotProgressSchemaVersion,
                 Is.EqualTo("2"));
+            Assert.That(
+                Stage7PlayerCaptureController.DiagnosticModeSwitch,
+                Is.EqualTo("-tgfStage7DiagnosticMode"));
+            Assert.That(
+                Stage7PlayerCaptureController.ProductionCaptureMode,
+                Is.EqualTo("production"));
+            Assert.That(
+                Stage7PlayerCaptureController.ProductionBaselineDiagnosticMode,
+                Is.EqualTo("production-baseline"));
+            Assert.That(
+                Stage7PlayerCaptureController.ThreeWithoutShutdownCaptureMode,
+                Is.EqualTo("three-no-shutdown"));
+            Assert.That(
+                Stage7PlayerCaptureController.SingleAfterShutdownCaptureMode,
+                Is.EqualTo("single-after-shutdown"));
+            Assert.That(
+                Stage7PlayerCaptureController.DiagnosticReadyLogMarker,
+                Is.EqualTo("[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY]"));
             Assert.That(
                 Stage7PlayerCaptureController.AfterPeakSettleFrames,
                 Is.GreaterThanOrEqualTo(1));

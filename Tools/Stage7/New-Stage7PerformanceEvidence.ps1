@@ -502,7 +502,12 @@ if ($TargetPlatform -ne 'Editor') {
         $actualRawProfilerItem = Get-Item -LiteralPath $profilerFile
         $actualRawProfilerSha256 =
             (Get-FileHash -LiteralPath $profilerFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ([string]$captureMetadata.schemaVersion -cne '2' -or
+        if ([string]$captureMetadata.schemaVersion -cne '3' -or
+            [string]$captureMetadata.captureMode -cne 'production' -or
+            [int]$captureMetadata.shutdownInvocationCount -ne 1 -or
+            [int]$captureMetadata.persistentContainersBeforeShutdown -ne 3 -or
+            [int]$captureMetadata.persistentContainersAfterShutdown -ne 0 -or
+            [string]::IsNullOrWhiteSpace([string]$captureMetadata.serviceDisposeCompletedUtc) -or
             [string]::IsNullOrWhiteSpace($captureId) -or
             $recordedRawProfilerBytes -le 0 -or
             $actualRawProfilerItem.Length -ne $recordedRawProfilerBytes -or

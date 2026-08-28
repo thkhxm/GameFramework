@@ -295,9 +295,10 @@ Autoconnect Profiler 的运行。它将：
 
 每次进入 Unity 原生快照调用前，Player 都会把本轮 `captureId`、严格递增的 `sequence` 与开始时间
 原子刷新到 `snapshot-progress.json`；回调成功并完成 `.tmpsnap` 原子晋升后才标记 `completed`。
-最终进度与 `capture-metadata.json` 使用版本 2 冷却契约，共同记录峰值完成、服务关闭、第三次请求的
-UTC、Unity 帧、单调时间、配置阈值与实际沉降量；Unity 导入器和进程外门禁分别复算并拒绝缺失、
-逆序、不足或两份文件不一致的证据。
+最终进度使用版本 2，`capture-metadata.json` 使用版本 3；两者共同记录峰值完成、服务关闭、第三次
+请求的 UTC、Unity 帧、单调时间、配置阈值与实际沉降量。版本 3 还固定记录采集模式、服务关闭次数、
+关闭前后三个持久 Native 容器计数及 Dispose 完成时间；Unity 导入器和进程外门禁分别复算并拒绝
+缺失、逆序、不足、容器未归零、诊断模式混入或两份文件不一致的证据。
 进程外编排对单份快照执行 120 秒硬超时：总进程与首次观察后的快照时长均由单调秒表驱动，
 `startedUtc` 只用于审计及首次观察时的已有耗时估算，系统时钟回拨不能延长门限。超时会终止 Player、保留部分文件并写入
 `snapshot-timeout.json` 后失败；最终还必须证明序号 3、采集身份与完成元数据一致，绝不把部分
@@ -353,3 +354,37 @@ Windows Player，采集文件必须新建于
 `Artifacts/Stage7/Windows/<时间戳>/`，并生成 `.raw`、`.pdata`、三份 `.snap`、
 `target-metrics.json`、`analysis-summary.json` 和最终 `performance-evidence.json`。没有由
 实际 Player 生成的上述文件时，Windows 目标性能仍为“未采样”。
+
+### 11.2 第三快照原生阻塞诊断矩阵
+
+若正式 Windows Player 在第三份 `memory-after-shutdown.snap` 的 Unity 原生采集阶段无回调，必须先
+用同一个干净修订构建出的 Player 执行隔离诊断：
+
+```powershell
+pwsh -File Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1 `
+  -PlayerPath Builds/Development/Windows/TGFFramework.exe `
+  -BuildReportPath Artifacts/BuildReports/development-windows.json
+```
+
+矩阵固定运行三个非正式模式；三个模式都会写诊断标记并被正式证据链拒绝：
+
+- `production-baseline`：复现正式的“稳态、峰值、释放服务、关闭后”三快照组合，证明同一新 Player
+  是否仍存在基线阻塞；
+- `three-no-shutdown`：同进程、相同完整 CaptureFlags 连续采三份快照，但第三份前不释放阶段七性能服务；
+- `single-after-shutdown`：同一工作负载和 Profiler 流程完成后先释放阶段七性能服务，只采关闭后一份快照。
+
+脚本要求 Git 工作区干净，严格绑定当前提交、BuildReport、Player 路径与 Profiler 构建标记，并在
+`diagnostic-matrix.json` 记录 Player、控制器源码和 BuildReport 的 SHA-256。诊断成功只能写
+`[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY]`；正式导入器、证据生成器与 Windows 编排均只接受
+`captureMode=production`，因此诊断 `.snap`、原始 Profiler 或报告不能转成正式性能证据。
+
+分类只用于定位后续修复方向：
+
+- `baseline-not-reproduced`：新 Player 的基线没有复现，必须回到正式流程复验；
+- `same-process-third-snapshot-stall`：基线阻塞，且不释放服务的连续第三次原生快照也阻塞；
+- `shutdown-state-snapshot-stall`：释放性能服务后的快照阻塞；
+- `combined-or-shared-snapshot-stall`：两条隔离路径均阻塞；
+- `third-snapshot-shutdown-interaction-stall`：两个单因素隔离模式均完成，只有第三次调用与服务释放组合阻塞。
+
+不得用提高超时、降低 CaptureFlags、删除第三份快照、复制旧快照或拆成多个 Player 进程来替代正式
+同会话三快照契约。诊断矩阵本身也不是验收完成证据。

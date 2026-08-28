@@ -42,7 +42,8 @@ $requestedUtc = $shutdownUtc.AddSeconds(2.1)
 $completedUtc = $requestedUtc.AddSeconds(1.0)
 $captureEndedUtc = $completedUtc.AddMilliseconds(10.0)
 $metadata = [pscustomobject][ordered]@{
-    schemaVersion = '2'
+    schemaVersion = '3'
+    captureMode = 'production'
     captureId = $captureId
     configuredAfterPeakSettleFrames = 1
     configuredAfterShutdownSettleFrames = 120
@@ -59,6 +60,10 @@ $metadata = [pscustomobject][ordered]@{
     afterShutdownSnapshotRequestedRealtimeSeconds = 62.15
     actualAfterShutdownSettleFrames = 120
     actualAfterShutdownSettleSeconds = 2.1
+    shutdownInvocationCount = 1
+    persistentContainersBeforeShutdown = 3
+    persistentContainersAfterShutdown = 0
+    serviceDisposeCompletedUtc = $shutdownUtc.AddMilliseconds(-1.0).ToString('O')
     captureEndedUtc = $captureEndedUtc.ToString('O')
 }
 $progress = [pscustomobject][ordered]@{
@@ -125,4 +130,16 @@ Assert-Stage7Failure -ExpectedMessage 'UTC 审计顺序无效' -Action {
     Assert-Stage7CaptureCooldownEvidence -Metadata $metadata -Progress $lateCompletionProgress
 }
 
-Write-Output '[FRAMEWORK_STAGE7_COOLDOWN_SELF_TEST_READY] 正例、帧数不足、非有限数、双文件不一致与完成时间越界负例均通过。'
+$diagnosticMetadata = Copy-Stage7JsonObject -Value $metadata
+$diagnosticMetadata.captureMode = 'three-no-shutdown'
+Assert-Stage7Failure -ExpectedMessage '最终状态无效' -Action {
+    Assert-Stage7CaptureCooldownEvidence -Metadata $diagnosticMetadata -Progress $progress
+}
+
+$leakedMetadata = Copy-Stage7JsonObject -Value $metadata
+$leakedMetadata.persistentContainersAfterShutdown = 1
+Assert-Stage7Failure -ExpectedMessage '最终状态无效' -Action {
+    Assert-Stage7CaptureCooldownEvidence -Metadata $leakedMetadata -Progress $progress
+}
+
+Write-Output '[FRAMEWORK_STAGE7_COOLDOWN_SELF_TEST_READY] 正例、帧数不足、非有限数、双文件不一致、诊断模式、容器泄漏与完成时间越界负例均通过。'

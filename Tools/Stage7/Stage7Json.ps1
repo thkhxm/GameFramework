@@ -73,8 +73,14 @@ function Assert-Stage7CaptureCooldownEvidence {
         -Value $Metadata -Name 'captureId' -Description '阶段7采集元数据')
     $progressCaptureId = [string](Get-Stage7RequiredProperty `
         -Value $Progress -Name 'captureId' -Description '阶段7快照进度')
-    if ($metadataSchema -cne '2' -or
+    $captureMode = [string](Get-Stage7RequiredProperty `
+        -Value $Metadata -Name 'captureMode' -Description '阶段7采集元数据')
+    if ($metadataSchema -cne '3' -or
         $progressSchema -cne '2' -or
+        $captureMode -cne 'production' -or
+        [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'shutdownInvocationCount' -Description '阶段7采集元数据') -ne 1 -or
+        [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'persistentContainersBeforeShutdown' -Description '阶段7采集元数据') -ne 3 -or
+        [int](Get-Stage7RequiredProperty -Value $Metadata -Name 'persistentContainersAfterShutdown' -Description '阶段7采集元数据') -ne 0 -or
         [string]::IsNullOrWhiteSpace($metadataCaptureId) -or
         $progressCaptureId -cne $metadataCaptureId -or
         [int](Get-Stage7RequiredProperty -Value $Progress -Name 'sequence' -Description '阶段7快照进度') -ne 3 -or
@@ -116,6 +122,9 @@ function Assert-Stage7CaptureCooldownEvidence {
     $shutdownUtc = ConvertTo-Stage7DateTimeOffset `
         -Value (Get-Stage7RequiredProperty -Value $Metadata -Name 'shutdownCompletedUtc' -Description '阶段7采集元数据') `
         -Description '阶段7服务关闭完成时间'
+    $serviceDisposeUtc = ConvertTo-Stage7DateTimeOffset `
+        -Value (Get-Stage7RequiredProperty -Value $Metadata -Name 'serviceDisposeCompletedUtc' -Description '阶段7采集元数据') `
+        -Description '阶段7性能服务释放完成时间'
     $requestedUtc = ConvertTo-Stage7DateTimeOffset `
         -Value (Get-Stage7RequiredProperty -Value $Metadata -Name 'afterShutdownSnapshotRequestedUtc' -Description '阶段7采集元数据') `
         -Description '阶段7关闭后快照请求时间'
@@ -132,6 +141,8 @@ function Assert-Stage7CaptureCooldownEvidence {
         -Value (Get-Stage7RequiredProperty -Value $Progress -Name 'completedUtc' -Description '阶段7快照进度') `
         -Description '阶段7最终快照完成时间'
     if ($peakUtc -le $captureStartedUtc -or
+        $serviceDisposeUtc -lt $peakUtc -or
+        $shutdownUtc -lt $serviceDisposeUtc -or
         $shutdownUtc -le $peakUtc -or
         $requestedUtc -le $shutdownUtc -or
         $captureEndedUtc -le $requestedUtc -or

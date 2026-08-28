@@ -18,7 +18,8 @@ $files = @(
     'Tools/Stage7/Stage7WindowsPlayerCaptureProcess.ps1',
     'Tools/Stage7/Test-Stage7WindowsPlayerCaptureWatchdog.ps1',
     'Tools/Stage7/Stage7Json.ps1',
-    'Tools/Stage7/Test-Stage7CaptureCooldownEvidence.ps1'
+    'Tools/Stage7/Test-Stage7CaptureCooldownEvidence.ps1',
+    'Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1'
 )
 foreach ($relativePath in $files) {
     $path = Join-Path $resolvedProject $relativePath
@@ -37,6 +38,7 @@ $evidenceSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[6]
 $processSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[7]) -Raw -Encoding UTF8
 $watchdogTestSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[8]) -Raw -Encoding UTF8
 $jsonSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[9]) -Raw -Encoding UTF8
+$diagnosticSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[11]) -Raw -Encoding UTF8
 
 $runtimeTokens = @(
     'Profiler.logFile',
@@ -48,14 +50,25 @@ $runtimeTokens = @(
     'BuildManifestSha256Switch',
     'MemoryProfiler.TakeSnapshot',
     'SnapshotCaptureFlags',
-    'CaptureMetadataSchemaVersion = "2"',
+    'CaptureMetadataSchemaVersion = "3"',
     'SnapshotProgressSchemaVersion = "2"',
+    'DiagnosticModeSwitch',
+    'DiagnosticReadyLogMarker',
+    'ProductionCaptureMode',
+    'ProductionBaselineDiagnosticMode',
+    'ThreeWithoutShutdownCaptureMode',
+    'SingleAfterShutdownCaptureMode',
+    'captureMode = captureMode',
     'AfterPeakSettleFrames',
     'AfterShutdownSettleFrames',
     'AfterShutdownSettleSeconds',
     'Time.realtimeSinceStartupAsDouble',
     'actualAfterShutdownSettleFrames',
     'actualAfterShutdownSettleSeconds',
+    'shutdownInvocationCount',
+    'persistentContainersBeforeShutdown',
+    'persistentContainersAfterShutdown',
+    'serviceDisposeCompletedUtc',
     'SnapshotProgressFileName',
     'GetExpectedSnapshotSequence',
     'CapturePhase.SteadySnapshot => 1',
@@ -151,7 +164,10 @@ $scriptTokens = @(
     'recordedRawProfilerSha256',
     'Stage7WindowsPlayerCaptureProcess.ps1',
     'ConvertFrom-Stage7Json',
-    'Assert-Stage7CaptureCooldownEvidence'
+    'Assert-Stage7CaptureCooldownEvidence',
+    "captureMode -cne 'production'",
+    'shutdownInvocationCount -ne 1',
+    'persistentContainersAfterShutdown -ne 0'
 )
 foreach ($token in $scriptTokens) {
     if (-not $orchestrator.Contains($token)) {
@@ -162,7 +178,7 @@ foreach ($token in $scriptTokens) {
 $processTokens = @(
     'ConvertFrom-Stage7Json',
     'ConvertTo-Stage7DateTimeOffset',
-    'expectedSnapshotNames',
+    'ExpectedSnapshotNames',
     '$process.Kill($true)',
     '$processStarted',
     'if ($processStarted -and -not $process.HasExited)',
@@ -211,7 +227,10 @@ foreach ($token in @(
     '[DateTimeOffset]::ParseExact',
     'Assert-Stage7CaptureCooldownEvidence',
     "expectedShutdownFrames = 120",
-    "expectedShutdownSeconds = 2.0")) {
+    "expectedShutdownSeconds = 2.0",
+    "metadataSchema -cne '3'",
+    "captureMode -cne 'production'",
+    'serviceDisposeCompletedUtc')) {
     if (-not $jsonSource.Contains($token)) {
         throw "阶段7 JSON 时间兼容层缺少验收契约：$token。"
     }
@@ -262,9 +281,37 @@ foreach ($token in @(
     'snapshot-progress.json',
     'snapshot-timeout.json',
     "Filter '*.tmpsnap'",
-    'snapshotProgress.sequence -ne 3')) {
+    'snapshotProgress.sequence -ne 3',
+    "captureMetadata.schemaVersion -cne '3'",
+    "captureMetadata.captureMode -cne 'production'",
+    'captureMetadata.shutdownInvocationCount -ne 1',
+    'captureMetadata.persistentContainersAfterShutdown -ne 0')) {
     if (-not $evidenceSource.Contains($token)) {
         throw "阶段7证据生成缺少修订号或预算闭环：$token。"
+    }
+}
+
+foreach ($token in @(
+    "foreach (`$mode in @('production-baseline', 'three-no-shutdown', 'single-after-shutdown'))",
+    "expectedSequence = if (`$mode -ceq 'single-after-shutdown') { 1 } else { 3 }",
+    '-tgfStage7DiagnosticMode',
+    '\[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY\]',
+    '\[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY\]',
+    "metadata.schemaVersion -cne '3'",
+    'metadata.captureMode -cne $Mode',
+    'git -C $resolvedProject status --porcelain --untracked-files=all',
+    'controllerSha256',
+    'playerSha256',
+    'buildReportSha256',
+    "@('buildManifestSha256', 'manifestSha256')",
+    'same-process-third-snapshot-stall',
+    'shutdown-state-snapshot-stall',
+    'combined-or-shared-snapshot-stall',
+    'third-snapshot-shutdown-interaction-stall',
+    'baseline-not-reproduced',
+    '[FRAMEWORK_STAGE7_DIAGNOSTIC_MATRIX_READY]')) {
+    if (-not $diagnosticSource.Contains($token)) {
+        throw "阶段7诊断矩阵缺少隔离、来源或分类契约：$token。"
     }
 }
 

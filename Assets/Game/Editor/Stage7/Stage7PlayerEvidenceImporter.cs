@@ -833,6 +833,10 @@ namespace TGF.Game.Editor.Stage7
                 !string.Equals(metadata.unityVersion, Application.unityVersion, StringComparison.Ordinal) ||
                 !metadata.developmentBuild ||
                 !metadata.autoconnectProfiler ||
+                !string.Equals(
+                    metadata.captureMode,
+                    Stage7PlayerCaptureController.ProductionCaptureMode,
+                    StringComparison.Ordinal) ||
                 metadata.entityCount != 10_000 ||
                 metadata.requestedMeasurementFrames < 300 ||
                 metadata.configuredAfterPeakSettleFrames !=
@@ -859,6 +863,9 @@ namespace TGF.Game.Editor.Stage7
                 metadata.shutdownCompletedUnityFrame <= 0 ||
                 metadata.afterShutdownSnapshotRequestedUnityFrame <= 0 ||
                 metadata.actualAfterShutdownSettleFrames <= 0 ||
+                metadata.shutdownInvocationCount != 1 ||
+                metadata.persistentContainersBeforeShutdown != 3 ||
+                metadata.persistentContainersAfterShutdown != 0 ||
                 !IsFinitePositive(metadata.peakSnapshotCompletedRealtimeSeconds) ||
                 !IsFinitePositive(metadata.shutdownCompletedRealtimeSeconds) ||
                 !IsFinitePositive(metadata.afterShutdownSnapshotRequestedRealtimeSeconds) ||
@@ -887,12 +894,17 @@ namespace TGF.Game.Editor.Stage7
 
             if (!TryParseRoundtrip(metadata.captureStartedUtc, out DateTimeOffset started) ||
                 !TryParseRoundtrip(metadata.peakSnapshotCompletedUtc, out DateTimeOffset peakCompleted) ||
+                !TryParseRoundtrip(
+                    metadata.serviceDisposeCompletedUtc,
+                    out DateTimeOffset serviceDisposeCompleted) ||
                 !TryParseRoundtrip(metadata.shutdownCompletedUtc, out DateTimeOffset shutdownCompleted) ||
                 !TryParseRoundtrip(
                     metadata.afterShutdownSnapshotRequestedUtc,
                     out DateTimeOffset afterShutdownRequested) ||
                 !TryParseRoundtrip(metadata.captureEndedUtc, out DateTimeOffset ended) ||
                 peakCompleted <= started ||
+                serviceDisposeCompleted < peakCompleted ||
+                shutdownCompleted < serviceDisposeCompleted ||
                 shutdownCompleted <= peakCompleted ||
                 afterShutdownRequested <= shutdownCompleted ||
                 ended <= afterShutdownRequested)
@@ -1205,6 +1217,7 @@ namespace TGF.Game.Editor.Stage7
             public string sourceRevision;
             public bool developmentBuild;
             public bool autoconnectProfiler;
+            public string captureMode;
             public string rawProfilerPath;
             public string steadySnapshotPath;
             public string peakSnapshotPath;
@@ -1232,6 +1245,10 @@ namespace TGF.Game.Editor.Stage7
             public double afterShutdownSnapshotRequestedRealtimeSeconds;
             public int actualAfterShutdownSettleFrames;
             public double actualAfterShutdownSettleSeconds;
+            public int shutdownInvocationCount;
+            public int persistentContainersBeforeShutdown;
+            public int persistentContainersAfterShutdown;
+            public string serviceDisposeCompletedUtc;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;

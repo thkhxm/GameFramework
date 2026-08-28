@@ -26,10 +26,16 @@ namespace TGF.Game.Performance.Jobs
         public const string BuildNumberSwitch = "-tgfStage7BuildNumber";
         public const string BuildManifestSha256Switch = "-tgfStage7BuildManifestSha256";
         public const string AutoconnectProfilerSwitch = "-tgfStage7AutoconnectProfiler";
+        public const string DiagnosticModeSwitch = "-tgfStage7DiagnosticMode";
         public const string ReadyLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY]";
         public const string FailureLogMarker = "[FRAMEWORK_STAGE7_PLAYER_CAPTURE_FAILED]";
+        public const string DiagnosticReadyLogMarker = "[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY]";
+        public const string ProductionCaptureMode = "production";
+        public const string ProductionBaselineDiagnosticMode = "production-baseline";
+        public const string ThreeWithoutShutdownCaptureMode = "three-no-shutdown";
+        public const string SingleAfterShutdownCaptureMode = "single-after-shutdown";
         public const string SnapshotProgressFileName = "snapshot-progress.json";
-        public const string CaptureMetadataSchemaVersion = "2";
+        public const string CaptureMetadataSchemaVersion = "3";
         public const string SnapshotProgressSchemaVersion = "2";
         public const int AfterPeakSettleFrames = 1;
         public const int AfterShutdownSettleFrames = 120;
@@ -57,6 +63,7 @@ namespace TGF.Game.Performance.Jobs
         private SimulationCommandBatch workload;
         private string outputDirectory;
         private CaptureMetadata metadata;
+        private string captureMode;
         private CapturePhase phase;
         private int warmupFrameCount;
         private int measurementFrameCount;
@@ -103,6 +110,7 @@ namespace TGF.Game.Performance.Jobs
             {
                 outputDirectory = RequireAbsoluteArgument(OutputSwitch);
                 Directory.CreateDirectory(outputDirectory);
+                captureMode = ReadCaptureMode();
                 workload = CreateWorkload();
                 metadata = new CaptureMetadata
                 {
@@ -117,6 +125,7 @@ namespace TGF.Game.Performance.Jobs
                     sourceRevision = RequireArgument(SourceRevisionSwitch),
                     developmentBuild = Debug.isDebugBuild,
                     autoconnectProfiler = HasArgument(AutoconnectProfilerSwitch),
+                    captureMode = captureMode,
                     rawProfilerPath = Path.Combine(outputDirectory, RawProfilerFileName),
                     steadySnapshotPath = Path.Combine(outputDirectory, SteadySnapshotFileName),
                     peakSnapshotPath = Path.Combine(outputDirectory, PeakSnapshotFileName),
@@ -170,7 +179,14 @@ namespace TGF.Game.Performance.Jobs
                         warmupFrameCount++;
                         if (warmupFrameCount >= WarmupFrames)
                         {
-                            RequestSnapshot(CapturePhase.SteadySnapshot, metadata.steadySnapshotPath);
+                            if (captureMode == SingleAfterShutdownCaptureMode)
+                            {
+                                phase = CapturePhase.StartingProfiler;
+                            }
+                            else
+                            {
+                                RequestSnapshot(CapturePhase.SteadySnapshot, metadata.steadySnapshotPath);
+                            }
                         }
 
                         break;
@@ -212,9 +228,35 @@ namespace TGF.Game.Performance.Jobs
                         WaitForRawProfilerFlush();
                         break;
                     case CapturePhase.ReadyForPeakSnapshot:
-                        RequestSnapshot(CapturePhase.PeakSnapshot, metadata.peakSnapshotPath);
+                        if (captureMode == SingleAfterShutdownCaptureMode)
+                        {
+                            phase = CapturePhase.ShuttingDown;
+                        }
+                        else
+                        {
+                            RequestSnapshot(CapturePhase.PeakSnapshot, metadata.peakSnapshotPath);
+                        }
+
                         break;
                     case CapturePhase.SettlingAfterPeak:
+                        if (captureMode == ThreeWithoutShutdownCaptureMode)
+                        {
+                            int diagnosticSettledFrames =
+                                Time.frameCount - metadata.peakSnapshotCompletedUnityFrame;
+                            double diagnosticSettledSeconds =
+                                Time.realtimeSinceStartupAsDouble -
+                                metadata.peakSnapshotCompletedRealtimeSeconds;
+                            if (diagnosticSettledFrames >= AfterShutdownSettleFrames &&
+                                diagnosticSettledSeconds >= AfterShutdownSettleSeconds)
+                            {
+                                RequestSnapshot(
+                                    CapturePhase.AfterShutdownSnapshot,
+                                    metadata.afterShutdownSnapshotPath);
+                            }
+
+                            break;
+                        }
+
                         if (Time.frameCount - metadata.peakSnapshotCompletedUnityFrame >=
                             AfterPeakSettleFrames)
                         {
@@ -227,13 +269,20 @@ namespace TGF.Game.Performance.Jobs
                         JobsBurstPerformanceService shuttingDownService = service ??
                             throw new InvalidOperationException("阶段七性能服务在关闭前已丢失。");
                         service = null;
+                        metadata.shutdownInvocationCount++;
+                        metadata.persistentContainersBeforeShutdown =
+                            shuttingDownService.Diagnostics.PersistentContainerCount;
                         try
                         {
                             shuttingDownService.ShutdownAsync(default).GetAwaiter().GetResult();
+                            metadata.persistentContainersAfterShutdown =
+                                shuttingDownService.Diagnostics.PersistentContainerCount;
                         }
                         finally
                         {
                             shuttingDownService.Dispose();
+                            metadata.serviceDisposeCompletedUtc =
+                                DateTimeOffset.UtcNow.ToString("O");
                         }
 
                         metadata.shutdownCompletedUtc = DateTimeOffset.UtcNow.ToString("O");
@@ -496,8 +545,11 @@ namespace TGF.Game.Performance.Jobs
             WriteMetadata();
             UnsubscribeMemoryMetadata();
             completed = true;
+            string readyMarker = captureMode == ProductionCaptureMode
+                ? ReadyLogMarker
+                : $"{DiagnosticReadyLogMarker} mode={captureMode}";
             Debug.Log(
-                $"{ReadyLogMarker} raw={metadata.rawProfilerPath} frames={measurementFrameCount} " +
+                $"{readyMarker} raw={metadata.rawProfilerPath} frames={measurementFrameCount} " +
                 $"steady={metadata.steadySnapshotPath} peak={metadata.peakSnapshotPath} " +
                 $"shutdown={metadata.afterShutdownSnapshotPath}");
             FrameworkApplicationLifetime.RequestQuit(0);
@@ -707,8 +759,14 @@ namespace TGF.Game.Performance.Jobs
             metadata.captureId = Convert.ToBase64String(bytes);
         }
 
-        private static int GetExpectedSnapshotSequence(CapturePhase requestedPhase)
+        private int GetExpectedSnapshotSequence(CapturePhase requestedPhase)
         {
+            if (captureMode == SingleAfterShutdownCaptureMode &&
+                requestedPhase == CapturePhase.AfterShutdownSnapshot)
+            {
+                return 1;
+            }
+
             return requestedPhase switch
             {
                 CapturePhase.SteadySnapshot => 1,
@@ -847,6 +905,37 @@ namespace TGF.Game.Performance.Jobs
             return value;
         }
 
+        private static string ReadCaptureMode()
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            for (var index = 0; index < arguments.Length; index++)
+            {
+                if (!string.Equals(arguments[index], DiagnosticModeSwitch, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (index == arguments.Length - 1)
+                {
+                    throw new InvalidOperationException($"{DiagnosticModeSwitch} 缺少诊断模式值。");
+                }
+
+                string mode = arguments[index + 1];
+                if (mode == ProductionBaselineDiagnosticMode ||
+                    mode == ThreeWithoutShutdownCaptureMode ||
+                    mode == SingleAfterShutdownCaptureMode)
+                {
+                    return mode;
+                }
+
+                throw new InvalidOperationException(
+                    $"未知阶段七诊断模式：{mode}。只允许 {ProductionBaselineDiagnosticMode}、" +
+                    $"{ThreeWithoutShutdownCaptureMode} 或 {SingleAfterShutdownCaptureMode}。");
+            }
+
+            return ProductionCaptureMode;
+        }
+
         private static bool HasArgument(string switchName) =>
             Environment.GetCommandLineArgs().Any(argument =>
                 string.Equals(argument, switchName, StringComparison.Ordinal));
@@ -888,6 +977,7 @@ namespace TGF.Game.Performance.Jobs
             public string sourceRevision;
             public bool developmentBuild;
             public bool autoconnectProfiler;
+            public string captureMode;
             public string rawProfilerPath;
             public string steadySnapshotPath;
             public string peakSnapshotPath;
@@ -915,6 +1005,10 @@ namespace TGF.Game.Performance.Jobs
             public double afterShutdownSnapshotRequestedRealtimeSeconds;
             public int actualAfterShutdownSettleFrames;
             public double actualAfterShutdownSettleSeconds;
+            public int shutdownInvocationCount;
+            public int persistentContainersBeforeShutdown;
+            public int persistentContainersAfterShutdown;
+            public string serviceDisposeCompletedUtc;
             public string captureStartedUtc;
             public string captureEndedUtc;
             public string failure;

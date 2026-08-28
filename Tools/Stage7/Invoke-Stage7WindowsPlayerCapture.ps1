@@ -291,6 +291,16 @@ $captureMetadataJson = Get-Content `
     -Raw `
     -Encoding UTF8
 $captureMetadata = ConvertFrom-Stage7Json -Json $captureMetadataJson
+$captureMode = [string]$captureMetadata.captureMode
+if ($captureMode -cne 'production') {
+    throw "阶段7正式性能证据只接受 production 采集模式，实际为：$captureMode。"
+}
+if ([int]$captureMetadata.shutdownInvocationCount -ne 1 -or
+    [int]$captureMetadata.persistentContainersBeforeShutdown -ne 3 -or
+    [int]$captureMetadata.persistentContainersAfterShutdown -ne 0 -or
+    [string]::IsNullOrWhiteSpace([string]$captureMetadata.serviceDisposeCompletedUtc)) {
+    throw '阶段7正式性能证据未证明性能服务只关闭一次、三个持久容器全部释放并完成 Dispose。'
+}
 $rawProfilerItem = Get-Item -LiteralPath (Join-Path $resolvedOutput 'stage7-player.raw')
 $recordedRawProfilerBytes = [long]$captureMetadata.rawProfilerBytes
 $recordedRawProfilerSha256 = [string]$captureMetadata.rawProfilerSha256
