@@ -121,7 +121,7 @@ Windows 正式构建必须在 Player 冒烟和归档前完成外部 Authenticode
 
 ## 6. 四平台冒烟入口
 
-Windows 会启动精确 Player。四个平台的普通 Player 冒烟与 WebGL 浏览器侧都拒绝任何 `[FRAMEWORK_SMOKE_FAILED]`，并只接受“本轮内嵌 `BuildManifest.json` 完整身份日志 → `[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]` → `[FRAMEWORK_SMOKE_FULL_READY]`”的严格顺序；缺失、倒序、身份不匹配或退出码非零都会 fail closed：
+Windows 会启动精确 Player。四个平台的普通 Player 冒烟与 WebGL 浏览器侧都拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 和 TGF 结构化 `Error/Fatal/Critical` 事件，并只接受“本轮内嵌 `BuildManifest.json` 完整身份日志 → `[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]` → `[FRAMEWORK_SMOKE_FULL_READY]` → `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`”的严格顺序；三个成功标记都必须恰好出现一次。最后一个标记只会在热更新解绑、表现层释放和基础服务逆序关闭全部成功后发出。Windows 还要求进程以 0 退出；Android 会继续采集到原 PID 消失并在稳定窗口后复扫最终日志；iOS 使用 `devicectl --console` 等待应用退出并复扫 stdout/stderr；WebGL 在标记后保留一秒页面异常与崩溃观察窗口。缺失、重复、倒序、身份不匹配、标记后错误或受支持平台退出失败都会 fail closed：
 
 ```powershell
 pwsh -NoProfile -File Tools/Build/Invoke-WindowsPlayerSmoke.ps1 `
@@ -138,7 +138,9 @@ pwsh -NoProfile -File Tools/Build/Invoke-AndroidPlayerSmoke.ps1 `
   -CleanInstall
 ```
 
-Android 正式门禁不能把 AAB 静态检查冒充设备启动。它按顺序完成 AAB 内部结构、ARM64 IL2CPP、内嵌清单、JAR/CMS 与受信证书摘要校验，再用固定 bundletool 生成并安装 APKS，使用 Android SDK `apksigner` 复核 APKS 内 APK 的证书，最后对从同一 APKS 解出的 `universal.apk` 执行上述完整设备启动。最终归档会重新验证当前 `Builds` AAB，并要求它与 AAB 签名报告、APKS 设备证据中的 AAB 摘要完全相同；同时复核 APKS 内 `universal.apk` 与设备冒烟 APK 的摘要、发布证书、设备序列号、bundletool 版本/摘要，拒绝失败标记，并二次要求 BuildManifest 身份、MessagePack IL2CPP AOT、完整就绪三者严格有序。该组合入口在 CI 的 `android-release-aab-device` 任务中；任一步缺工具、凭据、设备或就绪标记都会失败。
+Android 正式门禁不能把 AAB 静态检查冒充设备启动。它按顺序完成 AAB 内部结构、ARM64 IL2CPP、内嵌清单、JAR/CMS 与受信证书摘要校验，再用固定 bundletool 生成并安装 APKS，使用 Android SDK `apksigner` 复核 APKS 内 APK 的证书，最后对从同一 APKS 解出的 `universal.apk` 执行上述完整设备启动。最终归档会重新验证当前 `Builds` AAB，并要求它与 AAB 签名报告、APKS 设备证据中的 AAB 摘要完全相同；同时复核 APKS 内 `universal.apk` 与设备冒烟 APK 的摘要、发布证书、设备序列号、bundletool 版本/摘要，拒绝失败标记和结构化错误，并二次要求 BuildManifest 身份、MessagePack IL2CPP AOT、完整就绪、安全关闭四者严格有序。该组合入口在 CI 的 `android-release-aab-device` 任务中；任一步缺工具、凭据、设备或就绪标记都会失败。
+
+提交前可独立执行 `Tools/Build/Test-PlayerSmokeContracts.ps1`。它用 PowerShell AST 只导入四个生产脚本的验证函数，验证断言可从生产主路径到达，并执行成功、缺失、乱序、重复、身份不匹配、晚到失败、结构化严重错误、Android ADB 异常和 WebGL Chromium 断连样例；Node 还会直接执行 WebGL 主模块调度、顺序与稳定窗终态函数。统一 CI 在任何 Player 构建前强制运行该门禁。
 
 WebGL 先按锁文件恢复 Playwright/Chromium，再启动本地 HTTP 服务和真实 Chromium。仅检查 `index.html` 不构成通过：
 
@@ -166,7 +168,9 @@ pwsh -NoProfile -File Tools/Build/Invoke-iOSPlayerSmoke.ps1 `
   -DeviceId <devicectl设备标识>
 ```
 
-Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应设备日志及上述三段有序证据，或日志包含 `[FRAMEWORK_SMOKE_FAILED]` 时，构建成功不能写成设备冒烟通过。
+Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应设备日志及上述四段有序证据，或日志包含 `[FRAMEWORK_SMOKE_FAILED]`、TGF 结构化错误时，构建成功不能写成设备冒烟通过。
+
+框架代码发起的退出必须调用 `FrameworkApplicationLifetime.RequestQuit`，由 Bootstrap 等待启动终止后按固定顺序清理。`Application.wantsToQuit` 的可取消返回值不适用于 iOS/iPadOS，也不保证 Editor 退出 Play Mode 或 WebGL 标签页关闭；这些原生终止不能冒充可等待的框架退出。未先经过统一边界就进入 `OnApplicationQuit` 时会记录 `Bootstrap / Shutdown.UnorderedNativeTermination` 错误；操作系统强杀进程本身没有可执行异步回调，发布集成必须在可控退出入口先请求框架关闭。限制依据为 [Unity 6 `Application.wantsToQuit` 官方说明](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Application-wantsToQuit.html)。
 
 ## 7. CI 拓扑、外部契约与归档
 
@@ -183,7 +187,9 @@ Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应�
 
 这些任务没有平台条件跳过、`continue-on-error` 或允许失败的矩阵项。GitHub-hosted Runner 不能提供本项目的 Unity 许可证、常驻 TGF/资源夹具和绑定的 Android/iOS 物理设备，因此使用精确自托管标签。标签对应的 Runner 不存在时任务应保持排队并阻塞完整门禁，不能删除任务或把静态检查改名为设备通过。只有实际启用与分支策略匹配的事件触发后，才可把上表六个任务一起配置为 required status checks；当前工作流覆盖 `main` 推送与人工完整验收，不把尚未触发的任务宣称为合并前证据。
 
-每个 Runner 都必须安装 `pwsh`、Git LFS、Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1` 及对应平台模块，并为 Editor 准备可用许可证。`production-fixture` 与生产类移动/WebGL Runner 还必须提供 CI 隔离的 HTTPS 资源服务和 WSS TGF 服务：配置的资源根必须能在 Player 启动前暴露当前工作区本轮 `Bundles/Stage3/SBP` 包版本，设备必须能从局域网或受控网络访问它们。Production 凭据由运行环境中的受信凭据提供器注入；仓库和构建清单不保存凭据。
+每个 Runner 都必须安装 `pwsh`、Git LFS、Node.js `20+`、Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1` 及对应平台模块，并为 Editor 准备可用许可证。工作流使用完整提交 SHA 锁定 GitHub 官方 `actions/checkout` `v7.0.1` 与 `actions/setup-node` `v7.0.0`；checkout 只允许 `persist-credentials: false`、`fetch-depth: 1`、`lfs: true` 三项输入，setup-node 统一配置 Node.js `24` 且关闭不需要的自动包缓存。自托管 GitHub Actions Runner 必须满足两个 Action 的 Node 24 运行时要求。官方资料见 [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) 与 [actions/setup-node v7.0.0](https://github.com/actions/setup-node/tree/v7.0.0)。六个任务只能通过 `Tools/CI/Invoke-FrameworkWorkflowGate.ps1` 调用统一 CI：框架门禁 step 的 PowerShell AST 必须只有一条顶层命令，PowerShell 入口使用当前进程 `MainModule.FileName` 的绝对路径，包装器入口使用受保护的 `GITHUB_WORKSPACE` 与 `IO.Path.Combine` 生成绝对路径，不经过可被同名函数、别名或工作目录重定向劫持的命令解析。每次调用都把 `ExpectedSourceRevision` 绑定到不可由工作流覆盖的 `GITHUB_SHA`；包装器拒绝大小写变体的 Git 仓库/索引/对象/配置重定向环境变量，Windows 只使用 Program Files 下 Authenticode 有效且产品身份匹配的 Git for Windows，macOS 固定使用 `/usr/bin/git`，随后要求真实 HEAD 与事件 SHA 逐字一致并重置 `TGF_SOURCE_REVISION`。专用包装器立即捕获子进程退出码；完整链必须且只能输出一次同时匹配 ProfileId 与目标平台的 `[FRAMEWORK_CI_READY]` 且不得输出部分标记，Android 正式首轮必须且只能输出一次匹配 `release-android/Android` 的 `[FRAMEWORK_CI_PARTIAL_READY]` 且不得输出完整标记。Stage 9 同时通过临时复制的真实 CLI 与同名假 CI 动态执行参数转发、错误退出、标记身份、源码身份和 Git 重定向正负契约，并按规范 YAML 映射结构、PowerShell AST 与经 LF 规范化的工作流全文 SHA-256 复核全部 job、step 与参数；禁止用额外语句、动态退出、`trap`、输出覆写、工作目录、job 级 `if`、`needs`、`defaults`、`strategy`、重复键或 `continue-on-error` 伪造成功。`production-fixture` 与生产类移动/WebGL Runner 还必须提供 CI 隔离的 HTTPS 资源服务和 WSS TGF 服务：配置的资源根必须能在 Player 启动前暴露当前工作区本轮 `Bundles/Stage3/SBP` 包版本，设备必须能从局域网或受控网络访问它们。Production 凭据由运行环境中的受信凭据提供器注入；仓库和构建清单不保存凭据。
+
+六个 GitHub Actions 任务每次调用统一 CI 都显式传入 `-RequiredNodeMajor 24`，在任何 Player 构建前动态要求 `node --version` 主版本精确为 `24`；未传入该参数的本地契约保留 Node `20+` 基线。
 
 工作流使用以下 GitHub Environments 隔离变量、设备和审批边界：
 
@@ -196,7 +202,7 @@ Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应�
 | `framework-release-webgl` | Production HTTPS 主资源根、服务器端点、可选备用根、Node.js 与允许按锁文件恢复的 Chromium 环境 |
 | `framework-release-ios-device` | Production 主资源根和服务器端点、可选备用根、`TGF_IOS_TEAM_ID`、`TGF_IOS_DEVICE_ID`，以及 Runner 钥匙串中的证书、匹配且未过期的 Provisioning Profile 和在线设备 |
 
-所有任务固定 checkout 与 upload-artifact 的提交 SHA，启用 Git LFS 检出并执行 `git lfs fsck`。统一 CI 脚本依次执行包锁、Luban 负向/确定性/正式输出复核、TGF 契约同步与静态编译、阶段生成器和静态门禁、全量 EditMode/PlayMode、目标 HybridCLR、清单、六包 SBP、相容校验、Player、对应冒烟和归档。`development-android` 工作流强制使用 `CleanInstall`，先删除旧包与旧数据。`release-android` 首轮只输出 `[FRAMEWORK_CI_PARTIAL_READY]` 且禁止归档；首轮在恢复仓库基线前把本轮两份清单与 CodePackage 源按逐文件大小/SHA-256 固化到 `Artifacts/PreparedContent/<buildNumber>/release-android`。随后 AAB 复核与 APKS 设备冒烟只读取这份绑定 buildNumber/HEAD 的准备清单；设备门禁完成后第二次调用归档入口并再次复核准备内容，最终归档必须包含 AAB、APKS、universal APK、签名复核、设备日志和逐文件摘要。
+所有任务固定 checkout 与 upload-artifact 的提交 SHA，启用 Git LFS 检出并执行 `git lfs fsck`；工作流全文基线变化会要求 Stage 9 显式更新规范哈希并重新完成安全审查。统一 CI 脚本依次执行包锁、Luban 负向/确定性/正式输出复核、TGF 契约同步与静态编译、阶段生成器和静态门禁、全量 EditMode/PlayMode、目标 HybridCLR、清单、六包 SBP、相容校验、Player、对应冒烟和归档。`development-android` 工作流强制使用 `CleanInstall`，先删除旧包与旧数据。`release-android` 首轮只输出 `[FRAMEWORK_CI_PARTIAL_READY]` 且禁止归档；首轮在恢复仓库基线前把本轮两份清单与 CodePackage 源按逐文件大小/SHA-256 固化到 `Artifacts/PreparedContent/<buildNumber>/release-android`。随后 AAB 复核与 APKS 设备冒烟只读取这份绑定 buildNumber/HEAD 的准备清单；设备门禁完成后第二次调用归档入口并再次复核准备内容，最终归档必须包含 AAB、APKS、universal APK、签名复核、设备日志和逐文件摘要。
 
 `development-windows` 工作流固定传入 `-RunStage3SamePlayerDemo`。统一 CI 只在标准 Windows Player 完整冒烟、Stage7 真采集和标准归档均已完成后、受跟踪文件事务恢复前运行 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1`，且禁止 `-SkipBuild`。它要求代码切换与配置/普通资源切换两个最终标记在本轮标准输出和摘要中各恰好一次，要求本轮构建日志只出现一次 Player 构建成功，并跨 `demo-build.txt`、三份运行绑定、`summary.txt` 与当前 EXE 比较同一个 SHA-256；`playerBuildCount=1` 与 `rebuildBetweenRuns=false` 不能脱离该摘要闭环单独作为通过证据。标准归档按契约先于演示生成，演示证据由工作流单独上传 `Logs/Stage3Validation/HotUpdateDemo`、完整 `Builds/Stage3HotUpdateDemo` 和 CI 日志，避免把后置演示产物伪装成标准归档内容，同时保留可重新计算 SHA-256 的演示 Player 与远端包。
 

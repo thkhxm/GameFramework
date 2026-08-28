@@ -142,17 +142,20 @@ PlayMode 使用真实 EditorSimulate 六包覆盖资产租约、Additive 场景�
 - `[STAGE3_CODE_HASH_ROLLBACK]`
 - `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]`
 - `[FRAMEWORK_SMOKE_FULL_READY]`
+- `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`
 
-Launcher 的 `FrameworkSmokeProbe` 只记录 `[FRAMEWORK_SMOKE_READY]`，不再负责退出。仅当 Bootstrap Composition Root 初始化成功、状态为 `Running`、热更新运行时与固定入口均就绪且代码版本非空时，Bootstrap 才在检测到 `-framework-smoke` 后记录 `[FRAMEWORK_SMOKE_FULL_READY]` 并以退出码 0 结束 Player；失败路径不会记录完整就绪标记。
+Launcher 的 `FrameworkSmokeProbe` 只记录 `[FRAMEWORK_SMOKE_READY]`，不再负责退出。仅当 Bootstrap Composition Root 初始化成功、状态为 `Running`、热更新运行时与固定入口均就绪且代码版本非空时，Bootstrap 才在检测到 `-framework-smoke` 后记录 `[FRAMEWORK_SMOKE_FULL_READY]`。退出请求由统一生命周期边界接管：热更新先关闭并释放 UI/动画绑定，Presentation 随后释放，基础服务最后逆序关闭；全部成功才记录 `[FRAMEWORK_SMOKE_SHUTDOWN_READY]` 并以退出码 0 结束 Player。任一关闭失败都会记录 `[FRAMEWORK_SMOKE_FAILED] component=Shutdown`、保留结构化错误并改为非零退出。
 
 ## 本机验证状态
 
-核验日期：2026-08-27，Unity `6000.5.10f1`，Unity CLI `1.0.0-beta.5`。
+历史核验日期：2026-08-27，Unity `6000.5.10f1`，Unity CLI `1.0.0-beta.5`。
 
 - 六包设置和强类型资源 ID 重新生成成功，分别记录 `[STAGE3_YOOASSET_SETTINGS_OK]` 与 `[STAGE3_RESOURCE_IDS_OK]`。
 - Windows EditorSimulate 六包构建通过，记录 `[STAGE3_YOOASSET_EDITOR_SIMULATE_OK]`。
-- Stage3 EditMode `49/49`、PlayMode `2/2` 通过，结果文件由严格 NUnit 报告门禁复核。
+- 当时 Stage3 EditMode `49/49`、PlayMode `2/2` 通过，结果文件由严格 NUnit 报告门禁复核。
 - Windows IL2CPP 同一 Player 换码演示通过：Player 只构建一次，随后仅把远端 `CodePackage` 从 `stage3-demo-v1` 切换到 `stage3-demo-v2`；行为从 `hotupdate-code-v1` 变为 `hotupdate-code-v2`，`rebuildBetweenRuns=false`、`playerBuildCount=1`。
-- 本轮 Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，脚本记录 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]`。
+- 该历史 Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，脚本记录 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]`；不得把它作为当前源码证据。
+
+当前 2026-08-28 关闭链源码冻结前的复验为 Stage3 EditMode `75/75`、Stage3 PlayMode `6/6`。新增用例覆盖入口初始化与回滚同时失败、取消后的无取消清理、平台退出失败、同步退出回调重入、退出码冻结、Launcher 完成回调被确定性延迟时的启动/关闭串行化，以及真实 `LoadSceneAsync` 被 `allowSceneActivation=false` 挂起后由关闭链恢复激活并等待终止。EditMode 证据位于 `Logs/Tests/ordered-shutdown-full-edit-current.xml`，PlayMode 证据位于 `Logs/Tests/ordered-shutdown-stage3-play.xml`，并各有同名日志；当前 Windows IL2CPP Player SHA 与完整冒烟必须由随后本轮 CI 重新生成，不能沿用上面的历史值。
 
 正式日志位于 `Logs/Stage3Validation/`，测试结果位于 `TestResults/`；两者是本机可再生证据，不进入 Git。Android、WebGL 与 iOS 的 Generate All、六包 SBP、IL2CPP 和平台冒烟仍由阶段 9 逐目标执行；在对应日志与设备证据产生前不得写成通过。

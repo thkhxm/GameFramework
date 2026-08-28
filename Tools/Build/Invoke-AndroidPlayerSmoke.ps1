@@ -42,6 +42,77 @@ function Invoke-AdbCommand {
     return $outputText
 }
 
+function Get-AndroidPackageProcessIds {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Device,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ApplicationId,
+
+        [scriptblock]$CommandRunner
+    )
+
+    if ($null -eq $CommandRunner) {
+        $CommandRunner = {
+            param(
+                [Parameter(Mandatory = $true)]
+                [string[]]$Arguments
+            )
+
+            $outputLines = @(& $script:ResolvedAdbPath @Arguments 2>&1 |
+                ForEach-Object { $_.ToString().Trim() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            [pscustomobject]@{
+                ExitCode = $LASTEXITCODE
+                OutputLines = $outputLines
+            }
+        }
+    }
+
+    $pidResult = & $CommandRunner -Arguments @(
+        '-s',
+        $Device,
+        'shell',
+        'pidof',
+        $ApplicationId)
+    $pidLines = @($pidResult.OutputLines |
+        ForEach-Object { $_.ToString().Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ([int]$pidResult.ExitCode -ne 0) {
+        $stateResult = & $CommandRunner -Arguments @('-s', $Device, 'get-state')
+        $stateLines = @($stateResult.OutputLines |
+            ForEach-Object { $_.ToString().Trim() } |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        if ([int]$stateResult.ExitCode -ne 0 -or
+            $stateLines.Count -ne 1 -or
+            $stateLines[0] -ne 'device') {
+            $stateText = $stateLines -join [Environment]::NewLine
+            throw "[FRAMEWORK_ANDROID_SMOKE_BLOCKED] 查询 $ApplicationId 进程时设备 $Device 已离线或 ADB 传输失败。设备状态输出：$stateText"
+        }
+
+        if ([int]$pidResult.ExitCode -ne 1 -or $pidLines.Count -gt 0) {
+            $pidText = $pidLines -join [Environment]::NewLine
+            throw "查询 $ApplicationId 进程失败，ADB 退出码为 $($pidResult.ExitCode)。输出：$pidText"
+        }
+
+        return @()
+    }
+
+    if ($pidLines.Count -eq 0) {
+        throw "查询 $ApplicationId 进程返回成功但没有 PID 内容。"
+    }
+
+    $pidTokens = @(($pidLines -join ' ') -split '\s+' |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $invalidTokens = @($pidTokens | Where-Object { $_ -notmatch '^\d+$' })
+    if ($invalidTokens.Count -gt 0) {
+        throw "查询 $ApplicationId 进程返回了非 PID 内容：$($invalidTokens -join ',')。"
+    }
+
+    return @($pidTokens | Select-Object -Unique)
+}
+
 function Resolve-AdbExecutable {
     param(
         [Parameter(Mandatory = $true)]
@@ -199,6 +270,36 @@ function Read-EmbeddedBuildManifest {
     return $manifest
 }
 
+function Assert-NoTgfStructuredFailure {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$LogText,
+
+        [Parameter(Mandatory = $true)]
+        [string]$LogPath
+    )
+
+    $structuredFailurePatterns = @(
+        '^[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)',
+        '^[\t ]*\d{2}-\d{2}[\t ]+\d{2}:\d{2}:\d{2}\.\d{3,6}[\t ]+\d+[\t ]+\d+[\t ]+[VDIWEFS][\t ]+Unity[\t ]*:[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)')
+    foreach ($structuredFailurePattern in $structuredFailurePatterns) {
+        $structuredFailureMatch = [regex]::Match(
+            $LogText,
+            $structuredFailurePattern,
+            [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if ($structuredFailureMatch.Success) {
+            $lineNumber = 1 + [regex]::Matches(
+                $LogText.Substring(0, $structuredFailureMatch.Index),
+                "`n").Count
+            $failureMessage =
+                "Android Player 日志第 $lineNumber 行包含 TGF 结构化 Error/Fatal/Critical 事件，请检查：$LogPath。"
+            throw $failureMessage
+        }
+    }
+}
+
 function Assert-SmokeIdentitySequence {
     param(
         [Parameter(Mandatory = $true)]
@@ -211,9 +312,25 @@ function Assert-SmokeIdentitySequence {
         [string]$LogPath
     )
 
-    if ($LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
-        throw "Android Player 记录了明确冒烟失败标记，请检查：$LogPath。"
+    if ($LogText.Contains('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]', [StringComparison]::Ordinal) -or
+        $LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
+        throw "Android Player 记录了启动或冒烟失败标记，请检查：$LogPath。"
     }
+
+    foreach ($marker in @(
+            '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+            '[FRAMEWORK_SMOKE_FULL_READY]',
+            '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
+        $markerCount = [regex]::Matches(
+            $LogText,
+            [regex]::Escape($marker),
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant).Count
+        if ($markerCount -ne 1) {
+            throw "Android Player 日志中的 $marker 必须恰好出现一次，实际为 $markerCount 次，请检查：$LogPath。"
+        }
+    }
+
+    Assert-NoTgfStructuredFailure -LogText $LogText -LogPath $LogPath
 
     $identityTokens = @(
         "profileId=`"$($Manifest.profileId)`"",
@@ -226,6 +343,7 @@ function Assert-SmokeIdentitySequence {
     $identityIndex = -1
     $messagePackAotIndex = -1
     $fullReadyIndex = -1
+    $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = $lines[$index]
         if ($identityIndex -lt 0 -and $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
@@ -251,6 +369,11 @@ function Assert-SmokeIdentitySequence {
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
         }
+
+        if ($shutdownReadyIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+            $shutdownReadyIndex = $index
+        }
     }
 
     if ($identityIndex -lt 0) {
@@ -263,6 +386,10 @@ function Assert-SmokeIdentitySequence {
 
     if ($fullReadyIndex -le $messagePackAotIndex) {
         throw "Android 完整就绪标记没有出现在 MessagePack IL2CPP AOT 就绪之后，请检查：$LogPath。"
+    }
+
+    if ($shutdownReadyIndex -le $fullReadyIndex) {
+        throw "Android 安全关闭标记没有出现在完整就绪之后，请检查：$LogPath。"
     }
 }
 
@@ -460,11 +587,10 @@ if ($startOutput -match '(?im)^\s*(Error|Exception):') {
 $playerPid = ''
 $pidDeadline = [DateTime]::UtcNow.AddSeconds([Math]::Min(15, $TimeoutSeconds))
 while ([DateTime]::UtcNow -lt $pidDeadline) {
-    $pidLines = @(& $script:ResolvedAdbPath '-s' $DeviceSerial 'shell' 'pidof' $PackageName 2>$null |
-        ForEach-Object { $_.ToString().Trim() } |
-        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if ($LASTEXITCODE -eq 0 -and $pidLines.Count -gt 0) {
-        $pids = @(($pidLines -join ' ') -split '\s+' | Where-Object { $_ -match '^\d+$' } | Select-Object -Unique)
+    $pids = @(Get-AndroidPackageProcessIds `
+            -Device $DeviceSerial `
+            -ApplicationId $PackageName)
+    if ($pids.Count -gt 0) {
         if ($pids.Count -ne 1) {
             throw "无法为 $PackageName 确定唯一目标进程 PID，实际为：$($pids -join ',')。"
         }
@@ -513,7 +639,8 @@ else {
 }
 
 $logcatProcess = Start-Process @startParameters
-$ready = $false
+$shutdownReadyObserved = $false
+$playerExited = $false
 try {
     Start-Sleep -Milliseconds 300
     if ($logcatProcess.HasExited) {
@@ -530,7 +657,7 @@ try {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     while ([DateTime]::UtcNow -lt $deadline) {
         $logText = if (Test-Path -LiteralPath $logPath -PathType Leaf) {
-            Get-Content -LiteralPath $logPath -Raw -ErrorAction SilentlyContinue
+            [string](Get-Content -LiteralPath $logPath -Raw -ErrorAction SilentlyContinue)
         }
         else {
             ''
@@ -540,13 +667,56 @@ try {
             throw "Android Player 记录了明确失败标记，请检查：$logPath。"
         }
 
-        if ($logText -match '\[FRAMEWORK_SMOKE_FULL_READY\]') {
+        Assert-NoTgfStructuredFailure -LogText $logText -LogPath $logPath
+
+        if ($logText -match '\[FRAMEWORK_SMOKE_SHUTDOWN_READY\]') {
             Assert-SmokeIdentitySequence `
                 -LogText $logText `
                 -Manifest $embeddedManifest `
                 -LogPath $logPath
-            $ready = $true
-            break
+            $shutdownReadyObserved = $true
+            $currentPids = @(Get-AndroidPackageProcessIds `
+                    -Device $DeviceSerial `
+                    -ApplicationId $PackageName)
+            if ($currentPids.Count -eq 0) {
+                # 为 ADB 重定向缓冲和进程退出后的最后日志保留稳定窗口。
+                Start-Sleep -Milliseconds 1000
+
+                if ($logcatProcess.HasExited) {
+                    throw "Logcat 采集进程在安全关闭稳定窗口内退出，请检查：$logErrorPath。"
+                }
+
+                $stableDeviceState = Invoke-AdbCommand `
+                    -Arguments @('-s', $DeviceSerial, 'get-state') `
+                    -Purpose '复核 Android 安全关闭后的设备在线状态'
+                if ($stableDeviceState.Trim() -ne 'device') {
+                    throw "Android 安全关闭稳定窗口结束后设备状态不是 device：$stableDeviceState。"
+                }
+
+                $stablePids = @(Get-AndroidPackageProcessIds `
+                        -Device $DeviceSerial `
+                        -ApplicationId $PackageName)
+                if ($stablePids.Count -gt 0) {
+                    throw "Android Player 在安全关闭稳定窗口内重新出现，原 PID=$playerPid，当前=$($stablePids -join ',')。"
+                }
+
+                $stableLogcatError = if (Test-Path -LiteralPath $logErrorPath -PathType Leaf) {
+                    [string](Get-Content -LiteralPath $logErrorPath -Raw -ErrorAction SilentlyContinue)
+                }
+                else {
+                    ''
+                }
+                if (-not [string]::IsNullOrWhiteSpace($stableLogcatError)) {
+                    throw "Logcat 在安全关闭稳定窗口内报告错误：$stableLogcatError"
+                }
+
+                $playerExited = $true
+                break
+            }
+
+            if ($currentPids.Count -ne 1 -or $currentPids[0] -ne $playerPid) {
+                throw "Android Player 在安全关闭后出现进程重启或 PID 漂移，原 PID=$playerPid，当前=$($currentPids -join ',')。"
+            }
         }
 
         if ($logcatProcess.HasExited) {
@@ -570,11 +740,14 @@ finally {
     $logcatProcess.Dispose()
 }
 
-if (-not $ready) {
-    throw "[FRAMEWORK_ANDROID_SMOKE_BLOCKED] Android 设备在 $TimeoutSeconds 秒内未记录完整就绪标记，请检查：$logPath。"
+if (-not $shutdownReadyObserved -or -not $playerExited) {
+    throw "[FRAMEWORK_ANDROID_SMOKE_BLOCKED] Android 设备在 $TimeoutSeconds 秒内未同时完成安全关闭标记与目标进程退出，请检查：$logPath。"
 }
 
-$finalLogText = Get-Content -LiteralPath $logPath -Raw
+$finalLogText = [string](Get-Content -LiteralPath $logPath -Raw)
+if ($finalLogText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]|\[FRAMEWORK_SMOKE_FAILED\]|FATAL EXCEPTION|Fatal signal') {
+    throw "Android Player 最终日志包含明确失败或崩溃证据，请检查：$logPath。"
+}
 Assert-SmokeIdentitySequence `
     -LogText $finalLogText `
     -Manifest $embeddedManifest `

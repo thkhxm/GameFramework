@@ -11,5 +11,7 @@ namespace TGF.Game.Contracts
             "[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]";
         public const string FailedLogMarker = "[FRAMEWORK_SMOKE_FAILED]";
         public const string FullReadyLogMarker = "[FRAMEWORK_SMOKE_FULL_READY]";
+        public const string ShutdownReadyLogMarker =
+            "[FRAMEWORK_SMOKE_SHUTDOWN_READY]";
     }
 }

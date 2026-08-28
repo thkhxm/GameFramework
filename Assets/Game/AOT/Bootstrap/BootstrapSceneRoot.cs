@@ -21,14 +21,25 @@ namespace TGF.Game.Bootstrap
     {
         private static BootstrapSceneRoot instance;
 
+        private readonly object shutdownSyncRoot = new object();
         private AsyncOperation launcherLoadOperation;
         private BootstrapCompositionRoot compositionRoot;
         private CancellationTokenSource lifetimeCancellation;
+        private FrameworkPlayerQuitCoordinator quitCoordinator;
+        private UniTaskCompletionSource runtimeShutdownCompletion;
+        private UniTaskCompletionSource startupCompletion;
+        private ILogService lifecycleLog;
         private bool launcherLoaded;
         private LauncherSceneRoot launcherRoot;
         private bool presentationInitialized;
         private bool hotUpdatePresentationBound;
         private bool startupFaulted;
+        private bool runtimeShutdownCompleted;
+        private bool runtimeShutdownStarted;
+        private bool allowApplicationQuit;
+        private bool deferLauncherActivationForTesting;
+        private bool deferLauncherCompletionForTesting;
+        private bool launcherCompletionDeferredForTesting;
 
         public static BootstrapSceneRoot Instance => instance;
 
@@ -42,7 +53,22 @@ namespace TGF.Game.Bootstrap
 
         public bool IsHotUpdatePresentationBound => hotUpdatePresentationBound;
 
-        public bool IsFullSmokeReady => !startupFaulted
+        public bool IsShutdownComplete => runtimeShutdownCompleted;
+
+        internal static bool DeferLauncherCompletionForTesting { get; set; }
+
+        internal static bool DeferLauncherActivationForTesting { get; set; }
+
+        internal bool IsLauncherActivationDeferredForTesting =>
+            launcherLoadOperation != null
+            && !launcherLoadOperation.isDone
+            && !launcherLoadOperation.allowSceneActivation;
+
+        internal bool IsLauncherCompletionDeferredForTesting =>
+            launcherCompletionDeferredForTesting;
+
+        public bool IsFullSmokeReady => !runtimeShutdownStarted
+                                        && !startupFaulted
                                         && launcherLoaded
                                         && launcherRoot != null
                                         && launcherRoot.IsReady
@@ -52,7 +78,16 @@ namespace TGF.Game.Bootstrap
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
+            if (instance != null)
+            {
+                Application.wantsToQuit -= instance.OnApplicationWantsToQuit;
+                FrameworkApplicationLifetime.UnregisterQuitHandler(
+                    instance.TryHandleFrameworkQuit);
+            }
+
             instance = null;
+            DeferLauncherActivationForTesting = false;
+            DeferLauncherCompletionForTesting = false;
             BootstrapCompositionRoot.ResetCurrentBoundary();
         }
 
@@ -66,9 +101,23 @@ namespace TGF.Game.Bootstrap
 
             instance = this;
             DontDestroyOnLoad(gameObject);
+            deferLauncherActivationForTesting = DeferLauncherActivationForTesting;
+            deferLauncherCompletionForTesting = DeferLauncherCompletionForTesting;
             lifetimeCancellation = new CancellationTokenSource();
+            startupCompletion = new UniTaskCompletionSource();
+            quitCoordinator = new FrameworkPlayerQuitCoordinator(
+                EnsureRuntimeShutdownAsync,
+                WriteQuitMarker,
+                ReportOrderedShutdownFailure,
+                CompleteApplicationQuit);
+            Application.wantsToQuit -= OnApplicationWantsToQuit;
+            Application.wantsToQuit += OnApplicationWantsToQuit;
+            FrameworkApplicationLifetime.RegisterQuitHandler(TryHandleFrameworkQuit);
             LauncherSceneRoot.Ready += RegisterLauncherRoot;
-            StartBootstrapAsync(lifetimeCancellation.Token).Forget(HandleStartupException);
+            RunBootstrapLifetimeAsync(
+                    lifetimeCancellation.Token,
+                    startupCompletion)
+                .Forget();
         }
 
         private void OnDestroy()
@@ -78,20 +127,50 @@ namespace TGF.Game.Bootstrap
                 instance = null;
             }
 
+            Application.wantsToQuit -= OnApplicationWantsToQuit;
+            FrameworkApplicationLifetime.UnregisterQuitHandler(TryHandleFrameworkQuit);
             LauncherSceneRoot.Ready -= RegisterLauncherRoot;
+            if (launcherLoadOperation != null)
+            {
+                launcherLoadOperation.completed -= OnLauncherLoadCompleted;
+            }
 
-            if (compositionRoot != null)
+            BootstrapCompositionRoot root = compositionRoot;
+            if (!runtimeShutdownCompleted)
             {
-                ShutdownCompositionRootAsync(compositionRoot, lifetimeCancellation)
-                    .ForgetLogged(compositionRoot.Log, "Bootstrap.Shutdown", "Bootstrap");
-                compositionRoot = null;
-                lifetimeCancellation = null;
+                UniTask shutdown = EnsureRuntimeShutdownAsync();
+                if (root != null)
+                {
+                    shutdown.ForgetLogged(root.Log, "Bootstrap.Shutdown", "Bootstrap");
+                }
+                else
+                {
+                    shutdown.Forget(ReportOrderedShutdownFailure);
+                }
             }
-            else
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (runtimeShutdownCompleted)
             {
-                lifetimeCancellation?.Dispose();
-                lifetimeCancellation = null;
+                return;
             }
+
+            var exception = new InvalidOperationException(
+                "原生终止未经过可等待的框架退出边界，Unity 已进入不可取消的销毁阶段。");
+            if (lifecycleLog != null)
+            {
+                lifecycleLog.Error(
+                    exception,
+                    "Bootstrap",
+                    "Shutdown.UnorderedNativeTermination");
+                return;
+            }
+
+            Debug.LogError(
+                $"{FrameworkSmokeContract.FailedLogMarker} "
+                + "component=NativeTermination errorType=InvalidOperationException");
         }
 
         private void Update()
@@ -104,19 +183,256 @@ namespace TGF.Game.Bootstrap
             compositionRoot?.LateTick(Time.unscaledDeltaTime);
         }
 
-        private static async UniTask ShutdownCompositionRootAsync(
-            BootstrapCompositionRoot root,
-            CancellationTokenSource lifetime)
+        /// <summary>
+        /// 显式等待场景根完成有序关闭；重复调用共享同一个关闭任务。
+        /// </summary>
+        public async UniTask ShutdownAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            await EnsureRuntimeShutdownAsync().AttachExternalCancellation(token);
+        }
+
+        private UniTask EnsureRuntimeShutdownAsync()
+        {
+            UniTaskCompletionSource completion;
+            var shouldStart = false;
+            lock (shutdownSyncRoot)
+            {
+                if (runtimeShutdownCompletion == null)
+                {
+                    runtimeShutdownStarted = true;
+                    runtimeShutdownCompletion = new UniTaskCompletionSource();
+                    shouldStart = true;
+                }
+
+                completion = runtimeShutdownCompletion;
+            }
+
+            if (shouldStart)
+            {
+                CompleteRuntimeShutdownAsync(completion).Forget();
+            }
+
+            return completion.Task;
+        }
+
+        private async UniTask CompleteRuntimeShutdownAsync(UniTaskCompletionSource completion)
         {
             try
             {
-                lifetime?.Cancel();
-                await root.ShutdownAsync(CancellationToken.None);
+                await ShutdownRuntimeCoreAsync();
+                completion.TrySetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
+        }
+
+        private async UniTask ShutdownRuntimeCoreAsync()
+        {
+            CancellationTokenSource lifetime = lifetimeCancellation;
+            BootstrapCompositionRoot root = null;
+            PresentationCompositionRoot presentation = null;
+            Exception firstFailure = null;
+
+            try
+            {
+                try
+                {
+                    lifetime?.Cancel();
+                }
+                catch (Exception exception)
+                {
+                    firstFailure = exception;
+                }
+
+                try
+                {
+                    if (startupCompletion != null)
+                    {
+                        await startupCompletion.Task;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    firstFailure = firstFailure ?? exception;
+                }
+
+                try
+                {
+                    AsyncOperation pendingLauncherLoad = launcherLoadOperation;
+                    if (pendingLauncherLoad != null && !pendingLauncherLoad.isDone)
+                    {
+                        if (!pendingLauncherLoad.allowSceneActivation)
+                        {
+                            pendingLauncherLoad.allowSceneActivation = true;
+                        }
+
+                        await UniTask.WaitUntil(() => pendingLauncherLoad.isDone);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    firstFailure = firstFailure ?? exception;
+                }
+
+                DetachLauncherCallbacks();
+                root = compositionRoot;
+                presentation = launcherRoot != null ? launcherRoot.Presentation : null;
+                if (root != null)
+                {
+                    try
+                    {
+                        await root.ShutdownAsync(
+                            CancellationToken.None,
+                            _ => DisposePresentationAsync(presentation));
+                    }
+                    catch (Exception exception)
+                    {
+                        firstFailure = firstFailure ?? exception;
+                    }
+
+                    if (root.State != BootstrapLifecycleState.Shutdown)
+                    {
+                        firstFailure = firstFailure ?? new InvalidOperationException(
+                            $"Bootstrap 有序关闭结束后状态仍为 {root.State}。");
+                    }
+                }
             }
             finally
             {
+                DetachLauncherCallbacks();
+                try
+                {
+                    DisposePresentation(presentation);
+                }
+                catch (Exception exception)
+                {
+                    firstFailure = firstFailure ?? exception;
+                }
+
                 lifetime?.Dispose();
+                compositionRoot = null;
+                lifetimeCancellation = null;
+                startupCompletion = null;
+                launcherLoadOperation = null;
+                launcherRoot = null;
+                launcherLoaded = false;
+                presentationInitialized = false;
+                hotUpdatePresentationBound = false;
+                deferLauncherActivationForTesting = false;
+                deferLauncherCompletionForTesting = false;
+                launcherCompletionDeferredForTesting = false;
+                DeferLauncherActivationForTesting = false;
+                DeferLauncherCompletionForTesting = false;
+                runtimeShutdownCompleted = true;
             }
+
+            if (firstFailure != null)
+            {
+                throw new FrameworkOperationException(
+                    "Bootstrap.OrderedShutdown",
+                    new FrameworkFailure(
+                        FrameworkErrorCategory.Lifecycle,
+                        FrameworkErrorCode.LifecycleFailure,
+                        "Player 有序关闭期间发生错误，已继续执行全部清理。"),
+                    firstFailure);
+            }
+        }
+
+        private void DetachLauncherCallbacks()
+        {
+            LauncherSceneRoot.Ready -= RegisterLauncherRoot;
+            if (launcherLoadOperation != null)
+            {
+                launcherLoadOperation.completed -= OnLauncherLoadCompleted;
+            }
+        }
+
+        private static UniTask DisposePresentationAsync(
+            PresentationCompositionRoot presentation)
+        {
+            DisposePresentation(presentation);
+            return UniTask.CompletedTask;
+        }
+
+        private static void DisposePresentation(PresentationCompositionRoot presentation)
+        {
+            if (presentation != null)
+            {
+                presentation.Dispose();
+            }
+        }
+
+        private bool OnApplicationWantsToQuit()
+        {
+            if (allowApplicationQuit)
+            {
+                return true;
+            }
+
+            TryHandleFrameworkQuit(0);
+            return false;
+        }
+
+        private bool TryHandleFrameworkQuit(int exitCode)
+        {
+            if (allowApplicationQuit || quitCoordinator == null)
+            {
+                return false;
+            }
+
+            quitCoordinator.TryRequestQuit(exitCode, false);
+            return true;
+        }
+
+        internal static void RequestFullSmokeQuit(int exitCode)
+        {
+            BootstrapSceneRoot root = instance;
+            if (root == null || root.quitCoordinator == null)
+            {
+                Debug.LogError(
+                    $"{FrameworkSmokeContract.FailedLogMarker} "
+                    + "component=Shutdown errorType=MissingBootstrapSceneRoot");
+                Application.Quit(exitCode == 0 ? 1 : exitCode);
+                return;
+            }
+
+            root.quitCoordinator.TryRequestQuit(exitCode, exitCode == 0);
+        }
+
+        private void WriteQuitMarker(string marker)
+        {
+            if (marker.StartsWith(FrameworkSmokeContract.FailedLogMarker, StringComparison.Ordinal))
+            {
+                Debug.LogError(marker);
+                return;
+            }
+
+            Debug.Log(marker);
+        }
+
+        private void ReportOrderedShutdownFailure(Exception exception)
+        {
+            if (lifecycleLog != null)
+            {
+                lifecycleLog.Error(
+                    exception,
+                    "Bootstrap",
+                    "Shutdown.OrderedPlayerQuit");
+                return;
+            }
+
+            Debug.LogError($"[FRAMEWORK_ORDERED_SHUTDOWN_FAILED] {exception}");
+        }
+
+        private void CompleteApplicationQuit(int exitCode)
+        {
+            allowApplicationQuit = true;
+            Application.wantsToQuit -= OnApplicationWantsToQuit;
+            FrameworkApplicationLifetime.UnregisterQuitHandler(TryHandleFrameworkQuit);
+            Application.Quit(exitCode);
         }
 
         private static async UniTask<BootstrapRunResult> InitializeCompositionRootAsync(
@@ -126,6 +442,25 @@ namespace TGF.Game.Bootstrap
             return await root.InitializeAsync(token);
         }
 
+        private async UniTask RunBootstrapLifetimeAsync(
+            CancellationToken token,
+            UniTaskCompletionSource completion)
+        {
+            try
+            {
+                await StartBootstrapAsync(token);
+            }
+            catch (Exception exception)
+            {
+                // 先发布启动失败并升级退出码，再唤醒正在等待启动终止的关闭链。
+                HandleStartupException(exception);
+            }
+            finally
+            {
+                completion.TrySetResult();
+            }
+        }
+
         private async UniTask StartBootstrapAsync(CancellationToken token)
         {
             var identity = await RuntimeBuildManifestLoader.LoadAsync(token);
@@ -133,6 +468,7 @@ namespace TGF.Game.Bootstrap
 
             var root = BootstrapCompositionRoot.CreateDefault(identity);
             compositionRoot = root;
+            lifecycleLog = root.Log;
             if (!BootstrapCompositionRoot.TryAttachCurrent(root))
             {
                 throw new FrameworkOperationException(
@@ -143,7 +479,7 @@ namespace TGF.Game.Bootstrap
                         "检测到重复的 Bootstrap Composition Root。"));
             }
 
-            BeginLauncherLoad();
+            await BeginLauncherLoadAsync(token);
             BootstrapRunResult result = await InitializeCompositionRootAsync(root, token);
             if (!result.Succeeded)
             {
@@ -186,23 +522,39 @@ namespace TGF.Game.Bootstrap
             if (instance != null)
             {
                 instance.startupFaulted = true;
-                BootstrapCompositionRoot root = instance.compositionRoot;
-                if (root != null)
-                {
-                    root.ShutdownAsync(CancellationToken.None)
-                        .ForgetLogged(root.Log, "Bootstrap.StartupFailureShutdown", "Bootstrap");
-                }
             }
 
-            FrameworkFullSmokeAcceptance.TryFailStartup(
+            bool smokeExitRequested = FrameworkFullSmokeAcceptance.TryFailStartup(
                 exception,
                 Environment.GetCommandLineArgs(),
                 Debug.LogError,
-                Application.Quit);
+                FrameworkApplicationLifetime.RequestQuit);
+            if (!smokeExitRequested && instance != null)
+            {
+                BootstrapCompositionRoot root = instance.compositionRoot;
+                UniTask shutdown = instance.EnsureRuntimeShutdownAsync();
+                if (root != null)
+                {
+                    shutdown.ForgetLogged(
+                        root.Log,
+                        "Bootstrap.StartupFailureShutdown",
+                        "Bootstrap");
+                }
+                else
+                {
+                    shutdown.Forget(instance.ReportOrderedShutdownFailure);
+                }
+            }
         }
 
-        private void BeginLauncherLoad()
+        private async UniTask BeginLauncherLoadAsync(CancellationToken token)
         {
+            if (deferLauncherActivationForTesting)
+            {
+                await UniTask.Yield();
+                token.ThrowIfCancellationRequested();
+            }
+
             var activeScene = SceneManager.GetActiveScene();
             if (!string.Equals(activeScene.name, BootstrapSceneCatalog.BootstrapSceneName, System.StringComparison.Ordinal))
             {
@@ -232,13 +584,38 @@ namespace TGF.Game.Bootstrap
                     $"Unity 拒绝创建 {BootstrapSceneCatalog.LauncherSceneName} 场景的异步加载请求。");
             }
 
+            if (deferLauncherActivationForTesting)
+            {
+                launcherLoadOperation.allowSceneActivation = false;
+            }
+
             launcherLoadOperation.completed += OnLauncherLoadCompleted;
         }
 
         private void OnLauncherLoadCompleted(AsyncOperation operation)
         {
             operation.completed -= OnLauncherLoadCompleted;
+            if (runtimeShutdownStarted || runtimeShutdownCompleted)
+            {
+                return;
+            }
+
+            if (deferLauncherCompletionForTesting)
+            {
+                launcherCompletionDeferredForTesting = true;
+                return;
+            }
+
             launcherLoaded = true;
+        }
+
+        internal void CompleteDeferredLauncherLoadForTesting()
+        {
+            launcherCompletionDeferredForTesting = false;
+            if (!runtimeShutdownStarted && !runtimeShutdownCompleted)
+            {
+                launcherLoaded = true;
+            }
         }
 
         private void RegisterLauncherRoot(LauncherSceneRoot candidate)
@@ -246,6 +623,11 @@ namespace TGF.Game.Bootstrap
             if (candidate == null)
             {
                 throw new ArgumentNullException(nameof(candidate));
+            }
+
+            if (runtimeShutdownStarted || runtimeShutdownCompleted)
+            {
+                return;
             }
 
             if (launcherRoot != null && launcherRoot != candidate)
@@ -318,7 +700,7 @@ namespace TGF.Game.Bootstrap
                 bootstrapResult,
                 Environment.GetCommandLineArgs(),
                 Debug.Log,
-                Application.Quit,
+                BootstrapSceneRoot.RequestFullSmokeQuit,
                 SaveMessagePackAotSmokeProbe.ValidateOrThrow);
         }
 

@@ -63,6 +63,12 @@ function isEnvironmentBlock(error) {
   );
 }
 
+function isStructuredTgfFailure(text) {
+  return /^[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)/m.test(
+    text,
+  );
+}
+
 function assertSmokeIdentitySequence(consoleLines, args) {
   const identityTokens = [
     `profileId="${args['profile-id']}"`,
@@ -80,9 +86,33 @@ function assertSmokeIdentitySequence(consoleLines, args) {
   const fullReadyIndex = consoleLines.findIndex((line) =>
     line.includes('[FRAMEWORK_SMOKE_FULL_READY]'),
   );
+  const shutdownReadyIndex = consoleLines.findIndex((line) =>
+    line.includes('[FRAMEWORK_SMOKE_SHUTDOWN_READY]'),
+  );
 
-  if (consoleLines.some((line) => line.includes('[FRAMEWORK_SMOKE_FAILED]'))) {
-    throw new Error('WebGL Player 控制台包含明确冒烟失败标记。');
+  if (
+    consoleLines.some((line) =>
+      line.includes('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]') ||
+      line.includes('[FRAMEWORK_SMOKE_FAILED]'),
+    )
+  ) {
+    throw new Error('WebGL Player 控制台包含启动或冒烟失败标记。');
+  }
+  if (consoleLines.some(isStructuredTgfFailure)) {
+    throw new Error('WebGL Player 控制台包含 TGF 结构化 Error/Fatal/Critical 事件。');
+  }
+  for (const marker of [
+    '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+    '[FRAMEWORK_SMOKE_FULL_READY]',
+    '[FRAMEWORK_SMOKE_SHUTDOWN_READY]',
+  ]) {
+    const count = consoleLines.reduce(
+      (total, line) => total + (line.split(marker).length - 1),
+      0,
+    );
+    if (count !== 1) {
+      throw new Error(`WebGL Player 控制台中的 ${marker} 必须恰好出现一次，实际为 ${count} 次。`);
+    }
   }
   if (identityIndex < 0) {
     throw new Error('WebGL Player 控制台缺少与本轮 BuildManifest 完全一致的身份日志。');
@@ -93,10 +123,77 @@ function assertSmokeIdentitySequence(consoleLines, args) {
   if (fullReadyIndex <= messagePackAotIndex) {
     throw new Error('WebGL 完整就绪标记未出现在 MessagePack IL2CPP AOT 就绪之后。');
   }
+  if (shutdownReadyIndex <= fullReadyIndex) {
+    throw new Error('WebGL 安全关闭标记未出现在完整就绪之后。');
+  }
 }
 
-async function run() {
-  const args = readArguments(process.argv.slice(2));
+function assertTerminalBrowserState(
+  consoleLines,
+  args,
+  terminalFailures,
+  browserConnected = true,
+) {
+  assertSmokeIdentitySequence(consoleLines, args);
+  if (terminalFailures.length > 0) {
+    throw terminalFailures[0];
+  }
+  if (!browserConnected) {
+    throw new Error('WebGL Chromium 在终态稳定窗口内断连或崩溃。');
+  }
+}
+
+async function assertStableTerminalBrowserState(
+  consoleLines,
+  args,
+  terminalFailures,
+  browser,
+  delayMilliseconds = 1000,
+) {
+  await new Promise((resolve) => setTimeout(resolve, delayMilliseconds));
+  assertTerminalBrowserState(
+    consoleLines,
+    args,
+    terminalFailures,
+    browser.isConnected(),
+  );
+  return true;
+}
+
+async function run(options = {}) {
+  const rawArguments = options.arguments || process.argv.slice(2);
+  const playwrightLoader = options.playwrightLoader || loadPlaywright;
+  const writeLog = options.writeLog || console.log;
+  const writeError = options.writeError || console.error;
+  if (
+    rawArguments.length === 1 &&
+    rawArguments[0] === '--contract-main-dispatch'
+  ) {
+    const contractArgs = {
+      'profile-id': 'contract-profile',
+      target: 'ContractTarget',
+      'build-number': 'contract-build',
+      'source-revision': '0123456789abcdef0123456789abcdef01234567',
+      'manifest-sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    };
+    const contractLines = [
+      '[TGF] severity=Information profileId="contract-profile" target="ContractTarget" buildNumber="contract-build" sourceRevision="0123456789abcdef0123456789abcdef01234567" manifestSha256="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
+      '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+      '[FRAMEWORK_SMOKE_FULL_READY]',
+      '[FRAMEWORK_SMOKE_SHUTDOWN_READY]',
+    ];
+    await assertStableTerminalBrowserState(
+      contractLines,
+      contractArgs,
+      [],
+      { isConnected: () => true },
+      0,
+    );
+    writeLog('[FRAMEWORK_WEBGL_MAIN_DISPATCH_READY]');
+    return;
+  }
+
+  const args = readArguments(rawArguments);
   const url = args.url;
   const timeoutMilliseconds = Number(args['timeout-ms']);
   const requiredIdentityArguments = [
@@ -115,8 +212,8 @@ async function run() {
     throw new Error('必须提供有效的 URL、超时与本轮 BuildManifest 完整身份参数。');
   }
 
-  const loaded = loadPlaywright(args['module-path'] || '');
-  console.log(
+  const loaded = playwrightLoader(args['module-path'] || '');
+  writeLog(
     `[FRAMEWORK_PLAYWRIGHT_VERSION] package=${loaded.packageName} version=${loaded.packageVersion}`,
   );
 
@@ -131,35 +228,53 @@ async function run() {
     throw error;
   }
 
+  const consoleLines = [];
+  const terminalFailures = [];
+  let rejectMarker = () => {};
+  let browserCloseRequested = false;
+  let smokeValidated = false;
+  browser.on('disconnected', () => {
+    if (browserCloseRequested) {
+      return;
+    }
+
+    const failure = new Error('WebGL Chromium 在冒烟完成前断连或崩溃。');
+    terminalFailures.push(failure);
+    rejectMarker(failure);
+  });
+
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     let resolveMarker;
-    let rejectMarker;
     const markerPromise = new Promise((resolve, reject) => {
       resolveMarker = resolve;
       rejectMarker = reject;
     });
-    const consoleLines = [];
 
     const timer = setTimeout(() => {
       rejectMarker(
-        new Error(`WebGL Player 在 ${timeoutMilliseconds} 毫秒内未输出完整就绪标记。`),
+        new Error(`WebGL Player 在 ${timeoutMilliseconds} 毫秒内未输出安全关闭标记。`),
       );
     }, timeoutMilliseconds);
 
     page.on('console', (message) => {
       const text = message.text();
       consoleLines.push(text);
-      console.log(`[浏览器控制台:${message.type()}] ${text}`);
+      writeLog(`[浏览器控制台:${message.type()}] ${text}`);
       if (
         text.includes('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]') ||
-        text.includes('[FRAMEWORK_SMOKE_FAILED]')
+        text.includes('[FRAMEWORK_SMOKE_FAILED]') ||
+        isStructuredTgfFailure(text)
       ) {
-        rejectMarker(new Error(`WebGL Player 记录了明确失败标记：${text}`));
+        const failure = new Error(
+          `WebGL Player 记录了明确失败标记或结构化错误事件：${text}`,
+        );
+        terminalFailures.push(failure);
+        rejectMarker(failure);
         return;
       }
 
-      if (text.includes('[FRAMEWORK_SMOKE_FULL_READY]')) {
+      if (text.includes('[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
         try {
           assertSmokeIdentitySequence(consoleLines, args);
           resolveMarker();
@@ -169,14 +284,18 @@ async function run() {
       }
     });
     page.on('pageerror', (error) => {
-      console.error(`[浏览器页面异常] ${error.stack || error.message}`);
-      rejectMarker(new Error(`WebGL 页面发生未处理异常：${error.message}`));
+      writeError(`[浏览器页面异常] ${error.stack || error.message}`);
+      const failure = new Error(`WebGL 页面发生未处理异常：${error.message}`);
+      terminalFailures.push(failure);
+      rejectMarker(failure);
     });
     page.on('crash', () => {
-      rejectMarker(new Error('WebGL 浏览器页面发生崩溃。'));
+      const failure = new Error('WebGL 浏览器页面发生崩溃。');
+      terminalFailures.push(failure);
+      rejectMarker(failure);
     });
     page.on('requestfailed', (request) => {
-      console.error(
+      writeError(
         `[浏览器请求失败] ${request.method()} ${request.url()} ${request.failure()?.errorText || ''}`,
       );
     });
@@ -197,22 +316,51 @@ async function run() {
         timeout: timeoutMilliseconds,
       });
       await markerPromise;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      assertSmokeIdentitySequence(consoleLines, args);
+      smokeValidated = await assertStableTerminalBrowserState(
+        consoleLines,
+        args,
+        terminalFailures,
+        browser,
+        options.stableDelayMilliseconds,
+      );
     } finally {
       clearTimeout(timer);
     }
   } finally {
-    await browser.close();
+    try {
+      if (smokeValidated) {
+        assertTerminalBrowserState(
+          consoleLines,
+          args,
+          terminalFailures,
+          browser.isConnected(),
+        );
+      }
+    } finally {
+      browserCloseRequested = true;
+      if (browser.isConnected()) {
+        await browser.close();
+      }
+    }
   }
 
-  console.log('[FRAMEWORK_WEBGL_PLAYER_SMOKE_READY]');
+  writeLog('[FRAMEWORK_WEBGL_PLAYER_SMOKE_READY]');
 }
 
-run().catch((error) => {
-  const prefix = error && error.blocked
-    ? '[FRAMEWORK_WEBGL_SMOKE_BLOCKED]'
-    : '[FRAMEWORK_WEBGL_SMOKE_FAILED]';
-  console.error(`${prefix} ${error && error.stack ? error.stack : error}`);
-  process.exitCode = error && error.blocked ? 3 : 1;
-});
+module.exports = {
+  assertSmokeIdentitySequence,
+  assertStableTerminalBrowserState,
+  assertTerminalBrowserState,
+  isStructuredTgfFailure,
+  run,
+};
+
+if (require.main === module) {
+  run().catch((error) => {
+    const prefix = error && error.blocked
+      ? '[FRAMEWORK_WEBGL_SMOKE_BLOCKED]'
+      : '[FRAMEWORK_WEBGL_SMOKE_FAILED]';
+    console.error(`${prefix} ${error && error.stack ? error.stack : error}`);
+    process.exitCode = error && error.blocked ? 3 : 1;
+  });
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -10,6 +11,7 @@ using TGF.Game.Bootstrap;
 using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.Presentation;
+using TGF.Game.Presentation.Runtime;
 using TGF.Game.Presentation.UI;
 using TGF.Game.Resource;
 using TGF.Game.Save;
@@ -89,6 +91,135 @@ namespace TGF.Game.Tests.PlayMode.Stage3
                 Assert.That(resources.ActiveSceneLeaseCount, Is.Zero);
                 Assert.That(resources.PendingSceneReleaseCount, Is.Zero);
                 Assert.That(YooAssets.GetAllPackages(), Is.Empty);
+            });
+
+        [UnityTest]
+        public IEnumerator Bootstrap在Launcher场景激活被挂起时关闭应恢复激活并等待真实加载终止() =>
+            UniTask.ToCoroutine(async () =>
+            {
+                BootstrapSceneRoot.DeferLauncherActivationForTesting = true;
+                BootstrapSceneRoot sceneRoot = null;
+                try
+                {
+                    SceneManager.LoadScene(
+                        BootstrapSceneCatalog.BootstrapSceneName,
+                        LoadSceneMode.Single);
+                    using (var timeout = new CancellationTokenSource(
+                               TimeSpan.FromSeconds(TimeoutSeconds)))
+                    {
+                        await UniTask.WaitUntil(
+                            () => BootstrapSceneRoot.Instance != null
+                                  && BootstrapSceneRoot.Instance
+                                      .IsLauncherActivationDeferredForTesting,
+                            cancellationToken: timeout.Token);
+                    }
+
+                    sceneRoot = BootstrapSceneRoot.Instance;
+                    Assert.That(sceneRoot, Is.Not.Null);
+                    Assert.That(sceneRoot.IsLauncherLoadPending, Is.True);
+                    Assert.That(sceneRoot.IsFullSmokeReady, Is.False);
+
+                    await AwaitWithTestTimeoutAsync(
+                        sceneRoot.ShutdownAsync(CancellationToken.None),
+                        "Launcher 场景激活挂起时关闭");
+
+                    Assert.That(sceneRoot.IsShutdownComplete, Is.True);
+                    Assert.That(sceneRoot.IsLauncherLoadPending, Is.False);
+                    Assert.That(sceneRoot.CompositionRoot, Is.Null);
+                    Assert.That(sceneRoot.IsLauncherLoaded, Is.False);
+                    Assert.That(sceneRoot.IsPresentationInitialized, Is.False);
+                    Assert.That(sceneRoot.IsHotUpdatePresentationBound, Is.False);
+                    Assert.That(BootstrapCompositionRoot.Current, Is.Null);
+                    Assert.That(
+                        SceneManager.GetActiveScene().name,
+                        Is.EqualTo(BootstrapSceneCatalog.LauncherSceneName));
+                }
+                finally
+                {
+                    BootstrapSceneRoot.DeferLauncherActivationForTesting = false;
+                    if (sceneRoot != null)
+                    {
+                        try
+                        {
+                            await AwaitWithTestTimeoutAsync(
+                                sceneRoot.ShutdownAsync(CancellationToken.None),
+                                "Launcher 场景激活挂起测试最终清理");
+                        }
+                        finally
+                        {
+                            UnityEngine.Object.Destroy(sceneRoot.gameObject);
+                            await UniTask.Yield();
+                        }
+                    }
+                }
+
+                Assert.That(BootstrapSceneRoot.Instance, Is.Null);
+                Assert.That(
+                    FrameworkApplicationLifetime.HasRegisteredQuitHandler,
+                    Is.False);
+            });
+
+        [UnityTest]
+        public IEnumerator Bootstrap在Launcher完成回调挂起时关闭应等待启动终止且不允许回调复活状态() =>
+            UniTask.ToCoroutine(async () =>
+            {
+                BootstrapSceneRoot.DeferLauncherCompletionForTesting = true;
+                BootstrapSceneRoot sceneRoot = null;
+                try
+                {
+                    SceneManager.LoadScene(
+                        BootstrapSceneCatalog.BootstrapSceneName,
+                        LoadSceneMode.Single);
+                    using (var timeout = new CancellationTokenSource(
+                               TimeSpan.FromSeconds(TimeoutSeconds)))
+                    {
+                        await UniTask.WaitUntil(
+                            () => BootstrapSceneRoot.Instance != null
+                                  && BootstrapSceneRoot.Instance.IsLauncherCompletionDeferredForTesting,
+                            cancellationToken: timeout.Token);
+                    }
+
+                    sceneRoot = BootstrapSceneRoot.Instance;
+                    Assert.That(sceneRoot, Is.Not.Null);
+                    Assert.That(sceneRoot.IsLauncherCompletionDeferredForTesting, Is.True);
+                    Assert.That(sceneRoot.IsFullSmokeReady, Is.False);
+
+                    await AwaitWithTestTimeoutAsync(
+                        sceneRoot.ShutdownAsync(CancellationToken.None),
+                        "Launcher 延迟回调场景关闭");
+                    sceneRoot.CompleteDeferredLauncherLoadForTesting();
+                    await UniTask.DelayFrame(2);
+
+                    Assert.That(sceneRoot.IsShutdownComplete, Is.True);
+                    Assert.That(sceneRoot.CompositionRoot, Is.Null);
+                    Assert.That(sceneRoot.IsLauncherLoaded, Is.False);
+                    Assert.That(sceneRoot.IsPresentationInitialized, Is.False);
+                    Assert.That(sceneRoot.IsHotUpdatePresentationBound, Is.False);
+                    Assert.That(BootstrapCompositionRoot.Current, Is.Null);
+                }
+                finally
+                {
+                    BootstrapSceneRoot.DeferLauncherCompletionForTesting = false;
+                    if (sceneRoot != null)
+                    {
+                        try
+                        {
+                            await AwaitWithTestTimeoutAsync(
+                                sceneRoot.ShutdownAsync(CancellationToken.None),
+                                "Launcher 延迟回调场景最终清理");
+                        }
+                        finally
+                        {
+                            UnityEngine.Object.Destroy(sceneRoot.gameObject);
+                            await UniTask.Yield();
+                        }
+                    }
+                }
+
+                Assert.That(BootstrapSceneRoot.Instance, Is.Null);
+                Assert.That(
+                    FrameworkApplicationLifetime.HasRegisteredQuitHandler,
+                    Is.False);
             });
 
         [UnityTest]
@@ -237,6 +368,23 @@ namespace TGF.Game.Tests.PlayMode.Stage3
             Assert.That(
                 SceneManager.GetActiveScene().name,
                 Is.EqualTo(BootstrapSceneCatalog.LauncherSceneName));
+
+            BootstrapSceneRoot sceneRoot = BootstrapSceneRoot.Instance;
+            PresentationCompositionRoot presentation = launcher.Presentation;
+            yield return AwaitWithTestTimeoutAsync(
+                    sceneRoot.ShutdownAsync(CancellationToken.None),
+                    "真实 Bootstrap 运行时关闭")
+                .ToCoroutine();
+
+            Assert.That(sceneRoot.IsShutdownComplete, Is.True);
+            Assert.That(sceneRoot.CompositionRoot, Is.Null);
+            Assert.That(sceneRoot.IsPresentationInitialized, Is.False);
+            Assert.That(sceneRoot.IsHotUpdatePresentationBound, Is.False);
+            Assert.That(compositionRoot.State, Is.EqualTo(BootstrapLifecycleState.Shutdown));
+            Assert.That(compositionRoot.HotUpdate.IsInitialized, Is.False);
+            Assert.That(compositionRoot.HotUpdate.Entry, Is.Null);
+            Assert.That(presentation.IsInitialized, Is.False);
+            Assert.That(BootstrapCompositionRoot.Current, Is.Null);
         }
 
         private static void AssertRealPanelDynamicFontRendering()
@@ -316,20 +464,57 @@ namespace TGF.Game.Tests.PlayMode.Stage3
         }
 
         [UnityTearDown]
-        public IEnumerator TearDownPersistentRoot()
-        {
-            if (BootstrapSceneRoot.Instance != null)
+        public IEnumerator TearDownPersistentRoot() =>
+            UniTask.ToCoroutine(async () =>
             {
-                UnityEngine.Object.Destroy(BootstrapSceneRoot.Instance.gameObject);
-                var timeoutAt = Time.realtimeSinceStartup + TimeoutSeconds;
-                while (BootstrapCompositionRoot.Current != null
-                       && Time.realtimeSinceStartup < timeoutAt)
+                BootstrapSceneRoot root = BootstrapSceneRoot.Instance;
+                Exception shutdownFailure = null;
+                if (root != null)
                 {
-                    yield return null;
+                    try
+                    {
+                        await AwaitWithTestTimeoutAsync(
+                            root.ShutdownAsync(CancellationToken.None),
+                            "PlayMode 全局清理关闭");
+                    }
+                    catch (Exception exception)
+                    {
+                        shutdownFailure = exception;
+                    }
+                    finally
+                    {
+                        UnityEngine.Object.Destroy(root.gameObject);
+                        await UniTask.Yield();
+                    }
+                }
+
+                Assert.That(BootstrapCompositionRoot.Current, Is.Null);
+                Assert.That(BootstrapSceneRoot.Instance, Is.Null);
+                Assert.That(
+                    FrameworkApplicationLifetime.HasRegisteredQuitHandler,
+                    Is.False);
+                if (shutdownFailure != null)
+                {
+                    ExceptionDispatchInfo.Capture(shutdownFailure).Throw();
+                }
+            });
+
+        private static async UniTask AwaitWithTestTimeoutAsync(
+            UniTask operation,
+            string operationName)
+        {
+            using (var timeout = new CancellationTokenSource(
+                       TimeSpan.FromSeconds(TimeoutSeconds)))
+            {
+                try
+                {
+                    await operation.AttachExternalCancellation(timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    throw new AssertionException($"测试异步操作超时：{operationName}。");
                 }
             }
-
-            Assert.That(BootstrapCompositionRoot.Current, Is.Null);
         }
 
         private sealed class RecordingLogService : ILogService

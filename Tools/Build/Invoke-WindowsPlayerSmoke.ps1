@@ -23,8 +23,37 @@ function Assert-SmokeIdentitySequence {
         [string]$LogPath
     )
 
-    if ($LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
-        throw "Windows Player 记录了明确冒烟失败标记，请检查：$LogPath。"
+    if ($LogText.Contains('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]', [StringComparison]::Ordinal) -or
+        $LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
+        throw "Windows Player 记录了启动或冒烟失败标记，请检查：$LogPath。"
+    }
+
+    foreach ($marker in @(
+            '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+            '[FRAMEWORK_SMOKE_FULL_READY]',
+            '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
+        $markerCount = [regex]::Matches(
+            $LogText,
+            [regex]::Escape($marker),
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant).Count
+        if ($markerCount -ne 1) {
+            throw "Windows Player 日志中的 $marker 必须恰好出现一次，实际为 $markerCount 次，请检查：$LogPath。"
+        }
+    }
+
+    $structuredFailurePattern = '^[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)'
+    $structuredFailureMatch = [regex]::Match(
+        $LogText,
+        $structuredFailurePattern,
+        [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if ($structuredFailureMatch.Success) {
+        $lineNumber = 1 + [regex]::Matches(
+            $LogText.Substring(0, $structuredFailureMatch.Index),
+            "`n").Count
+        $failureMessage =
+            "Windows Player 日志第 $lineNumber 行包含 TGF 结构化 Error/Fatal/Critical 事件，请检查：$LogPath。"
+        throw $failureMessage
     }
 
     $identityTokens = @(
@@ -38,6 +67,7 @@ function Assert-SmokeIdentitySequence {
     $identityIndex = -1
     $messagePackAotIndex = -1
     $fullReadyIndex = -1
+    $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = $lines[$index]
         if ($identityIndex -lt 0 -and $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
@@ -63,6 +93,11 @@ function Assert-SmokeIdentitySequence {
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
         }
+
+        if ($shutdownReadyIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+            $shutdownReadyIndex = $index
+        }
     }
 
     if ($identityIndex -lt 0) {
@@ -73,6 +108,9 @@ function Assert-SmokeIdentitySequence {
     }
     if ($fullReadyIndex -le $messagePackAotIndex) {
         throw "Windows 完整就绪标记没有出现在 MessagePack IL2CPP AOT 就绪之后，请检查：$LogPath。"
+    }
+    if ($shutdownReadyIndex -le $fullReadyIndex) {
+        throw "Windows 安全关闭标记没有出现在完整就绪之后，请检查：$LogPath。"
     }
 }
 
@@ -103,7 +141,7 @@ if ([string]::IsNullOrWhiteSpace([string]$embeddedManifest.manifestSha256)) {
 }
 $logDirectory = Join-Path $resolvedProject 'Logs\PlayerSmoke'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-$logPath = Join-Path $logDirectory "windows-player-$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')).log"
+$logPath = Join-Path $logDirectory "windows-player-$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))-$PID.log"
 
 $player = Start-Process `
     -FilePath $resolvedPlayer `

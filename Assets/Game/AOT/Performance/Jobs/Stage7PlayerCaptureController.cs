@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using TGF.Game.Contracts;
+using TGF.Game.Foundation;
 using Unity.Profiling.Memory;
 using UnityEngine;
 using UnityEngine.Networking.PlayerConnection;
@@ -87,7 +88,7 @@ namespace TGF.Game.Performance.Jobs
             {
                 Debug.LogError(
                     $"{FailureLogMarker} 阶段七目标 Player 采集仅允许 WindowsPlayer，当前为 {Application.platform}。");
-                Application.Quit(2);
+                FrameworkApplicationLifetime.RequestQuit(2);
                 return;
             }
 
@@ -499,7 +500,7 @@ namespace TGF.Game.Performance.Jobs
                 $"{ReadyLogMarker} raw={metadata.rawProfilerPath} frames={measurementFrameCount} " +
                 $"steady={metadata.steadySnapshotPath} peak={metadata.peakSnapshotPath} " +
                 $"shutdown={metadata.afterShutdownSnapshotPath}");
-            Application.Quit(0);
+            FrameworkApplicationLifetime.RequestQuit(0);
         }
 
         private void StartProfiler()
@@ -608,7 +609,7 @@ namespace TGF.Game.Performance.Jobs
             }
 
             Debug.LogError($"{FailureLogMarker} {exception}");
-            Application.Quit(2);
+            FrameworkApplicationLifetime.RequestQuit(2);
         }
 
         private void DisposeService()

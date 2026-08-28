@@ -77,7 +77,8 @@ $runtimeTokens = @(
     'memory-peak.snap',
     'memory-after-shutdown.snap',
     'JobsBurstPerformanceService',
-    'Application.Quit(0)'
+    'FrameworkApplicationLifetime.RequestQuit(0)',
+    'FrameworkApplicationLifetime.RequestQuit(2)'
 )
 foreach ($token in $runtimeTokens) {
     if (-not $runtimeSource.Contains($token)) {

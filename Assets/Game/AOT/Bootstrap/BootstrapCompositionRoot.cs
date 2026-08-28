@@ -243,7 +243,18 @@ namespace TGF.Game.Bootstrap
             }
         }
 
-        public async UniTask ShutdownAsync(CancellationToken token)
+        public UniTask ShutdownAsync(CancellationToken token)
+        {
+            return ShutdownAsync(token, null);
+        }
+
+        /// <summary>
+        /// 按“热更新运行时、依赖热更新的外部运行时、基础服务”的固定顺序关闭。
+        /// 外部运行时回调用于释放表现层等后装配对象，且无论其是否失败都会继续释放基础服务。
+        /// </summary>
+        public async UniTask ShutdownAsync(
+            CancellationToken token,
+            Func<CancellationToken, UniTask> shutdownDependentRuntime)
         {
             await lifecycleGate.WaitAsync(token);
             try
@@ -258,7 +269,8 @@ namespace TGF.Game.Bootstrap
                 Exception firstFailure = null;
                 var cancellationObserved = false;
 
-                if (hotUpdate != null && hotUpdate.IsInitialized)
+                if (hotUpdate != null
+                    && (hotUpdate.IsInitialized || hotUpdate.Entry != null))
                 {
                     try
                     {
@@ -281,6 +293,38 @@ namespace TGF.Game.Bootstrap
                     {
                         firstFailure = exception;
                         Log.Error(exception, "Bootstrap", "Shutdown.HotUpdate");
+                    }
+                }
+
+                if (shutdownDependentRuntime != null)
+                {
+                    try
+                    {
+                        await shutdownDependentRuntime(token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancellationObserved = true;
+                        try
+                        {
+                            await shutdownDependentRuntime(CancellationToken.None);
+                        }
+                        catch (Exception cleanupException)
+                        {
+                            firstFailure = firstFailure ?? cleanupException;
+                            Log.Error(
+                                cleanupException,
+                                "Bootstrap",
+                                "Shutdown.DependentRuntime");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        firstFailure = firstFailure ?? exception;
+                        Log.Error(
+                            exception,
+                            "Bootstrap",
+                            "Shutdown.DependentRuntime");
                     }
                 }
 
@@ -418,7 +462,8 @@ namespace TGF.Game.Bootstrap
 
         private async UniTask ShutdownStartedServicesAsync(CancellationToken token)
         {
-            if (hotUpdate != null && hotUpdate.IsInitialized)
+            if (hotUpdate != null
+                && (hotUpdate.IsInitialized || hotUpdate.Entry != null))
             {
                 try
                 {

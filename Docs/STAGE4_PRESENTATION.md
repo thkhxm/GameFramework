@@ -163,7 +163,7 @@ YooAsset 的 `ConfigPackage` Collector 必须收集
 - 淡入淡出达到目标音量并最终回池，循环音乐跨活动场景切换保持同一播放记录；
 - HotUpdate 源码不引用设备 API、Cinemachine、DOTween、Jobs/Burst/Collections/Entities。
 
-测试证据将在 Unity 唯一 Editor 时段完成后写入本节；未运行前不得标记为通过。
+2026-08-28 当前关闭链复验中，Stage4 EditMode `18/18` 通过，真实 Stage3 PlayMode 集成 `6/6` 通过；EditMode 证据为 `Logs/Tests/ordered-shutdown-full-edit-current.xml`，PlayMode 证据为 `Logs/Tests/ordered-shutdown-stage3-play.xml`，并各有同名日志。`PresentationCompositionRoot.Dispose()` 对 HotUpdate 门面、动画、相机、输入、UI、Tween 与自有 Unity 对象逐项兜底并聚合异常，故障注入用例证明 UI 释放失败后仍清空后续对象且重复释放幂等。最终 Player 结果仍以本轮统一 CI 归档为准。
 
 ## 9. 实际 Player 组合根与完整冒烟
 
@@ -195,3 +195,6 @@ Content-only AssetBundle 中使用的 `Unity.TextMeshPro` 具体组件由
 `[FRAMEWORK_SMOKE_FULL_READY]` 只有在以下条件全部满足后才允许写入：Bootstrap 为 `Running`、
 Launcher 已加载并登记、PresentationCompositionRoot 初始化成功、四个 AOT 门面均就绪、
 热更新入口确认已绑定且阶段4面板打开成功。任一缺失或异常都会关闭启动链且不写完整就绪标记。
+框架主动退出不依赖 Unity 对象的未定义销毁顺序：Bootstrap 先等待启动任务终止，再让热更新入口关闭面板并解除绑定，
+随后调用逐项兜底且幂等的 `PresentationCompositionRoot.Dispose()`，最后释放 YooAsset 等基础服务；只有完整冒烟退出的整条链成功
+才写入 `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`。iOS、Editor 和 WebGL 的不可取消原生终止不被描述为可等待退出；业务与测试入口必须先调用统一生命周期边界。

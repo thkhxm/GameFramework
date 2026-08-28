@@ -98,7 +98,7 @@ namespace TGF.Game.Bootstrap
                 Debug.LogError(message);
             }
 
-            Application.Quit(succeeded ? 0 : 41);
+            FrameworkApplicationLifetime.RequestQuit(succeeded ? 0 : 41);
         }
 
         private static string GetArgument(string name)

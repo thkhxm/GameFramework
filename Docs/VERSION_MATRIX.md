@@ -1,6 +1,6 @@
 # 版本与兼容性矩阵
 
-核验日期：2026-08-27
+核验日期：2026-08-28
 
 编辑器基线：Unity `6000.5.10f1`
 
@@ -25,6 +25,8 @@
 | Unity Editor | `6000.5.10f1` | 已验证 | 项目和本机安装路径均固定完整补丁版本 | 四目标 IL2CPP 最终构建 | [Unity 6000.5.10f1](https://unity.com/releases/editor/whats-new/6000.5.10f1) |
 | Universal 2D 模板 | `6.1.5` | 已验证 | 已用于创建 URP 2D 种子并完成导入 | 不作为运行时依赖 | Unity Editor 随附模板 |
 | 平台模块 | Windows、Android、WebGL、iOS | 已验证安装 | Android SDK/NDK/JDK 与 iOS Build Support 均存在 | Android 物理设备；macOS/Xcode/iOS 设备 | [使用 Unity CLI](https://docs.unity.com/en-us/unity-cli/use-unity-cli) |
+| Node.js / setup-node | Node `20+`；CI `24`；Action `v7.0.0` | 已验证工具契约 | 四平台动态冒烟门禁统一要求 Node 20+；工作流以完整 SHA 固定官方 Action 并显式配置 Node 24 | 六个自托管 Runner 均须满足 Action 运行时要求 | [actions/setup-node v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
+| GitHub checkout | Action `v7.0.1` | 已验证工具契约 | 官方提交 SHA `3d3c42e5aac5ba805825da76410c181273ba90b1`；Node 24；六任务仅允许无持久凭据、单提交深度和 LFS 三项输入 | Runner 的 Git 路径与签名必须满足统一包装器信任门禁 | [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) |
 
 ## Unity 官方包
 

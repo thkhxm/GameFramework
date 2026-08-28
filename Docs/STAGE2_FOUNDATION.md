@@ -62,7 +62,7 @@ Bootstrap.AOT（唯一 Composition Root）
   → 初始化可选网络
   → 初始化性能回退
 
-关闭时严格逆序执行；单个关闭失败不会阻止其他服务释放。
+关闭时先停止热更新入口并解除表现层绑定，再释放后装配的 Presentation，最后严格逆序释放性能、网络、音频、本地化、存档、配置、资源、平台与遥测。单个关闭失败不会阻止其他边界继续释放，组合根仍会进入 `Shutdown` 后统一报告首个错误。
 ```
 
 阶段 2 启动流水线不阻塞 Stage1 的 `Bootstrap → Launcher` 场景切换。场景根立即发起 Launcher 加载，同时由统一安全入口观察初始化任务；后续阶段在进入需资源/热更新的业务状态前等待完整启动结果。
@@ -78,6 +78,7 @@ EditMode 覆盖：
 - 平台支付与未配置网络不伪造成功。
 - 托管性能回退输出确定性快照，公共契约不泄漏原生/DOTS 类型。
 - Composition Root 初始化顺序、失败回滚和逆序关闭。
+- 唯一应用退出处理器、后台线程切回 PlayerLoop，以及热更新、Presentation、基础服务的失败仍保持固定关闭顺序与首错。
 
 PlayMode 覆盖：
 
@@ -88,7 +89,7 @@ PlayMode 覆盖：
 
 验证结果必须由 Unity Test Framework 的实际报告确认后才能标记阶段完成。
 
-## 2026-08-27 实际验证结果
+## 2026-08-27 阶段提交历史验证结果
 
 使用 Unity `6000.5.10f1` 完成以下质量门，稳定证据保存于 `Logs/Stage2Validation/`：
 
@@ -100,4 +101,8 @@ PlayMode 覆盖：
 | 架构依赖扫描 | ARCH001–ARCH008 全部通过 | `architecture-scan.log` |
 | Stage1 Bootstrap 回归 | 1/1 通过 | `stage1-playmode-regression.xml`、`stage1-playmode-regression.log` |
 
-阶段 2 PlayMode 日志同时包含结构化 `Bootstrap/Ready state=Running` 和 `[FRAMEWORK_SMOKE_READY]`，证明服务初始化未阻塞 Bootstrap 到 Launcher 的永久场景链路。验证完成后已确认没有遗留 Unity Editor、Package Manager、Shader Compiler 或临时测试场景进程/文件。
+以上数字绑定 2026-08-27 的阶段提交，只是历史基线，不代表当前源码。阶段 2 PlayMode 日志同时包含结构化 `Bootstrap/Ready state=Running` 和 `[FRAMEWORK_SMOKE_READY]`，证明当时服务初始化未阻塞 Bootstrap 到 Launcher 的永久场景链路。
+
+## 2026-08-28 当前关闭链复验
+
+Unity `6000.5.10f1` 当前全量 EditMode 报告包含阶段二 `16/16` 通过，0 失败、0 跳过；证据为 `Logs/Tests/ordered-shutdown-full-edit-current.xml` 与同名日志。当前用例新增验证唯一退出处理器不会泄漏、后台请求切回 Unity 主线程、关闭失败保持“热更新 → Presentation → 基础服务”顺序并保留首错。最终 Player 证据仍以本轮 CI 归档为准。

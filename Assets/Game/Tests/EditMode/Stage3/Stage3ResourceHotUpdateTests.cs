@@ -155,6 +155,172 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.That(exitCodes, Is.Empty);
         }
 
+        [Test]
+        public async Task Player退出协调器只在有序关闭成功后发布关闭完成标记()
+        {
+            var events = new List<string>();
+            var coordinator = new FrameworkPlayerQuitCoordinator(
+                async () =>
+                {
+                    events.Add("shutdown:start");
+                    await UniTask.Yield();
+                    events.Add("shutdown:complete");
+                },
+                marker => events.Add("marker:" + marker),
+                exception => events.Add("failure:" + exception.GetType().Name),
+                exitCode => events.Add("quit:" + exitCode));
+
+            Assert.That(coordinator.TryRequestQuit(0, true), Is.True);
+            Assert.That(coordinator.TryRequestQuit(0, true), Is.False);
+            await AwaitWithTestTimeoutAsync(
+                coordinator.Completion,
+                "成功关闭协调器完成");
+
+            Assert.That(coordinator.HasStarted, Is.True);
+            Assert.That(coordinator.IsCompleted, Is.True);
+            Assert.That(events, Is.EqualTo(new[]
+            {
+                "shutdown:start",
+                "shutdown:complete",
+                "marker:" + FrameworkSmokeContract.ShutdownReadyLogMarker,
+                "quit:0",
+            }));
+        }
+
+        [Test]
+        public async Task Player退出协调器关闭失败时发布失败标记并升级退出码()
+        {
+            var markers = new List<string>();
+            var failures = new List<Exception>();
+            var exitCodes = new List<int>();
+            var coordinator = new FrameworkPlayerQuitCoordinator(
+                () => throw new InvalidOperationException("模拟有序关闭失败。"),
+                markers.Add,
+                failures.Add,
+                exitCodes.Add);
+
+            Assert.That(coordinator.TryRequestQuit(0, true), Is.True);
+            await AwaitWithTestTimeoutAsync(
+                coordinator.Completion,
+                "失败关闭协调器完成");
+
+            Assert.That(failures, Has.Count.EqualTo(1));
+            Assert.That(failures[0], Is.TypeOf<InvalidOperationException>());
+            Assert.That(markers, Is.EqualTo(new[]
+            {
+                FrameworkSmokeContract.FailedLogMarker
+                + " component=Shutdown errorType=InvalidOperationException",
+            }));
+            Assert.That(markers, Does.Not.Contain(FrameworkSmokeContract.ShutdownReadyLogMarker));
+            Assert.That(exitCodes, Is.EqualTo(new[] { 1 }));
+        }
+
+        [Test]
+        public async Task Player退出协调器在关闭期间保留首个非零失败码且不重复执行()
+        {
+            var shutdownCount = 0;
+            var exitCodes = new List<int>();
+            var releaseShutdown = new UniTaskCompletionSource();
+            var coordinator = new FrameworkPlayerQuitCoordinator(
+                async () =>
+                {
+                    shutdownCount++;
+                    await releaseShutdown.Task;
+                },
+                _ => { },
+                _ => { },
+                exitCodes.Add);
+
+            Assert.That(coordinator.TryRequestQuit(0, false), Is.True);
+            Assert.That(coordinator.TryRequestQuit(42, false), Is.False);
+            Assert.That(coordinator.TryRequestQuit(41, false), Is.False);
+            releaseShutdown.TrySetResult();
+            await AwaitWithTestTimeoutAsync(
+                coordinator.Completion,
+                "非零退出码协调器完成");
+
+            Assert.That(shutdownCount, Is.EqualTo(1));
+            Assert.That(exitCodes, Is.EqualTo(new[] { 42 }));
+        }
+
+        [Test]
+        public async Task Player退出协调器即使同步关闭也应跨出当前回调栈再调用平台退出()
+        {
+            var requestReturned = false;
+            var quitObservedAfterReturn = false;
+            var coordinator = new FrameworkPlayerQuitCoordinator(
+                () => UniTask.CompletedTask,
+                _ => { },
+                _ => { },
+                _ => quitObservedAfterReturn = requestReturned);
+
+            Assert.That(coordinator.TryRequestQuit(0, false), Is.True);
+            Assert.That(quitObservedAfterReturn, Is.False);
+            requestReturned = true;
+            await AwaitWithTestTimeoutAsync(
+                coordinator.Completion,
+                "跨回调栈协调器完成");
+
+            Assert.That(quitObservedAfterReturn, Is.True);
+        }
+
+        [Test]
+        public async Task Player退出协调器冻结退出决策后应拒绝迟到的失败码升级()
+        {
+            var acceptedLateUpgrade = true;
+            var exitCodes = new List<int>();
+            FrameworkPlayerQuitCoordinator coordinator = null;
+            coordinator = new FrameworkPlayerQuitCoordinator(
+                () => UniTask.CompletedTask,
+                _ => acceptedLateUpgrade = coordinator.TryRequestQuit(42, false),
+                _ => { },
+                exitCodes.Add);
+
+            Assert.That(coordinator.TryRequestQuit(0, true), Is.True);
+            await AwaitWithTestTimeoutAsync(
+                coordinator.Completion,
+                "退出决策冻结协调器完成");
+
+            Assert.That(acceptedLateUpgrade, Is.False);
+            Assert.That(exitCodes, Is.EqualTo(new[] { 0 }));
+        }
+
+        [Test]
+        public async Task Player退出协调器平台退出失败时应上报并发布失败标记()
+        {
+            var markers = new List<string>();
+            var failures = new List<Exception>();
+            var coordinator = new FrameworkPlayerQuitCoordinator(
+                () => UniTask.CompletedTask,
+                markers.Add,
+                failures.Add,
+                _ => throw new InvalidOperationException("模拟平台退出失败。"));
+
+            Assert.That(coordinator.TryRequestQuit(0, true), Is.True);
+            InvalidOperationException failure = null;
+            try
+            {
+                await AwaitWithTestTimeoutAsync(
+                    coordinator.Completion,
+                    "平台退出失败协调器完成");
+            }
+            catch (InvalidOperationException exception)
+            {
+                failure = exception;
+            }
+
+            Assert.That(failure, Is.Not.Null);
+            Assert.That(failure.Message, Is.EqualTo("模拟平台退出失败。"));
+            Assert.That(failures, Has.Count.EqualTo(1));
+            Assert.That(markers, Is.EqualTo(new[]
+            {
+                FrameworkSmokeContract.ShutdownReadyLogMarker,
+                FrameworkSmokeContract.FailedLogMarker
+                + " component=PlatformQuit errorType=InvalidOperationException",
+            }));
+            Assert.That(coordinator.IsCompleted, Is.True);
+        }
+
         [TestCase("Windows", BuildTarget.StandaloneWindows64)]
         [TestCase("Android", BuildTarget.Android)]
         [TestCase("iOS", BuildTarget.iOS)]
@@ -817,6 +983,109 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
+        public async Task RuntimeLoader入口关闭失败后仍应清空全部运行状态()
+        {
+            var resources = new MemoryTextAssetResourceService();
+            var loader = new HotUpdateRuntimeLoader(
+                resources,
+                new RecordingLogService(),
+                new RecordingHybridClrRuntime());
+            SetPrivateProperty(loader, nameof(loader.Entry), new FailingShutdownHotUpdateEntry());
+            SetPrivateProperty(loader, nameof(loader.LoadedCodeVersion), "test-v1");
+            SetPrivateProperty(loader, nameof(loader.IsInitialized), true);
+
+            InvalidOperationException failure = null;
+            try
+            {
+                await loader.ShutdownAsync(CancellationToken.None);
+            }
+            catch (InvalidOperationException exception)
+            {
+                failure = exception;
+            }
+
+            Assert.That(failure, Is.Not.Null);
+            Assert.That(loader.Entry, Is.Null);
+            Assert.That(loader.LoadedCodeVersion, Is.Empty);
+            Assert.That(loader.IsInitialized, Is.False);
+        }
+
+        [Test]
+        public async Task RuntimeLoader入口初始化与回滚同时失败时应保留双重原因并清空状态()
+        {
+            var fakeDll = new TextAsset("测试程序集字节");
+            var fakeMetadata = new TextAsset("测试元数据字节");
+            CodePackageDescriptor descriptor = CreateDescriptor(
+                fakeDll.bytes,
+                fakeMetadata.bytes);
+
+            var resources = new MemoryTextAssetResourceService();
+            resources.Add(
+                HotUpdateEntryDescriptor.CodePackageDescriptorAddress,
+                new TextAsset(CodePackageDescriptorSerializer.Serialize(descriptor)));
+            resources.Add("code:" + descriptor.files[0].address, fakeDll);
+            resources.Add("code:" + descriptor.files[1].address, fakeMetadata);
+            await resources.InitializeAsync(CancellationToken.None);
+            var loader = new HotUpdateRuntimeLoader(
+                resources,
+                new RecordingLogService(),
+                new RecordingHybridClrRuntime(),
+                entryFactory: _ => new InitializeAndShutdownFailingEntry());
+
+            FrameworkOperationException failure = Assert.ThrowsAsync<FrameworkOperationException>(
+                async () => await loader.InitializeAsync(
+                    new MinimalGameContext(new RecordingLogService(), resources),
+                    CancellationToken.None));
+
+            Assert.That(failure.InnerException, Is.TypeOf<AggregateException>());
+            var aggregate = (AggregateException)failure.InnerException;
+            Assert.That(aggregate.InnerExceptions, Has.Count.EqualTo(2));
+            Assert.That(
+                aggregate.InnerExceptions[0].Message,
+                Is.EqualTo("模拟热更新入口初始化失败。"));
+            Assert.That(
+                aggregate.InnerExceptions[1].Message,
+                Is.EqualTo("模拟热更新入口回滚失败。"));
+            Assert.That(loader.Entry, Is.Null);
+            Assert.That(loader.LoadedCodeVersion, Is.Empty);
+            Assert.That(loader.IsInitialized, Is.False);
+            await resources.ShutdownAsync(CancellationToken.None);
+        }
+
+        [Test]
+        public async Task RuntimeLoader关闭取消后应使用无取消令牌完成入口清理并清空状态()
+        {
+            var resources = new MemoryTextAssetResourceService();
+            var loader = new HotUpdateRuntimeLoader(
+                resources,
+                new RecordingLogService(),
+                new RecordingHybridClrRuntime());
+            var entry = new CancellationThenSuccessHotUpdateEntry();
+            SetPrivateProperty(loader, nameof(loader.Entry), entry);
+            SetPrivateProperty(loader, nameof(loader.LoadedCodeVersion), "test-v1");
+            SetPrivateProperty(loader, nameof(loader.IsInitialized), true);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            OperationCanceledException failure = null;
+            try
+            {
+                await loader.ShutdownAsync(cancellation.Token);
+            }
+            catch (OperationCanceledException exception)
+            {
+                failure = exception;
+            }
+
+            Assert.That(failure, Is.Not.Null);
+            Assert.That(entry.CancelledShutdownCount, Is.EqualTo(1));
+            Assert.That(entry.CompletedShutdownCount, Is.EqualTo(1));
+            Assert.That(loader.Entry, Is.Null);
+            Assert.That(loader.LoadedCodeVersion, Is.Empty);
+            Assert.That(loader.IsInitialized, Is.False);
+        }
+
+        [Test]
         public async Task RuntimeLoaderRejectsDifferentPlayerVersionBeforeLoadingMetadata()
         {
             var fakeDll = new TextAsset("程序集字节");
@@ -902,6 +1171,23 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.DoesNotThrow(Stage3HybridClrGate.ValidateInstallation);
         }
 
+        private static async UniTask AwaitWithTestTimeoutAsync(
+            UniTask operation,
+            string operationName)
+        {
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                try
+                {
+                    await operation.AttachExternalCancellation(timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    throw new AssertionException($"测试异步操作超时：{operationName}。");
+                }
+            }
+        }
+
         private static CodePackageDescriptor CreateDescriptor(byte[] dll, byte[] metadata)
         {
             var dllAddress = "assemblies/TGF.Game.HotUpdate.Entry.dll";
@@ -958,6 +1244,15 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 dllAddress = "unused/" + name,
                 dependencies = dependencies,
             };
+        }
+
+        private static void SetPrivateProperty<T>(object target, string propertyName, T value)
+        {
+            PropertyInfo property = target.GetType().GetProperty(
+                propertyName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(property, Is.Not.Null, $"缺少待设置属性：{propertyName}。");
+            property.SetValue(target, value);
         }
 
         private static string CreateTemporaryDirectory()
@@ -1127,6 +1422,82 @@ namespace TGF.Game.Tests.EditMode.Stage3
             {
                 Events.Add("assembly");
                 return typeof(FrameworkHotUpdateEntry).Assembly;
+            }
+        }
+
+        public sealed class InitializeAndShutdownFailingEntry : IHotUpdateEntry
+        {
+            public UniTask InitializeAsync(IGameContext context, CancellationToken token)
+            {
+                throw new InvalidOperationException("模拟热更新入口初始化失败。");
+            }
+
+            public UniTask EnterGameAsync(CancellationToken token) => UniTask.CompletedTask;
+
+            public void Tick(float deltaTime)
+            {
+            }
+
+            public void LateTick(float deltaTime)
+            {
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                throw new InvalidOperationException("模拟热更新入口回滚失败。");
+            }
+        }
+
+        private sealed class CancellationThenSuccessHotUpdateEntry : IHotUpdateEntry
+        {
+            public int CancelledShutdownCount { get; private set; }
+
+            public int CompletedShutdownCount { get; private set; }
+
+            public UniTask InitializeAsync(IGameContext context, CancellationToken token) =>
+                UniTask.CompletedTask;
+
+            public UniTask EnterGameAsync(CancellationToken token) => UniTask.CompletedTask;
+
+            public void Tick(float deltaTime)
+            {
+            }
+
+            public void LateTick(float deltaTime)
+            {
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    CancelledShutdownCount++;
+                    token.ThrowIfCancellationRequested();
+                }
+
+                CompletedShutdownCount++;
+                return UniTask.CompletedTask;
+            }
+        }
+
+        private sealed class FailingShutdownHotUpdateEntry : IHotUpdateEntry
+        {
+            public UniTask InitializeAsync(IGameContext context, CancellationToken token) =>
+                UniTask.CompletedTask;
+
+            public UniTask EnterGameAsync(CancellationToken token) => UniTask.CompletedTask;
+
+            public void Tick(float deltaTime)
+            {
+            }
+
+            public void LateTick(float deltaTime)
+            {
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                throw new InvalidOperationException("模拟热更新入口关闭失败。");
             }
         }
 

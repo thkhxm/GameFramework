@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using TGF.Game.Contracts;
+using TGF.Game.Presentation.Effects;
+using TGF.Game.Presentation.Runtime;
 using TGF.Game.Presentation.UI;
 using UnityEngine;
 
@@ -58,6 +61,113 @@ namespace TGF.Game.Tests.EditMode.Stage4
             service.Dispose();
             Assert.That(factory.ReleasedCount, Is.EqualTo(2));
             UnityEngine.Object.DestroyImmediate(root.gameObject);
+        }
+
+        [Test]
+        public void 表现层单个子系统释放失败后仍应清空后续对象并保持幂等()
+        {
+            var owner = new GameObject("PresentationDisposeFailureTest");
+            try
+            {
+                var compositionRoot = owner.AddComponent<PresentationCompositionRoot>();
+                UiRoot uiRoot = UiRoot.CreateRuntime("PresentationDisposeUiRoot");
+                uiRoot.transform.SetParent(owner.transform, false);
+                var eventSystem = new GameObject("PresentationDisposeEventSystem");
+                eventSystem.transform.SetParent(owner.transform, false);
+                var failingUi = new FailingUiService();
+
+                SetPrivateField(compositionRoot, "<UI>k__BackingField", failingUi);
+                SetPrivateField(compositionRoot, "uiRoot", uiRoot);
+                SetPrivateField(compositionRoot, "createdEventSystem", eventSystem);
+                SetPrivateField(
+                    compositionRoot,
+                    "tweenService",
+                    new BuiltInPresentationTweenService());
+                SetPrivateField(compositionRoot, "initialized", true);
+
+                AggregateException failure = Assert.Throws<AggregateException>(
+                    compositionRoot.Dispose);
+
+                Assert.That(failure.InnerExceptions, Has.Count.EqualTo(1));
+                Assert.That(
+                    failure.InnerExceptions[0].Message,
+                    Is.EqualTo("模拟 UI 服务释放失败。"));
+                Assert.That(failingUi.DisposeCount, Is.EqualTo(1));
+                Assert.That(compositionRoot.IsInitialized, Is.False);
+                Assert.That(ReferenceEquals(compositionRoot.UI, null), Is.True);
+                Assert.That(
+                    ReferenceEquals(GetPrivateField<object>(compositionRoot, "uiRoot"), null),
+                    Is.True);
+                Assert.That(
+                    ReferenceEquals(
+                        GetPrivateField<object>(compositionRoot, "createdEventSystem"),
+                        null),
+                    Is.True);
+                Assert.That(
+                    ReferenceEquals(GetPrivateField<object>(compositionRoot, "tweenService"), null),
+                    Is.True);
+                Assert.That(uiRoot == null, Is.True);
+                Assert.That(eventSystem == null, Is.True);
+                Assert.DoesNotThrow(compositionRoot.Dispose);
+            }
+            finally
+            {
+                if (owner != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(owner);
+                }
+            }
+        }
+
+        private static void SetPrivateField<T>(object target, string fieldName, T value)
+        {
+            FieldInfo field = target.GetType().GetField(
+                fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"缺少待设置字段：{fieldName}。");
+            field.SetValue(target, value);
+        }
+
+        private static T GetPrivateField<T>(object target, string fieldName)
+        {
+            FieldInfo field = target.GetType().GetField(
+                fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"缺少待读取字段：{fieldName}。");
+            return (T)field.GetValue(target);
+        }
+
+        private sealed class FailingUiService : IUIService
+        {
+            public int DisposeCount { get; private set; }
+
+            public void Register(UiPanelRegistration registration)
+            {
+            }
+
+            public bool IsRegistered(UiPanelId panelId) => false;
+
+            public UniTask<IUiPanel> OpenAsync(
+                UiOpenContext context,
+                CancellationToken token) =>
+                UniTask.FromResult<IUiPanel>(null);
+
+            public UniTask<bool> CloseAsync(UiPanelId panelId, CancellationToken token) =>
+                UniTask.FromResult(false);
+
+            public UniTask<bool> BackAsync(CancellationToken token) =>
+                UniTask.FromResult(false);
+
+            public UniTask CloseAllAsync(CancellationToken token) => UniTask.CompletedTask;
+
+            public IReadOnlyList<UiPanelSnapshot> GetSnapshot() =>
+                Array.Empty<UiPanelSnapshot>();
+
+            public void Dispose()
+            {
+                DisposeCount++;
+                throw new InvalidOperationException("模拟 UI 服务释放失败。");
+            }
         }
     }
 

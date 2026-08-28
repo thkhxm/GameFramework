@@ -135,6 +135,32 @@ function Read-IosBuildManifest {
     return $manifest
 }
 
+function Assert-NoTgfStructuredFailure {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LogText,
+
+        [Parameter(Mandatory = $true)]
+        [string]$LogPath
+    )
+
+    $structuredFailurePattern =
+        '^[\t ]*(?:(?:\d{4}-\d{2}-\d{2}[\t ]+\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{4})?[\t ]+[^\r\n]*?\[\d+:\d+\][\t ]+))?\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)'
+    $structuredFailureMatch = [regex]::Match(
+        $LogText,
+        $structuredFailurePattern,
+        [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if ($structuredFailureMatch.Success) {
+        $lineNumber = 1 + [regex]::Matches(
+            $LogText.Substring(0, $structuredFailureMatch.Index),
+            "`n").Count
+        $failureMessage =
+            "iOS Player 日志第 $lineNumber 行包含 TGF 结构化 Error/Fatal/Critical 事件，请检查：$LogPath。"
+        throw $failureMessage
+    }
+}
+
 function Assert-SmokeIdentitySequence {
     param(
         [Parameter(Mandatory = $true)]
@@ -147,9 +173,25 @@ function Assert-SmokeIdentitySequence {
         [string]$LogPath
     )
 
-    if ($LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
-        throw "iOS Player 记录了明确冒烟失败标记，请检查：$LogPath。"
+    if ($LogText.Contains('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]', [StringComparison]::Ordinal) -or
+        $LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
+        throw "iOS Player 记录了启动或冒烟失败标记，请检查：$LogPath。"
     }
+
+    foreach ($marker in @(
+            '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+            '[FRAMEWORK_SMOKE_FULL_READY]',
+            '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
+        $markerCount = [regex]::Matches(
+            $LogText,
+            [regex]::Escape($marker),
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant).Count
+        if ($markerCount -ne 1) {
+            throw "iOS Player 日志中的 $marker 必须恰好出现一次，实际为 $markerCount 次，请检查：$LogPath。"
+        }
+    }
+
+    Assert-NoTgfStructuredFailure -LogText $LogText -LogPath $LogPath
 
     $identityTokens = @(
         "profileId=`"$($Manifest.profileId)`"",
@@ -162,6 +204,7 @@ function Assert-SmokeIdentitySequence {
     $identityIndex = -1
     $messagePackAotIndex = -1
     $fullReadyIndex = -1
+    $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = $lines[$index]
         if ($identityIndex -lt 0 -and $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
@@ -187,6 +230,11 @@ function Assert-SmokeIdentitySequence {
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
         }
+
+        if ($shutdownReadyIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+            $shutdownReadyIndex = $index
+        }
     }
 
     if ($identityIndex -lt 0) {
@@ -199,6 +247,10 @@ function Assert-SmokeIdentitySequence {
 
     if ($fullReadyIndex -le $messagePackAotIndex) {
         throw "iOS 完整就绪标记没有出现在 MessagePack IL2CPP AOT 就绪之后，请检查：$LogPath。"
+    }
+
+    if ($shutdownReadyIndex -le $fullReadyIndex) {
+        throw "iOS 安全关闭标记没有出现在完整就绪之后，请检查：$LogPath。"
     }
 }
 
@@ -283,45 +335,83 @@ function Invoke-DeviceLaunch {
     }
     $process = Start-Process @startParameters
     $completed = $false
+    $shutdownReadyObserved = $false
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         while ([DateTime]::UtcNow -lt $deadline) {
             $standardText = if (Test-Path -LiteralPath $LogPath -PathType Leaf) {
-                Get-Content -LiteralPath $LogPath -Raw -ErrorAction SilentlyContinue
+                [string](Get-Content -LiteralPath $LogPath -Raw -ErrorAction SilentlyContinue)
             }
             else {
                 ''
             }
             $errorText = if (Test-Path -LiteralPath "$LogPath.stderr" -PathType Leaf) {
-                Get-Content -LiteralPath "$LogPath.stderr" -Raw -ErrorAction SilentlyContinue
+                [string](Get-Content -LiteralPath "$LogPath.stderr" -Raw -ErrorAction SilentlyContinue)
             }
             else {
                 ''
             }
             $logText = [string]$standardText + [Environment]::NewLine + [string]$errorText
 
-            if ($logText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]|\[FRAMEWORK_SMOKE_FAILED\]') {
+            if ($logText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]|\[FRAMEWORK_SMOKE_FAILED\]|FATAL EXCEPTION|Fatal signal|Crash!!!') {
                 throw "iOS Player 记录了明确启动或冒烟失败标记，请检查：$LogPath。"
             }
 
-            if ($logText -match '\[FRAMEWORK_SMOKE_FULL_READY\]') {
+            Assert-NoTgfStructuredFailure `
+                -LogText $logText `
+                -LogPath "${LogPath} 与 ${LogPath}.stderr"
+
+            if ($logText -match '\[FRAMEWORK_SMOKE_SHUTDOWN_READY\]') {
                 Assert-SmokeIdentitySequence `
                     -LogText $logText `
+                    -Manifest $Manifest `
+                    -LogPath "${LogPath} 与 ${LogPath}.stderr"
+                $shutdownReadyObserved = $true
+            }
+
+            if ($process.HasExited) {
+                # --console 会等待应用退出；额外稳定窗口用于刷新退出阶段的最后控制台内容。
+                $process.WaitForExit()
+                Start-Sleep -Milliseconds 1000
+                $finalStandardText = if (Test-Path -LiteralPath $LogPath -PathType Leaf) {
+                    [string](Get-Content -LiteralPath $LogPath -Raw -ErrorAction SilentlyContinue)
+                }
+                else {
+                    ''
+                }
+                $finalErrorText = if (Test-Path -LiteralPath "$LogPath.stderr" -PathType Leaf) {
+                    [string](Get-Content -LiteralPath "$LogPath.stderr" -Raw -ErrorAction SilentlyContinue)
+                }
+                else {
+                    ''
+                }
+                $finalLogText = [string]$finalStandardText +
+                    [Environment]::NewLine +
+                    [string]$finalErrorText
+                if (-not $shutdownReadyObserved -and
+                    $finalLogText -notmatch '\[FRAMEWORK_SMOKE_SHUTDOWN_READY\]') {
+                    throw "devicectl 在 iOS 安全关闭证据完成前退出，退出码为 $($process.ExitCode)。输出：$finalErrorText"
+                }
+                if ($process.ExitCode -ne 0) {
+                    throw "devicectl 等待 iOS 应用退出后返回非零退出码 $($process.ExitCode)。输出：$finalErrorText"
+                }
+                if ($finalLogText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]|\[FRAMEWORK_SMOKE_FAILED\]|FATAL EXCEPTION|Fatal signal|Crash!!!') {
+                    throw "iOS Player 最终日志包含明确失败或崩溃证据，请检查：$LogPath。"
+                }
+
+                Assert-SmokeIdentitySequence `
+                    -LogText $finalLogText `
                     -Manifest $Manifest `
                     -LogPath "${LogPath} 与 ${LogPath}.stderr"
                 $completed = $true
                 break
             }
 
-            if ($process.HasExited) {
-                throw "devicectl 在 iOS 完整就绪前退出，退出码为 $($process.ExitCode)。输出：$errorText"
-            }
-
             Start-Sleep -Milliseconds 250
         }
 
         if (-not $completed) {
-            throw "iOS 设备冒烟超过 $TimeoutSeconds 秒，未取得绑定 BuildManifest 的完整就绪证据。"
+            throw "iOS 设备冒烟超过 $TimeoutSeconds 秒，未同时取得安全关闭标记与 devicectl 确认的应用退出。"
         }
     }
     finally {

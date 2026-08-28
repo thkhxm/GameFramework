@@ -42,6 +42,12 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
@@ -49,22 +55,18 @@ jobs:
       - name: 执行开发版全量门禁
         shell: pwsh
         run: |
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId development-windows `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -RunNuGetCleanRestore `
             -RunNetworkIntegration `
             -RunStage7WindowsPlayerCapture `
             -RunStage3SamePlayerDemo `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "Windows 开发版全量门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
-          }
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
 
       - name: 上传日志与测试证据
         if: always()
@@ -133,6 +135,12 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
@@ -140,18 +148,14 @@ jobs:
       - name: 执行正式版全量门禁
         shell: pwsh
         run: |
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId release-windows `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "Windows 正式版全量门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
-          }
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
 
       - name: 上传日志与测试证据
         if: always()
@@ -212,29 +216,35 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
 
-      - name: 执行 APK 构建与物理设备门禁
+      - name: 校验 Android 开发设备输入
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TGF_ANDROID_DEVICE_SERIAL)) {
             throw 'Android 物理设备门禁缺少 TGF_ANDROID_DEVICE_SERIAL。'
           }
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+
+      - name: 执行 APK 构建与物理设备门禁
+        shell: pwsh
+        run: |
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId development-android `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -CleanAndroidInstall `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "Android 开发 APK 物理设备门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
-          }
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
 
       - name: 上传日志与测试证据
         if: always()
@@ -305,11 +315,17 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
 
-      - name: 构建并核验正式 AAB
+      - name: 校验 Android 正式设备与签名输入
         shell: pwsh
         run: |
           $requiredValues = @{
@@ -343,20 +359,20 @@ jobs:
             throw 'TGF_ANDROID_CERTIFICATE_SHA256 必须是完整的 SHA-256 证书摘要。'
           }
 
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+      - name: 构建正式 AAB 并准备发布内容
+        shell: pwsh
+        run: |
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId release-android `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
-            -SkipArchive |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          $ciText = $ciOutput -join [Environment]::NewLine
-          if ($ciExitCode -ne 0 -or
-              $ciText -notmatch '\[FRAMEWORK_CI_PARTIAL_READY\]' -or
-              $ciText -match '\[FRAMEWORK_CI_READY\]') {
-            throw "Android 正式 AAB 首轮必须且只能返回部分成功标记，退出码：$ciExitCode。"
-          }
+            -ExpectedSourceRevision $env:GITHUB_SHA `
+            -SkipArchive `
+            -ExpectedCompletion Partial
 
+      - name: 核验正式 AAB 结构与受信签名
+        shell: pwsh
+        run: |
           & pwsh -NoProfile -File Tools/Build/Test-AndroidAppBundle.ps1 `
             -AabPath Builds/Release/Android/TGFFramework.aab `
             -ExpectedManifestPath "Artifacts/PreparedContent/$env:TGF_BUILD_NUMBER/release-android/Manifests/StreamingAssets/BuildManifest.json" `
@@ -485,30 +501,83 @@ jobs:
             $apksignerLogPath = Join-Path $deviceArtifactRoot 'apksigner.log'
             $apksignerOutput | Set-Content -LiteralPath $apksignerLogPath -Encoding utf8NoBOM
 
-            $smokeStartedUtc = [DateTime]::UtcNow.AddSeconds(-2)
-            & pwsh -NoProfile -File Tools/Build/Invoke-AndroidPlayerSmoke.ps1 `
-              -ApkPath $universalApkPath `
-              -ExpectedManifestPath $preparedManifestPath `
-              -DeviceSerial $env:TGF_ANDROID_DEVICE_SERIAL `
-              -AdbPath $env:TGF_ADB_PATH `
-              -RequireDeviceSmoke `
-              -CleanInstall
-            if ($LASTEXITCODE -ne 0) {
-              throw "Android APKS 物理设备完整冒烟失败，退出码：$LASTEXITCODE。"
+            $smokeOutput = @(& pwsh -NoProfile -File Tools/Build/Invoke-AndroidPlayerSmoke.ps1 `
+                -ApkPath $universalApkPath `
+                -ExpectedManifestPath $preparedManifestPath `
+                -DeviceSerial $env:TGF_ANDROID_DEVICE_SERIAL `
+                -AdbPath $env:TGF_ADB_PATH `
+                -RequireDeviceSmoke `
+                -CleanInstall 2>&1 | ForEach-Object { $_.ToString() })
+            $smokeExitCode = $LASTEXITCODE
+            $smokeOutput | Write-Output
+            if ($smokeExitCode -ne 0) {
+              throw "Android APKS 物理设备完整冒烟失败，退出码：$smokeExitCode。"
             }
 
-            $smokeCandidates = @(Get-ChildItem -LiteralPath 'Logs/PlayerSmoke' -File |
-                Where-Object { $_.LastWriteTimeUtc -ge $smokeStartedUtc } |
-                Where-Object {
-                  (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match
-                    '\[FRAMEWORK_SMOKE_FULL_READY\]'
-                } |
-                Sort-Object LastWriteTimeUtc -Descending)
-            if ($smokeCandidates.Count -eq 0) {
-              throw 'Android APKS 设备冒烟成功退出，但未找到本轮完整启动日志。'
+            $readyPrefix = '[FRAMEWORK_ANDROID_PLAYER_SMOKE_READY]'
+            $readyLines = @($smokeOutput | Where-Object {
+                $_.StartsWith($readyPrefix, [StringComparison]::Ordinal)
+              })
+            if ($readyLines.Count -ne 1) {
+              throw "Android APKS 设备冒烟必须返回唯一成功证据行，实际数量：$($readyLines.Count)。"
+            }
+            $logToken = ' log='
+            $logTokenIndex = $readyLines[0].LastIndexOf($logToken, [StringComparison]::Ordinal)
+            if ($logTokenIndex -lt 0) {
+              throw 'Android APKS 设备冒烟成功证据缺少精确日志路径。'
+            }
+            $reportedLogPath = $readyLines[0].Substring($logTokenIndex + $logToken.Length).Trim()
+            $resolvedSmokeLogPath = if ([IO.Path]::IsPathRooted($reportedLogPath)) {
+              [IO.Path]::GetFullPath($reportedLogPath)
+            }
+            else {
+              [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $reportedLogPath))
+            }
+            $allowedSmokeLogRoot = [IO.Path]::GetFullPath(
+              (Join-Path (Get-Location).Path 'Logs/PlayerSmoke'))
+            $allowedSmokeLogPrefix = $allowedSmokeLogRoot.TrimEnd(
+              [IO.Path]::DirectorySeparatorChar,
+              [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            if (-not $resolvedSmokeLogPath.StartsWith(
+                $allowedSmokeLogPrefix,
+                [StringComparison]::OrdinalIgnoreCase) -or
+              $resolvedSmokeLogPath.EndsWith('.stderr.log', [StringComparison]::OrdinalIgnoreCase) -or
+              -not (Test-Path -LiteralPath $resolvedSmokeLogPath -PathType Leaf)) {
+              throw "Android APKS 设备冒烟返回了无效或越界的日志路径：$resolvedSmokeLogPath。"
+            }
+
+            $androidStructuredFailurePatterns = @(
+              '^[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)',
+              '^[\t ]*\d{2}-\d{2}[\t ]+\d{2}:\d{2}:\d{2}\.\d{3,6}[\t ]+\d+[\t ]+\d+[\t ]+[VDIWEFS][\t ]+Unity[\t ]*:[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)')
+            $candidateText = [string](Get-Content `
+                -LiteralPath $resolvedSmokeLogPath `
+                -Raw `
+                -Encoding UTF8)
+            $hasStructuredFailure = $false
+            foreach ($structuredFailurePattern in $androidStructuredFailurePatterns) {
+              if ([regex]::IsMatch(
+                  $candidateText,
+                  $structuredFailurePattern,
+                  [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+                  [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+                $hasStructuredFailure = $true
+                break
+              }
+            }
+            $fullReadyIndex = $candidateText.IndexOf(
+              '[FRAMEWORK_SMOKE_FULL_READY]',
+              [StringComparison]::Ordinal)
+            $shutdownReadyIndex = $candidateText.IndexOf(
+              '[FRAMEWORK_SMOKE_SHUTDOWN_READY]',
+              [StringComparison]::Ordinal)
+            if ($hasStructuredFailure -or
+              $candidateText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal) -or
+              $fullReadyIndex -lt 0 -or
+              $shutdownReadyIndex -le $fullReadyIndex) {
+              throw 'Android APKS 设备冒烟返回的精确日志未通过最终失败与关闭顺序复核。'
             }
             $smokeLogPath = Join-Path $deviceArtifactRoot 'player-smoke.log'
-            Copy-Item -LiteralPath $smokeCandidates[0].FullName -Destination $smokeLogPath
+            Copy-Item -LiteralPath $resolvedSmokeLogPath -Destination $smokeLogPath
 
             $aabEvidencePath = Join-Path $deviceArtifactRoot 'TGFFramework.aab'
             Copy-Item -LiteralPath $aabPath -Destination $aabEvidencePath
@@ -558,18 +627,15 @@ jobs:
       - name: 生成包含 APKS、签名与物理设备证据的最终归档
         shell: pwsh
         run: |
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId release-android `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -ArchiveExistingBuild `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "Android 正式最终归档门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
-          }
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
 
       - name: 上传日志、签名与设备证据
         if: always()
@@ -633,24 +699,129 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
 
+      - name: 记录 WebGL 浏览器冒烟起始时间
+        shell: pwsh
+        run: |
+          $startedUtc = [DateTime]::UtcNow.ToString('O', [Globalization.CultureInfo]::InvariantCulture)
+          "TGF_WEBGL_SMOKE_STARTED_UTC=$startedUtc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: 执行 WebGL 构建与浏览器门禁
         shell: pwsh
         run: |
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId webgl-minigame `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "WebGL Chromium 完整启动门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
+
+      - name: 复核 WebGL 本轮浏览器身份与关闭顺序
+        shell: pwsh
+        run: |
+          $smokeStartedUtc = [DateTime]::Parse(
+            $env:TGF_WEBGL_SMOKE_STARTED_UTC,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::RoundtripKind).AddSeconds(-2)
+          $browserLogs = @(Get-ChildItem -LiteralPath 'Logs/PlayerSmoke' `
+              -File `
+              -Filter 'webgl-browser-*.log' |
+            Where-Object { $_.LastWriteTimeUtc -ge $smokeStartedUtc } |
+            Sort-Object LastWriteTimeUtc -Descending)
+          if ($browserLogs.Count -ne 1) {
+            throw "WebGL Chromium 门禁必须产生唯一的本轮浏览器日志，实际数量：$($browserLogs.Count)。"
+          }
+
+          $manifestCandidates = @(Get-ChildItem -LiteralPath 'Builds/Release/WebGL' `
+              -File `
+              -Filter 'BuildManifest.json' `
+              -Recurse |
+            Where-Object { $_.Directory.Name -eq 'tgf' })
+          if ($manifestCandidates.Count -ne 1) {
+            throw "WebGL 产物必须包含唯一 tgf/BuildManifest.json，实际数量：$($manifestCandidates.Count)。"
+          }
+
+          $manifest = Get-Content -LiteralPath $manifestCandidates[0].FullName -Raw -Encoding UTF8 |
+            ConvertFrom-Json -ErrorAction Stop
+          $identityTokens = @(
+            "profileId=`"$($manifest.profileId)`"",
+            "target=`"$($manifest.target)`"",
+            "buildNumber=`"$($manifest.buildNumber)`"",
+            "sourceRevision=`"$($manifest.sourceRevision)`"",
+            "manifestSha256=`"$($manifest.manifestSha256)`"")
+          $browserText = Get-Content -LiteralPath $browserLogs[0].FullName -Raw -Encoding UTF8
+          if ($browserText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]' -or
+              $browserText -match '\[FRAMEWORK_SMOKE_FAILED\]' -or
+              $browserText -match '\[FRAMEWORK_WEBGL_SMOKE_FAILED\]') {
+            throw "WebGL 浏览器日志包含明确失败标记：$($browserLogs[0].FullName)。"
+          }
+
+          $structuredFailurePattern =
+            '^(?:[\t ]*\[浏览器控制台:[^\]\r\n]+\][\t ]+)?[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)'
+          if ([regex]::IsMatch(
+              $browserText,
+              $structuredFailurePattern,
+              [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+              [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) {
+            throw "WebGL 浏览器日志包含 TGF 结构化 Error/Fatal/Critical 事件：$($browserLogs[0].FullName)。"
+          }
+
+          $lines = @($browserText -split "`r?`n")
+          $identityIndex = -1
+          $messagePackAotIndex = -1
+          $fullReadyIndex = -1
+          $shutdownReadyIndex = -1
+          $webGlReadyIndex = -1
+          for ($index = 0; $index -lt $lines.Count; $index++) {
+            $line = $lines[$index]
+            if ($identityIndex -lt 0 -and
+                $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
+              $matchesIdentity = $true
+              foreach ($token in $identityTokens) {
+                if (-not $line.Contains($token, [StringComparison]::Ordinal)) {
+                  $matchesIdentity = $false
+                  break
+                }
+              }
+              if ($matchesIdentity) {
+                $identityIndex = $index
+              }
+            }
+            if ($messagePackAotIndex -lt 0 -and
+                $line.Contains('[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]', [StringComparison]::Ordinal)) {
+              $messagePackAotIndex = $index
+            }
+            if ($fullReadyIndex -lt 0 -and
+                $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
+              $fullReadyIndex = $index
+            }
+            if ($shutdownReadyIndex -lt 0 -and
+                $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+              $shutdownReadyIndex = $index
+            }
+            if ($webGlReadyIndex -lt 0 -and
+                $line.Contains('[FRAMEWORK_WEBGL_PLAYER_SMOKE_READY]', [StringComparison]::Ordinal)) {
+              $webGlReadyIndex = $index
+            }
+          }
+
+          if ($identityIndex -lt 0 -or
+              $messagePackAotIndex -le $identityIndex -or
+              $fullReadyIndex -le $messagePackAotIndex -or
+              $shutdownReadyIndex -le $fullReadyIndex -or
+              $webGlReadyIndex -le $shutdownReadyIndex) {
+            throw "WebGL 浏览器日志未满足产物身份、MessagePack AOT、完整就绪、安全关闭与浏览器成功的严格顺序：$($browserLogs[0].FullName)。"
           }
 
       - name: 上传日志与浏览器证据
@@ -715,11 +886,17 @@ jobs:
           fetch-depth: 1
           lfs: true
 
+      - name: 配置锁定 Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: 校验 Git LFS 对象完整性
         shell: pwsh
         run: git lfs fsck
 
-      - name: 执行 iOS 工程、Xcode 签名与物理设备门禁
+      - name: 校验 iOS 签名与物理设备输入
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TGF_IOS_TEAM_ID)) {
@@ -728,18 +905,18 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:TGF_IOS_DEVICE_ID)) {
             throw 'iOS 正式设备门禁缺少 TGF_IOS_DEVICE_ID。'
           }
-          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct HEAD).Trim()
-          $ciOutput = @(& pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
+
+      - name: 执行 iOS 工程、Xcode 签名与物理设备门禁
+        shell: pwsh
+        run: |
+          & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) -NoProfile -File ([IO.Path]::Combine($env:GITHUB_WORKSPACE, 'Tools/CI/Invoke-FrameworkWorkflowGate.ps1')) `
             -ProfileId release-ios `
+            -RequiredNodeMajor 24 `
             -PackageVersion $env:TGF_RESOURCE_VERSION `
+            -ExpectedSourceRevision $env:GITHUB_SHA `
             -RequireComplete `
-            -RequirePlatformSmoke |
-            ForEach-Object { Write-Host $_; $_ })
-          $ciExitCode = $LASTEXITCODE
-          if ($ciExitCode -ne 0 -or
-              ($ciOutput -join [Environment]::NewLine) -notmatch '\[FRAMEWORK_CI_READY\]') {
-            throw "iOS Xcode 签名与物理设备门禁失败或缺少完整成功标记，退出码：$ciExitCode。"
-          }
+            -RequirePlatformSmoke `
+            -ExpectedCompletion Complete
 
       - name: 上传日志、签名与设备证据
         if: always()

@@ -61,7 +61,7 @@ Build Settings 只允许以下两个启用场景，并固定顺序：
 
 `Bootstrap.unity` 只能包含一个 `BootstrapRoot`，挂载 AOT `BootstrapSceneRoot`。它先从 StreamingAssets 读取并校验运行时 `BuildManifest.json`，再创建结构化日志、YooAsset、版本化存档、本地化、Jobs/Burst 与 TGF 网络服务。合法 TGF 端点创建真实客户端；Development/Offline 未配置端点时注册明确的 `TgfUnconfiguredNetworkService`，连接请求返回稳定失败，不伪造成功。完成 Composition Root 初始化后，Bootstrap 通过 `DontDestroyOnLoad` 驻留并使用 `LoadSceneAsync` 进入 `Launcher`；清单、场景或初始化失败都会记录 `[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]`，不会误报就绪。
 
-`Launcher.unity` 只能包含 `LauncherRoot` 和带 `MainCamera` 标签的正交 `Main Camera`。`LauncherRoot` 挂载 AOT Presentation 中的 `LauncherSceneRoot` 与 `FrameworkSmokeProbe`。探针进入首帧时只输出 `[FRAMEWORK_SMOKE_READY]`，不负责退出；真实 Player 收到集中定义的 `-framework-smoke` 参数后，仍必须等待 Bootstrap Composition Root、YooAsset 与 HybridCLR 热更新入口全部就绪，随后由 Bootstrap 输出 `[FRAMEWORK_SMOKE_FULL_READY]` 并以退出码 0 安全结束进程。Editor、测试环境与任一失败路径都不会自动退出或误报完整就绪。
+`Launcher.unity` 只能包含 `LauncherRoot` 和带 `MainCamera` 标签的正交 `Main Camera`。`LauncherRoot` 挂载 AOT Presentation 中的 `LauncherSceneRoot` 与 `FrameworkSmokeProbe`。探针进入首帧时只输出 `[FRAMEWORK_SMOKE_READY]`，不负责退出；真实 Player 收到集中定义的 `-framework-smoke` 参数后，仍必须等待 Bootstrap Composition Root、YooAsset 与 HybridCLR 热更新入口全部就绪。Bootstrap 先输出 `[FRAMEWORK_SMOKE_FULL_READY]`，再等待“启动任务终止 → 热更新解绑 → Presentation 逐项释放 → 基础服务逆序关闭”，确认组合根进入 `Shutdown` 后输出唯一的 `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`，最后才请求平台退出。Editor、测试环境与任一失败路径都不会自动退出或误报安全关闭；未经过 `FrameworkApplicationLifetime.RequestQuit` 的不可取消原生终止只记录明确错误，不宣称异步清理已完成。
 
 ## 2D 内容导入规则
 

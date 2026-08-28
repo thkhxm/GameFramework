@@ -45,17 +45,21 @@ namespace TGF.Game.Bootstrap
         private readonly ILogService log;
         private readonly IHybridClrRuntimeAdapter runtime;
         private readonly IBuildIdentityProvider identityProvider;
+        private readonly Func<Type, IHotUpdateEntry> entryFactory;
 
         public HotUpdateRuntimeLoader(
             IResourceService resources,
             ILogService log,
             IHybridClrRuntimeAdapter runtime = null,
-            IBuildIdentityProvider identityProvider = null)
+            IBuildIdentityProvider identityProvider = null,
+            Func<Type, IHotUpdateEntry> entryFactory = null)
         {
             this.resources = resources ?? throw new ArgumentNullException(nameof(resources));
             this.log = log ?? throw new ArgumentNullException(nameof(log));
             this.runtime = runtime ?? new HybridClrRuntimeAdapter();
             this.identityProvider = identityProvider;
+            this.entryFactory = entryFactory
+                ?? (entryType => (IHotUpdateEntry)Activator.CreateInstance(entryType));
         }
 
         public bool IsInitialized { get; private set; }
@@ -149,7 +153,8 @@ namespace TGF.Game.Bootstrap
                 throw CreateFailure($"固定入口类型无效：{descriptor.entryType}。");
             }
 
-            Entry = (IHotUpdateEntry)Activator.CreateInstance(entryType);
+            Entry = entryFactory(entryType)
+                ?? throw CreateFailure("固定入口工厂返回了空实例。");
             try
             {
                 await Entry.InitializeAsync(context, token);
@@ -162,12 +167,32 @@ namespace TGF.Game.Bootstrap
                     "Load",
                     $"[STAGE3_HYBRIDCLR_LOAD_OK] 已加载代码版本 {LoadedCodeVersion}，且 AOT 元数据先于热更新程序集完成装载。");
             }
-            catch
+            catch (Exception startupException)
             {
-                if (Entry != null)
+                Exception cleanupFailure = null;
+                try
                 {
-                    await Entry.ShutdownAsync(CancellationToken.None);
+                    if (Entry != null)
+                    {
+                        await Entry.ShutdownAsync(CancellationToken.None);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    cleanupFailure = exception;
+                }
+                finally
+                {
                     Entry = null;
+                    LoadedCodeVersion = string.Empty;
+                    IsInitialized = false;
+                }
+
+                if (cleanupFailure != null)
+                {
+                    throw CreateFailure(
+                        "热更新入口启动失败，且入口回滚清理同时失败。",
+                        new AggregateException(startupException, cleanupFailure));
                 }
 
                 throw;
@@ -192,14 +217,29 @@ namespace TGF.Game.Bootstrap
 
         public async UniTask ShutdownAsync(CancellationToken token)
         {
-            if (Entry != null)
+            try
             {
-                await Entry.ShutdownAsync(token);
+                if (Entry != null)
+                {
+                    IHotUpdateEntry entry = Entry;
+                    try
+                    {
+                        await entry.ShutdownAsync(token);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        // 入口清理不能因调用方取消而遗留；无取消令牌的第二次调用必须先完成清理。
+                        await entry.ShutdownAsync(CancellationToken.None);
+                        throw;
+                    }
+                }
             }
-
-            Entry = null;
-            LoadedCodeVersion = string.Empty;
-            IsInitialized = false;
+            finally
+            {
+                Entry = null;
+                LoadedCodeVersion = string.Empty;
+                IsInitialized = false;
+            }
         }
 
         private async UniTask<CodePackageDescriptor> LoadDescriptorAsync(CancellationToken token)

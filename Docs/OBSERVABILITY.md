@@ -17,6 +17,8 @@
 | MessagePack AOT 探针 | `[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]` | IL2CPP Player 对框架真实消息类型完成序列化、反序列化与字段一致性复核后发出 |
 | 完整冒烟失败 | `[FRAMEWORK_SMOKE_FAILED]` | 任一完整冒烟步骤失败时发出；所有平台脚本和 WebGL 浏览器侧都必须优先拒绝，不能被后续或旧的成功标记覆盖 |
 | 完整启动 | `Bootstrap / Ready` 与 `[FRAMEWORK_SMOKE_FULL_READY]` | 仅在 Launcher、表现层、HotUpdate 绑定和完整冒烟条件同时满足后发出 |
+| 有序关闭完成 | `[FRAMEWORK_SMOKE_SHUTDOWN_READY]` | 仅在热更新先解绑表现层、表现层随后释放、基础服务最终逆序关闭且组合根进入 `Shutdown` 后发出 |
+| 未经边界的原生终止 | `Bootstrap / Shutdown.UnorderedNativeTermination` | Unity 已进入不可取消的退出阶段但框架有序关闭尚未完成；该事件必须作为失败处理，不能由 `OnDestroy` 的异步兜底洗成成功 |
 
 ## 安全边界
 
@@ -27,4 +29,4 @@
 
 ## 验证
 
-EditMode 故障测试覆盖下载失败/取消/回滚、代码包摘要与版本拒绝、协议不兼容/鉴权/超时/取消/重连耗尽；Windows Stage 7 采集验证性能事件的真实二进制证据。最终 Player 冒烟拒绝任何 `[FRAMEWORK_SMOKE_FAILED]`，并严格要求本轮 BuildManifest 身份日志先出现、随后出现 MessagePack IL2CPP AOT 就绪、最后才出现完整启动标记。
+EditMode 故障测试覆盖下载失败/取消/回滚、代码包摘要与版本拒绝、协议不兼容/鉴权/超时/取消/重连耗尽；Windows Stage 7 采集验证性能事件的真实二进制证据。最终 Player 冒烟拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 与 TGF 结构化 `Error/Fatal/Critical`，并严格要求本轮 BuildManifest 身份、MessagePack IL2CPP AOT、完整启动、有序关闭四段标记依次出现且三个成功标记各一次。Android/iOS 必须等目标应用退出后复扫最终日志，WebGL 必须通过标记后的页面错误稳定窗口；动态正负契约由 `Tools/Build/Test-PlayerSmokeContracts.ps1` 执行。

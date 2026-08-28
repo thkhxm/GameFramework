@@ -221,6 +221,65 @@ namespace TGF.Game.Tests.EditMode.Stage2
         }
 
         [Test]
+        public void 应用退出边界应把原始非零退出码交给唯一有序关闭处理器()
+        {
+            var exitCodes = new List<int>();
+            Func<int, bool> handler = exitCode =>
+            {
+                exitCodes.Add(exitCode);
+                return true;
+            };
+
+            FrameworkApplicationLifetime.RegisterQuitHandler(handler);
+            FrameworkApplicationLifetime.RegisterQuitHandler(handler);
+            try
+            {
+                Assert.That(
+                    FrameworkApplicationLifetime.HasRegisteredQuitHandler,
+                    Is.True);
+                Assert.Throws<InvalidOperationException>(() =>
+                    FrameworkApplicationLifetime.RegisterQuitHandler(_ => true));
+                FrameworkApplicationLifetime.RequestQuit(42);
+            }
+            finally
+            {
+                FrameworkApplicationLifetime.UnregisterQuitHandler(handler);
+            }
+
+            Assert.That(exitCodes, Is.EqualTo(new[] { 42 }));
+            Assert.That(
+                FrameworkApplicationLifetime.HasRegisteredQuitHandler,
+                Is.False);
+        }
+
+        [Test]
+        public async Task 后台线程退出请求应切回Unity主线程再进入有序关闭边界()
+        {
+            var handled = new UniTaskCompletionSource<int>();
+            int mainThreadId = Thread.CurrentThread.ManagedThreadId;
+            Func<int, bool> handler = exitCode =>
+            {
+                handled.TrySetResult(Thread.CurrentThread.ManagedThreadId);
+                return true;
+            };
+            FrameworkApplicationLifetime.RegisterQuitHandler(handler);
+            try
+            {
+                await AwaitWithTestTimeoutAsync(
+                    Task.Run(() => FrameworkApplicationLifetime.RequestQuit(23)).AsUniTask(),
+                    "后台线程提交退出请求");
+                int handledThreadId = await AwaitWithTestTimeoutAsync(
+                    handled.Task,
+                    "后台退出请求切回主线程");
+                Assert.That(handledThreadId, Is.EqualTo(mainThreadId));
+            }
+            finally
+            {
+                FrameworkApplicationLifetime.UnregisterQuitHandler(handler);
+            }
+        }
+
+        [Test]
         public async Task CompositionRootStartsAndStopsServicesInExplicitOrder()
         {
             var events = new List<string>();
@@ -244,6 +303,111 @@ namespace TGF.Game.Tests.EditMode.Stage2
                 "start:network",
                 "start:performance",
                 "report:telemetry",
+                "stop:performance",
+                "stop:network",
+                "stop:audio",
+                "stop:localization",
+                "stop:save",
+                "stop:config",
+                "stop:resource",
+                "stop:platform",
+                "stop:telemetry",
+            }));
+        }
+
+        [Test]
+        public async Task CompositionRoot按热更新表现层与基础服务的固定顺序关闭且保持幂等()
+        {
+            var events = new List<string>();
+            var hotUpdate = new RecordingHotUpdateRuntime(events);
+            var root = CreateRoot(events, null, hotUpdate);
+
+            BootstrapRunResult result = await root.InitializeAsync(CancellationToken.None);
+            Assert.That(result.Succeeded, Is.True);
+
+            var presentationShutdownCount = 0;
+            await root.ShutdownAsync(
+                CancellationToken.None,
+                _ =>
+                {
+                    Assert.That(hotUpdate.IsInitialized, Is.False);
+                    presentationShutdownCount++;
+                    events.Add("stop:presentation");
+                    return UniTask.CompletedTask;
+                });
+            await root.ShutdownAsync(
+                CancellationToken.None,
+                _ =>
+                {
+                    presentationShutdownCount++;
+                    events.Add("stop:presentation-duplicate");
+                    return UniTask.CompletedTask;
+                });
+
+            Assert.That(root.State, Is.EqualTo(BootstrapLifecycleState.Shutdown));
+            Assert.That(presentationShutdownCount, Is.EqualTo(1));
+            Assert.That(events, Is.EqualTo(new[]
+            {
+                "start:telemetry",
+                "start:platform",
+                "start:resource",
+                "start:config",
+                "start:save",
+                "start:localization",
+                "start:audio",
+                "start:network",
+                "start:performance",
+                "start:hotupdate",
+                "report:telemetry",
+                "stop:hotupdate",
+                "stop:presentation",
+                "stop:performance",
+                "stop:network",
+                "stop:audio",
+                "stop:localization",
+                "stop:save",
+                "stop:config",
+                "stop:resource",
+                "stop:platform",
+                "stop:telemetry",
+            }));
+        }
+
+        [Test]
+        public void CompositionRoot关闭边界失败后仍应释放全部服务并进入Shutdown()
+        {
+            var events = new List<string>();
+            var hotUpdate = new RecordingHotUpdateRuntime(events, failOnShutdown: true);
+            var root = CreateRoot(events, null, hotUpdate);
+            Assert.That(
+                root.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult().Succeeded,
+                Is.True);
+
+            FrameworkOperationException failure = Assert.ThrowsAsync<FrameworkOperationException>(
+                async () => await root.ShutdownAsync(
+                    CancellationToken.None,
+                    _ =>
+                    {
+                        events.Add("stop:presentation");
+                        throw new InvalidOperationException("模拟表现层关闭失败。");
+                    }));
+
+            Assert.That(failure.Operation, Is.EqualTo("Bootstrap.Shutdown"));
+            Assert.That(failure.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(
+                failure.InnerException.Message,
+                Is.EqualTo("模拟热更新关闭失败。"));
+            Assert.That(root.State, Is.EqualTo(BootstrapLifecycleState.Shutdown));
+            Assert.That(events, Does.Contain("stop:hotupdate"));
+            Assert.That(events, Does.Contain("stop:presentation"));
+            Assert.That(
+                events.IndexOf("stop:hotupdate"),
+                Is.LessThan(events.IndexOf("stop:presentation")));
+            Assert.That(
+                events.IndexOf("stop:presentation"),
+                Is.LessThan(events.IndexOf("stop:performance")));
+            Assert.That(events.GetRange(events.Count - 9, 9), Is.EqualTo(new[]
+            {
                 "stop:performance",
                 "stop:network",
                 "stop:audio",
@@ -316,7 +480,44 @@ namespace TGF.Game.Tests.EditMode.Stage2
             }
         }
 
-        private static BootstrapCompositionRoot CreateRoot(List<string> events, string failingService)
+        private static async UniTask<T> AwaitWithTestTimeoutAsync<T>(
+            UniTask<T> operation,
+            string operationName)
+        {
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                try
+                {
+                    return await operation.AttachExternalCancellation(timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    throw new AssertionException($"测试异步操作超时：{operationName}。");
+                }
+            }
+        }
+
+        private static async UniTask AwaitWithTestTimeoutAsync(
+            UniTask operation,
+            string operationName)
+        {
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                try
+                {
+                    await operation.AttachExternalCancellation(timeout.Token);
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    throw new AssertionException($"测试异步操作超时：{operationName}。");
+                }
+            }
+        }
+
+        private static BootstrapCompositionRoot CreateRoot(
+            List<string> events,
+            string failingService,
+            IHotUpdateRuntime hotUpdate = null)
         {
             var log = new RecordingLogService();
             var telemetry = new ServiceDouble("telemetry", events, failingService);
@@ -340,7 +541,8 @@ namespace TGF.Game.Tests.EditMode.Stage2
                 localization,
                 audio,
                 performance,
-                telemetry);
+                telemetry,
+                hotUpdate);
         }
 
         private sealed class TestAsset : ScriptableObject
@@ -553,6 +755,55 @@ namespace TGF.Game.Tests.EditMode.Stage2
 
             public void Reset()
             {
+            }
+        }
+
+        private sealed class RecordingHotUpdateRuntime : IHotUpdateRuntime
+        {
+            private readonly List<string> events;
+            private readonly bool failOnShutdown;
+
+            public RecordingHotUpdateRuntime(
+                List<string> events,
+                bool failOnShutdown = false)
+            {
+                this.events = events;
+                this.failOnShutdown = failOnShutdown;
+            }
+
+            public bool IsInitialized { get; private set; }
+
+            public string LoadedCodeVersion => IsInitialized ? "test-v1" : string.Empty;
+
+            public IHotUpdateEntry Entry => null;
+
+            public UniTask InitializeAsync(IGameContext context, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                events.Add("start:hotupdate");
+                IsInitialized = true;
+                return UniTask.CompletedTask;
+            }
+
+            public void Tick(float deltaTime)
+            {
+            }
+
+            public void LateTick(float deltaTime)
+            {
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                events.Add("stop:hotupdate");
+                IsInitialized = false;
+                if (failOnShutdown)
+                {
+                    throw new InvalidOperationException("模拟热更新关闭失败。");
+                }
+
+                return UniTask.CompletedTask;
             }
         }
     }

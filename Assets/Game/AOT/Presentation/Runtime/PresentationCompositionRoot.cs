@@ -184,9 +184,20 @@ namespace TGF.Game.Presentation.Runtime
 
                 initialized = true;
             }
-            catch
+            catch (Exception initializationFailure)
             {
-                DisposeRuntime();
+                try
+                {
+                    DisposeRuntime();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    throw new AggregateException(
+                        "表现层初始化与回滚清理同时失败。",
+                        initializationFailure,
+                        cleanupFailure);
+                }
+
                 throw;
             }
         }
@@ -210,54 +221,100 @@ namespace TGF.Game.Presentation.Runtime
         private void DisposeRuntime()
         {
             initialized = false;
-            HotUpdateFacade?.Dispose();
-            HotUpdateFacade = null;
-            animationService?.Dispose();
-            animationService = null;
-            cameraService?.Dispose();
-            cameraService = null;
-            if (configuredInputModule != null)
-            {
-                configuredInputModule.actionsAsset = null;
-                configuredInputModule.move = null;
-                configuredInputModule.submit = null;
-                configuredInputModule.cancel = null;
-                configuredInputModule.point = null;
-                configuredInputModule.leftClick = null;
-                configuredInputModule.scrollWheel = null;
-                if (addedInputModule && createdEventSystem == null)
-                {
-                    DestroyOwnedObject(configuredInputModule);
-                }
-            }
+            var failures = new List<Exception>();
 
+            IHotUpdatePresentationFacade facade = HotUpdateFacade;
+            HotUpdateFacade = null;
+            RunCleanup(() => facade?.Dispose(), failures);
+
+            CharacterAnimationService animation = animationService;
+            animationService = null;
+            RunCleanup(() => animation?.Dispose(), failures);
+
+            CinemachineCameraService camera = cameraService;
+            cameraService = null;
+            RunCleanup(() => camera?.Dispose(), failures);
+
+            InputSystemUIInputModule inputModule = configuredInputModule;
+            bool destroyAddedInputModule = addedInputModule && createdEventSystem == null;
             configuredInputModule = null;
             addedInputModule = false;
-            rebindingService?.Dispose();
+            RunCleanup(
+                () => ResetInputModule(inputModule, destroyAddedInputModule),
+                failures);
+
+            InputRebindingService rebinding = rebindingService;
             rebindingService = null;
-            inputRouter?.Dispose();
+            RunCleanup(() => rebinding?.Dispose(), failures);
+
+            InputCommandRouter router = inputRouter;
             inputRouter = null;
-            UI?.Dispose();
+            RunCleanup(() => router?.Dispose(), failures);
+
+            IUIService ui = UI;
             UI = null;
-            tweenService?.Dispose();
+            RunCleanup(() => ui?.Dispose(), failures);
+
+            BuiltInPresentationTweenService tween = tweenService;
             tweenService = null;
+            RunCleanup(() => tween?.Dispose(), failures);
 
-            foreach (InputActionReference reference in uiActionReferences)
-            {
-                DestroyOwnedObject(reference);
-            }
-
+            InputActionReference[] references = uiActionReferences.ToArray();
             uiActionReferences.Clear();
-            if (createdEventSystem != null)
+            foreach (InputActionReference reference in references)
             {
-                DestroyOwnedObject(createdEventSystem);
-                createdEventSystem = null;
+                RunCleanup(() => DestroyOwnedObject(reference), failures);
             }
 
-            if (uiRoot != null)
+            GameObject eventSystem = createdEventSystem;
+            createdEventSystem = null;
+            RunCleanup(() => DestroyOwnedObject(eventSystem), failures);
+
+            UiRoot root = uiRoot;
+            uiRoot = null;
+            RunCleanup(
+                () => DestroyOwnedObject(root != null ? root.gameObject : null),
+                failures);
+
+            if (failures.Count > 0)
             {
-                DestroyOwnedObject(uiRoot.gameObject);
-                uiRoot = null;
+                throw new AggregateException(
+                    "表现层关闭期间发生错误，已继续执行全部清理。",
+                    failures);
+            }
+        }
+
+        private static void ResetInputModule(
+            InputSystemUIInputModule module,
+            bool destroyModule)
+        {
+            if (module == null)
+            {
+                return;
+            }
+
+            module.actionsAsset = null;
+            module.move = null;
+            module.submit = null;
+            module.cancel = null;
+            module.point = null;
+            module.leftClick = null;
+            module.scrollWheel = null;
+            if (destroyModule)
+            {
+                DestroyOwnedObject(module);
+            }
+        }
+
+        private static void RunCleanup(Action cleanup, ICollection<Exception> failures)
+        {
+            try
+            {
+                cleanup();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
             }
         }
 

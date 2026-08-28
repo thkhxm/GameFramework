@@ -81,8 +81,38 @@ function Assert-SmokeIdentitySequence {
         [string]$LogPath
     )
 
-    if ($LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
-        throw "WebGL Player 记录了明确冒烟失败标记，请检查：$LogPath。"
+    if ($LogText.Contains('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]', [StringComparison]::Ordinal) -or
+        $LogText.Contains('[FRAMEWORK_SMOKE_FAILED]', [StringComparison]::Ordinal)) {
+        throw "WebGL Player 记录了启动或冒烟失败标记，请检查：$LogPath。"
+    }
+
+    foreach ($marker in @(
+            '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
+            '[FRAMEWORK_SMOKE_FULL_READY]',
+            '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
+        $markerCount = [regex]::Matches(
+            $LogText,
+            [regex]::Escape($marker),
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant).Count
+        if ($markerCount -ne 1) {
+            throw "WebGL Player 日志中的 $marker 必须恰好出现一次，实际为 $markerCount 次，请检查：$LogPath。"
+        }
+    }
+
+    $structuredFailurePattern =
+        '^(?:[\t ]*\[浏览器控制台:[^\]\r\n]+\][\t ]+)?[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)'
+    $structuredFailureMatch = [regex]::Match(
+        $LogText,
+        $structuredFailurePattern,
+        [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if ($structuredFailureMatch.Success) {
+        $lineNumber = 1 + [regex]::Matches(
+            $LogText.Substring(0, $structuredFailureMatch.Index),
+            "`n").Count
+        $failureMessage =
+            "WebGL 浏览器日志第 $lineNumber 行包含 TGF 结构化 Error/Fatal/Critical 事件，请检查：$LogPath。"
+        throw $failureMessage
     }
 
     $identityTokens = @(
@@ -96,6 +126,7 @@ function Assert-SmokeIdentitySequence {
     $identityIndex = -1
     $messagePackAotIndex = -1
     $fullReadyIndex = -1
+    $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = $lines[$index]
         if ($identityIndex -lt 0 -and $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
@@ -121,6 +152,11 @@ function Assert-SmokeIdentitySequence {
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
         }
+
+        if ($shutdownReadyIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+            $shutdownReadyIndex = $index
+        }
     }
 
     if ($identityIndex -lt 0) {
@@ -133,6 +169,9 @@ function Assert-SmokeIdentitySequence {
 
     if ($fullReadyIndex -le $messagePackAotIndex) {
         throw "WebGL 完整就绪标记没有出现在 MessagePack IL2CPP AOT 就绪之后，请检查：$LogPath。"
+    }
+    if ($shutdownReadyIndex -le $fullReadyIndex) {
+        throw "WebGL 安全关闭标记没有出现在完整就绪之后，请检查：$LogPath。"
     }
 }
 
@@ -332,13 +371,14 @@ try {
         throw "WebGL 浏览器冒烟失败，退出码为 $browserExitCode，请检查：$browserLogPath。"
     }
 
-    if ($browserText -match '\[FRAMEWORK_SMOKE_FAILED\]') {
-        throw "浏览器命令退出成功但日志包含明确冒烟失败标记，请检查：$browserLogPath。"
+    if ($browserText -match '\[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED\]|\[FRAMEWORK_SMOKE_FAILED\]') {
+        throw "浏览器命令退出成功但日志包含启动或冒烟失败标记，请检查：$browserLogPath。"
     }
 
     if ($browserText -notmatch '\[FRAMEWORK_SMOKE_FULL_READY\]' -or
+        $browserText -notmatch '\[FRAMEWORK_SMOKE_SHUTDOWN_READY\]' -or
         $browserText -notmatch '\[FRAMEWORK_WEBGL_PLAYER_SMOKE_READY\]') {
-        throw "浏览器命令退出成功但缺少完整就绪标记，请检查：$browserLogPath。"
+        throw "浏览器命令退出成功但缺少完整就绪、安全关闭或浏览器成功标记，请检查：$browserLogPath。"
     }
 
     Assert-SmokeIdentitySequence `

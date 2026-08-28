@@ -14,6 +14,9 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')]
     [string]$PackageVersion = 'ci-local',
 
+    [ValidateRange(0, 99)]
+    [int]$RequiredNodeMajor = 0,
+
     [switch]$RunNuGetCleanRestore,
 
     [switch]$RunNetworkIntegration,
@@ -517,9 +520,27 @@ function Assert-ReleaseAndroidDeviceEvidence {
         throw "Android 正式设备日志包含明确冒烟失败标记：$smokeLogPath。"
     }
 
+    $structuredFailurePatterns = @(
+        '^[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)',
+        '^[\t ]*\d{2}-\d{2}[\t ]+\d{2}:\d{2}:\d{2}\.\d{3,6}[\t ]+\d+[\t ]+\d+[\t ]+[VDIWEFS][\t ]+Unity[\t ]*:[\t ]*\[TGF\][\t ]+severity=(?:Error|Fatal|Critical)(?=[\t \r\n]|$)')
+    foreach ($structuredFailurePattern in $structuredFailurePatterns) {
+        $structuredFailureMatch = [regex]::Match(
+            $smokeText,
+            $structuredFailurePattern,
+            [System.Text.RegularExpressions.RegexOptions]::Multiline -bor
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if ($structuredFailureMatch.Success) {
+            $structuredFailureLine = 1 + [regex]::Matches(
+                $smokeText.Substring(0, $structuredFailureMatch.Index),
+                "`n").Count
+            throw "Android 正式设备日志第 $structuredFailureLine 行包含 TGF 结构化 Error/Fatal/Critical 事件：$smokeLogPath。"
+        }
+    }
+
     $identityIndex = -1
     $messagePackAotIndex = -1
     $fullReadyIndex = -1
+    $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $smokeLines.Count; $index++) {
         $line = $smokeLines[$index]
         if ($identityIndex -lt 0 -and $line.Contains('[TGF]', [StringComparison]::Ordinal)) {
@@ -542,11 +563,16 @@ function Assert-ReleaseAndroidDeviceEvidence {
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
         }
+        if ($shutdownReadyIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_SMOKE_SHUTDOWN_READY]', [StringComparison]::Ordinal)) {
+            $shutdownReadyIndex = $index
+        }
     }
     if ($identityIndex -lt 0 -or
         $messagePackAotIndex -le $identityIndex -or
-        $fullReadyIndex -le $messagePackAotIndex) {
-        throw "Android 正式设备日志未按顺序携带本轮 BuildManifest 身份、MessagePack IL2CPP AOT 与完整启动标记：$smokeLogPath。"
+        $fullReadyIndex -le $messagePackAotIndex -or
+        $shutdownReadyIndex -le $fullReadyIndex) {
+        throw "Android 正式设备日志未按顺序携带本轮 BuildManifest 身份、MessagePack IL2CPP AOT、完整启动与安全关闭标记：$smokeLogPath。"
     }
 
     $buildAabPath = Join-Path $script:resolvedProject 'Builds\Release\Android\TGFFramework.aab'
@@ -1978,6 +2004,92 @@ if ($ArchiveExistingBuild) {
     return
 }
 
+$workflowGateVerificationNonce = [Guid]::NewGuid().ToString('N')
+$workflowGateContractProcess = [System.Diagnostics.Process]::new()
+$workflowGateContractProcess.StartInfo = [System.Diagnostics.ProcessStartInfo]::new()
+$workflowGateContractProcess.StartInfo.FileName = `
+    [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+$workflowGateContractProcess.StartInfo.UseShellExecute = $false
+$workflowGateContractProcess.StartInfo.CreateNoWindow = $true
+$workflowGateContractProcess.StartInfo.RedirectStandardOutput = $true
+$workflowGateContractProcess.StartInfo.RedirectStandardError = $true
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add('-NoProfile')
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add('-NonInteractive')
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add('-File')
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add(
+    (Join-Path $PSScriptRoot 'Test-FrameworkWorkflowGate.ps1'))
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add('-VerificationNonce')
+[void]$workflowGateContractProcess.StartInfo.ArgumentList.Add($workflowGateVerificationNonce)
+
+$workflowGateContractOutput = @()
+$workflowGateContractStandardError = ''
+$workflowGateContractExitCode = -1
+try {
+    if (-not $workflowGateContractProcess.Start()) {
+        throw '无法启动工作流门禁动态契约进程。'
+    }
+
+    $workflowGateContractOutputTask = $workflowGateContractProcess.StandardOutput.ReadToEndAsync()
+    $workflowGateContractErrorTask = $workflowGateContractProcess.StandardError.ReadToEndAsync()
+    if (-not $workflowGateContractProcess.WaitForExit(180000)) {
+        try {
+            $workflowGateContractProcess.Kill($true)
+        }
+        catch {
+            Write-Warning "终止工作流门禁动态契约进程树失败：$($_.Exception.Message)"
+        }
+        [void]$workflowGateContractProcess.WaitForExit(5000)
+        throw '工作流门禁动态契约在 180 秒内未完成，已尝试终止其进程树。'
+    }
+
+    $workflowGateContractProcess.WaitForExit()
+    $workflowGateContractStandardOutput = `
+        $workflowGateContractOutputTask.GetAwaiter().GetResult()
+    $workflowGateContractStandardError = `
+        $workflowGateContractErrorTask.GetAwaiter().GetResult()
+    $workflowGateContractOutput = @(
+        $workflowGateContractStandardOutput -split '\r?\n' |
+            Where-Object { $_ -cne '' })
+    $workflowGateContractExitCode = $workflowGateContractProcess.ExitCode
+}
+finally {
+    $workflowGateContractProcess.Dispose()
+}
+$expectedWorkflowGateContractOutput = @(
+    "[FRAMEWORK_WORKFLOW_GATE_ASSERT_CASES_READY] nonce=$workflowGateVerificationNonce cases=16",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=windows-development result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=windows-release result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=android-development result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=android-release-partial result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=android-release-final result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=webgl result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=ios result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=nonzero result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=missing result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=duplicate result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=wrong-profile result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=lower-case result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=source-mismatch result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=git-environment-redirect result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CONTRACT_READY] nonce=$workflowGateVerificationNonce")
+$workflowGateContractMatches = $workflowGateContractOutput.Count -eq
+    $expectedWorkflowGateContractOutput.Count
+if ($workflowGateContractMatches) {
+    for ($index = 0; $index -lt $expectedWorkflowGateContractOutput.Count; $index++) {
+        if ([string]$workflowGateContractOutput[$index] -cne
+            [string]$expectedWorkflowGateContractOutput[$index]) {
+            $workflowGateContractMatches = $false
+            break
+        }
+    }
+}
+if ($workflowGateContractExitCode -ne 0 -or -not $workflowGateContractMatches) {
+    throw (
+        "工作流门禁动态契约失败，退出码：$workflowGateContractExitCode。" +
+        "标准错误：$workflowGateContractStandardError")
+}
+$workflowGateContractOutput | Write-Output
+
 $transactionTestOutput = @(& pwsh -NoProfile `
     -File (Join-Path $PSScriptRoot 'Test-FrameworkTrackedFileTransaction.ps1'))
 if ($LASTEXITCODE -ne 0 -or
@@ -1999,6 +2111,13 @@ Push-Location $script:resolvedProject
 try {
     Invoke-Checked -Description '包锁定与官方版本门禁' -Action {
         & pwsh -NoProfile -File 'Tools\Validation\Test-PackageLock.ps1'
+    }
+
+    Invoke-Checked -Description '四平台 Player 冒烟动态正负契约' -Action {
+        & ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
+            -NoProfile `
+            -File 'Tools\Build\Test-PlayerSmokeContracts.ps1' `
+            -RequiredNodeMajor $RequiredNodeMajor
     }
 
     $nugetArguments = @(
