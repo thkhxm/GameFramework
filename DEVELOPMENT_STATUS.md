@@ -1,6 +1,6 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T19:35:43+08:00
+更新时间：2026-08-28T19:46:58+08:00
 任务结果：**Stage 9 Windows 发布链证据闭环执行中；A1 已冻结，尚未完成**
 
 ## 1. 当前任务与单一目标
@@ -15,7 +15,7 @@
 
 | 编号 | 状态 | 验收项与证据边界 |
 | --- | --- | --- |
-| `AC-1` | 待验证 | 从项目清单、锁文件和官方来源核对 Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；不得调用本机不安全的 Git LFS `3.6.0`，改用仓库外、任务级便携 Git LFS `3.7.1`，先核对官方 Windows amd64 ZIP SHA-256 `8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`，再按仓库锁定入口完成 LFS、NuGet 和本地 libil2cpp 环境恢复。 |
+| `AC-1` | 已验证 | 已从项目清单、锁文件和官方来源核对 Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；未调用本机不安全的 Git LFS `3.6.0`，仓库外便携 Git LFS `3.7.1` 的官方 ZIP 哈希、123/123 对象水合与 fsck 已通过，NuGet 精确恢复和 HybridCLR 本地 libil2cpp Installer 均一次通过。 |
 | `AC-2` | 待验证 | Windows 目标的既有生成器、Build Profile、HybridCLR Generate All、六包 YooAsset SBP、发布相容校验和受跟踪文件恢复具有确定性；两份 `BuildManifest.json` 字节一致并绑定同一 Profile、版本、构建号和源码提交。 |
 | `AC-3` | 待验证 | `development-windows` 真实 IL2CPP Player 构建成功；BuildReport、实际 Windows64 平台、输出路径、内嵌清单、源码提交和 Player SHA-256 一致；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，且缺少 TGF 端点时只进入明确的未配置分支。 |
 | `AC-4` | 待验证 | 在不重建同一演示 Player 的前提下完成 v1/v2 代码切换以及配置/普通资源切换；Player 摘要保持一致，资源版本与请求证据可复核；既有回滚正负门禁通过。Mock 或本地夹具只证明相应局部合同，不冒充真实生产服务。 |
@@ -100,6 +100,16 @@
 - YooAsset：[2.3.19 发布页](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19)与[包清单](https://github.com/tuyoogame/YooAsset/blob/2.3.19/Assets/YooAsset/package.json)；SBP：[Unity 6000.5 官方包页](https://docs.unity3d.com/6000.5/Documentation/Manual/com.unity.scriptablebuildpipeline.html)。
 - NuGetForUnity：[v4.5.0 发布页](https://github.com/GlitchEnzo/NuGetForUnity/releases/tag/v4.5.0)与[首次检出恢复说明](https://github.com/GlitchEnzo/NuGetForUnity/blob/v4.5.0/README.md#restoring-packages-after-a-fresh-checkout)。
 - MessagePack：[v3.1.7 发布页](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v3.1.7)、[Unity 支持说明](https://github.com/MessagePack-CSharp/MessagePack-CSharp/blob/v3.1.7/README.md#unity-support)与[AOT 说明](https://github.com/MessagePack-CSharp/MessagePack-CSharp/blob/v3.1.7/README.md#aot-code-generation)。
+- .NET：[SDK 10.0.400 官方下载页](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)与[运行时 Major roll-forward 说明](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet#options-for-running-an-application)。
+
+### AC-1 执行证据
+
+- 仓库外官方 ZIP：`C:\Users\Administrator\AppData\Local\CodexTaskTools\Framework-Stage9-A1\git-lfs-3.7.1\git-lfs-windows-amd64-v3.7.1.zip`，实测 SHA-256 `8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`；解压二进制自报 `git-lfs/3.7.1 (GitHub; windows amd64; go 1.25.1; git b84b3384)`，未全局安装或配置。
+- 当前 checkout 无 `origin`，但共享本地 LFS 对象库 `fsck --dry-run --objects HEAD` 通过；使用便携二进制对 `ls-files` 返回的 123 个精确路径执行 `checkout` 后，`HYDRATED_COUNT=123`、`NOT_HYDRATED_COUNT=0`，总写入约 33 MB。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf` 未进入水合路径；前后均为 350200 字节，raw blob、HEAD 与 index 仍为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。
+- .NET SDK `10.0.400` 下执行 `Tools/Validation/Test-NuGetCleanRestore.ps1 -RestoreOnly` 一次通过并输出 `[NUGET_CLEAN_RESTORE_READY]`；`Assets/Packages` 精确包含 Google.Protobuf `3.36.0`、MessagePack/Annotations/Analyzer `3.1.7` 与 Microsoft.NET.StringTools `17.11.4`。
+- Unity CLI `1.0.0-beta.5` 使用项目 `6000.5.10f1` 调用既有 `Stage0DependencyInstaller.InstallHybridClr` 一次通过，日志 `Logs/Stage9/Environment/hybridclr-install.log` 含“HybridCLR 工具链安装完成，版本 8.14.1”；`HybridCLRData/LocalIl2CppData-WindowsEditor` 的本地 `libil2cpp/hybridclr` 文件存在。
+- 首次 Unity 导入日志同时记录 4 个工作字节与 HEAD 完全一致的 TextMesh Pro ShaderGraph JSON 导入异常；它们不是本轮水合或 Installer 改写，须由 `AC-2`/`AC-3` 的真实 Stage 9 生成与构建判断影响，不把 Installer 成功冒充构建通过。Unity 自动产生的 `UniversalRenderPipelineGlobalSettings.asset` 序列化漂移已按原始 13 项列表恢复，工作树重新干净。
 
 ## 8. 上一里程碑不可变结论
 
@@ -110,11 +120,11 @@
 ## 9. 治理账本
 
 - A0 冻结时间：2026-08-28T19:26:52+08:00。
-- 累计活跃执行：约 20 分钟；下一检查点为累计 90 分钟。
+- 累计活跃执行：约 30 分钟；下一检查点为累计 90 分钟。
 - 上下文压缩：1/2；已冻结新增顶层子目标并开始准备精简交接，不改变当前 Stage 9 Windows 单一目标。
 - 直接子代理：3/3，均为只读官方版本核验且已收口：
   - `verify_lfs`：Git LFS `3.6.0` 官方来源与安全水合边界。
   - `verify_nuget`：NuGetForUnity `4.5.0`、MessagePack `3.1.7` 与清洁恢复入口。
   - `verify_unity_hybrid`：Unity、Unity CLI、HybridCLR `8.14.1`、YooAsset `2.3.19`。
-- 当前无 Git LFS 水合、NuGet 恢复、Unity Editor、Player、构建、测试或安装命令由本任务启动；本机 Git LFS `3.6.0` 从未调用。
-- 唯一下一动作：下载并核验仓库外便携 Git LFS `3.7.1`，只用其绝对路径安全水合除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf` 外的真正 LFS 指针，并复核字体与 Git 状态。
+- 已完成 AC-1 的 LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装；尚未执行 HybridCLR Generate All、YooAsset SBP、Stage 9 测试、Player 构建、启动冒烟或归档。
+- 唯一下一动作：执行 `AC-2` 所需的 Stage 9 静态/回滚受影响测试与 Windows 确定性生成入口，保留首次 ShaderGraph 导入异常作为真实构建判定输入；不得触发 Stage 7。
