@@ -9,11 +9,17 @@ Set-StrictMode -Version Latest
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
 $ciScript = Join-Path $resolvedProject 'Tools\CI\Invoke-FrameworkCI.ps1'
 $pathContractScript = Join-Path $resolvedProject 'Tools\CI\FrameworkPathContracts.ps1'
+$developmentRollbackScript = Join-Path `
+    $resolvedProject `
+    'Tools\Build\Test-DevelopmentWindowsArchiveRollback.ps1'
 if (-not (Test-Path -LiteralPath $ciScript -PathType Leaf)) {
     throw "发布归档契约缺少 CI 脚本：$ciScript。"
 }
 if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
     throw "发布归档契约缺少跨平台路径实现：$pathContractScript。"
+}
+if (-not (Test-Path -LiteralPath $developmentRollbackScript -PathType Leaf)) {
+    throw "Development Windows 归档契约缺少隔离回滚验证脚本：$developmentRollbackScript。"
 }
 . $pathContractScript
 
@@ -25,6 +31,58 @@ $parseErrors = $null
     [ref]$parseErrors) | Out-Null
 if (@($parseErrors).Count -ne 0) {
     throw "CI 脚本语法解析失败：$(@($parseErrors | ForEach-Object Message) -join '；')"
+}
+
+$rollbackTokens = $null
+$rollbackParseErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile(
+    $developmentRollbackScript,
+    [ref]$rollbackTokens,
+    [ref]$rollbackParseErrors) | Out-Null
+if (@($rollbackParseErrors).Count -ne 0) {
+    throw "Development Windows 归档回滚脚本语法解析失败：$(@($rollbackParseErrors | ForEach-Object Message) -join '；')"
+}
+
+$rollbackSource = Get-Content `
+    -LiteralPath $developmentRollbackScript `
+    -Raw `
+    -Encoding UTF8
+foreach ($requiredToken in @(
+        'archive-manifest.json',
+        "'development-windows'",
+        "'Windows'",
+        'Player\TGFFramework.exe',
+        'Invoke-WindowsPlayerSmoke.ps1',
+        '[IO.Compression.ZipFile]::OpenRead',
+        'Get-SafeRelativePath',
+        'sourceRevision',
+        'packageVersion',
+        'buildNumber',
+        "'buildProfile'",
+        'builtinCatalogCount',
+        'status --porcelain --untracked-files=no',
+        '[FRAMEWORK_WINDOWS_PLAYER_SMOKE_READY]',
+        '[FRAMEWORK_DEVELOPMENT_ARCHIVE_ROLLBACK_READY]')) {
+    if (-not $rollbackSource.Contains($requiredToken)) {
+        throw "Development Windows 归档回滚脚本缺少严格合同：$requiredToken。"
+    }
+}
+if ($rollbackSource.Contains('ExtractToDirectory')) {
+    throw 'Development Windows 归档回滚不得使用无法逐条执行路径边界检查的 ExtractToDirectory。'
+}
+$rollbackManifestIndex = $rollbackSource.IndexOf(
+    'archive-manifest.json',
+    [StringComparison]::Ordinal)
+$rollbackSmokeIndex = $rollbackSource.LastIndexOf(
+    '[FRAMEWORK_WINDOWS_PLAYER_SMOKE_READY]',
+    [StringComparison]::Ordinal)
+$rollbackReadyIndex = $rollbackSource.LastIndexOf(
+    '[FRAMEWORK_DEVELOPMENT_ARCHIVE_ROLLBACK_READY]',
+    [StringComparison]::Ordinal)
+if ($rollbackManifestIndex -lt 0 -or
+    $rollbackSmokeIndex -le $rollbackManifestIndex -or
+    $rollbackReadyIndex -le $rollbackSmokeIndex) {
+    throw 'Development Windows 归档回滚必须先验证清单闭包，再验证解包 Player 冒烟，最后输出严格成功标记。'
 }
 
 $source = Get-Content -LiteralPath $ciScript -Raw -Encoding UTF8
@@ -113,6 +171,71 @@ finally {
             -FullPath $temporaryRoot `
             -Description '路径契约临时目录清理边界')
     Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
+}
+
+$fixtureBuildNumber = 'rollback-path-' + [Guid]::NewGuid().ToString('N')
+$fixtureArchiveDirectory = Join-Path `
+    $resolvedProject `
+    "Artifacts\Archives\$fixtureBuildNumber"
+$fixtureArchivePath = Join-Path $fixtureArchiveDirectory 'development-windows.zip'
+$fixtureValidationDirectory = Join-Path `
+    $resolvedProject `
+    "Artifacts\ArchiveValidation\$fixtureBuildNumber"
+foreach ($fixturePath in @($fixtureArchiveDirectory, $fixtureValidationDirectory)) {
+    if (Test-Path -LiteralPath $fixturePath) {
+        throw "归档回滚路径负例目录已存在：$fixturePath。"
+    }
+}
+New-Item -ItemType Directory -Path $fixtureArchiveDirectory -Force | Out-Null
+try {
+    $fixtureArchive = [IO.Compression.ZipFile]::Open(
+        $fixtureArchivePath,
+        [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $escapeEntry = $fixtureArchive.CreateEntry('../escape.txt')
+        $escapeWriter = [IO.StreamWriter]::new(
+            $escapeEntry.Open(),
+            [Text.UTF8Encoding]::new($false))
+        try {
+            $escapeWriter.Write('路径越界负例')
+        }
+        finally {
+            $escapeWriter.Dispose()
+        }
+    }
+    finally {
+        $fixtureArchive.Dispose()
+    }
+
+    $headRevision = (& git -C $resolvedProject rev-parse HEAD).Trim().ToLowerInvariant()
+    $negativeOutput = @(& pwsh -NoProfile `
+            -File $developmentRollbackScript `
+            -ProjectPath $resolvedProject `
+            -ArchivePath $fixtureArchivePath `
+            -BuildNumber $fixtureBuildNumber `
+            -PackageVersion 'rollback-path-fixture' `
+            -SourceRevision $headRevision 2>&1 |
+        ForEach-Object { $_.ToString() })
+    $negativeExitCode = $LASTEXITCODE
+    if ($negativeExitCode -eq 0 -or
+        ($negativeOutput -join [Environment]::NewLine) -notmatch
+            'ZIP 条目路径\s+包含空段、当前目录或父目录') {
+        throw (
+            'Development Windows 归档回滚没有按预期拒绝 ZIP 父目录越界条目；' +
+            "退出码 $negativeExitCode；输出：" +
+            ($negativeOutput -join [Environment]::NewLine))
+    }
+}
+finally {
+    foreach ($fixturePath in @($fixtureArchiveDirectory, $fixtureValidationDirectory)) {
+        if (Test-Path -LiteralPath $fixturePath) {
+            [void](Get-SafeRelativePath `
+                    -RootPath $resolvedProject `
+                    -FullPath $fixturePath `
+                    -Description '归档回滚路径负例清理边界')
+            Remove-Item -LiteralPath $fixturePath -Recurse -Force
+        }
+    }
 }
 
 Write-Output '[FRAMEWORK_RELEASE_ARCHIVE_CONTRACT_READY] 六包 SBP/Builtin Catalog 与归档清单闭包契约通过。'
