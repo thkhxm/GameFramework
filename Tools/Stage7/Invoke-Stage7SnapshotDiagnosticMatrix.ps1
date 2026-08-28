@@ -95,7 +95,7 @@ function Read-DiagnosticResult {
         [Parameter(Mandatory = $true)][string]$Directory,
         [Parameter(Mandatory = $true)][int]$ExpectedSequence,
         [Parameter(Mandatory = $true)][bool]$ProcessCompleted,
-        [Parameter(Mandatory = $true)][string]$FailureMessage
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$FailureMessage
     )
 
     $progressPath = Join-Path $Directory 'snapshot-progress.json'

@@ -323,6 +323,7 @@ foreach ($token in @(
     "[string]`$buildReport.actualPlatform -cne 'StandaloneWindows64'",
     "@('Development', 'Il2CPP', 'ConnectWithProfiler')",
     '[ValidateRange(3, 5)]',
+    '[AllowEmptyString()][string]$FailureMessage',
     '-ExpectedCaptureMode $mode',
     'attemptsPerMode = $AttemptsPerMode',
     "'inconsistent'",
