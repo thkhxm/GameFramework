@@ -43,6 +43,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'Stage7WindowsPlayerCaptureProcess.ps1')
+. (Join-Path $PSScriptRoot 'Stage7ResourceState.ps1')
 
 function Require-Path {
     param(
@@ -183,6 +184,8 @@ function Assert-EmbeddedBuildManifestIdentity {
         [string]$manifest.manifestSha256 -cne $ExpectedManifestSha256) {
         throw 'Windows Player 内嵌 BuildManifest 与构建报告或当前源码身份不一致。'
     }
+
+    return $manifest
 }
 
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
@@ -211,12 +214,15 @@ $buildReportIdentity = Assert-BuildReportIdentity `
     -ExpectedProfile $BuildProfile `
     -ExpectedPlayer $resolvedPlayer `
     -ExpectedSourceRevision $sourceRevision
-Assert-EmbeddedBuildManifestIdentity `
+$embeddedManifest = Assert-EmbeddedBuildManifestIdentity `
     -ExpectedPlayer $resolvedPlayer `
     -ExpectedProfile $BuildProfile `
     -ExpectedSourceRevision $sourceRevision `
     -ExpectedBuildNumber $buildReportIdentity.BuildNumber `
     -ExpectedManifestSha256 $buildReportIdentity.BuildManifestSha256
+if ([string]::IsNullOrWhiteSpace([string]$embeddedManifest.resourceVersion)) {
+    throw 'Windows Player 内嵌 BuildManifest 缺少 resourceVersion。'
+}
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $timestamp = [DateTimeOffset]::UtcNow.ToString('yyyyMMddTHHmmssZ', [Globalization.CultureInfo]::InvariantCulture)
@@ -248,6 +254,10 @@ $stdoutLog = Join-Path $resolvedOutput 'player.stdout.log'
 $stderrLog = Join-Path $resolvedOutput 'player.stderr.log'
 $snapshotProgress = Join-Path $resolvedOutput 'snapshot-progress.json'
 $snapshotTimeoutReport = Join-Path $resolvedOutput 'snapshot-timeout.json'
+$resourceStateRoot = Join-Path $resolvedOutput 'resource-state'
+New-Stage7HistoricalResourceLedgerFixture `
+    -StateRoot $resourceStateRoot `
+    -ExpectedBuiltInVersion ([string]$embeddedManifest.resourceVersion) | Out-Null
 $arguments = @(
     '-logFile', $playerLog,
     '-tgfStage7Capture',
@@ -256,7 +266,8 @@ $arguments = @(
     '-tgfStage7BuildProfile', $BuildProfile,
     '-tgfStage7BuildNumber', $buildReportIdentity.BuildNumber,
     '-tgfStage7BuildManifestSha256', $buildReportIdentity.BuildManifestSha256,
-    '-tgfStage7AutoconnectProfiler'
+    '-tgfStage7AutoconnectProfiler',
+    '-stage3StateRoot', $resourceStateRoot
 )
 Invoke-PlayerCapture `
     -ExecutablePath $resolvedPlayer `
@@ -267,6 +278,9 @@ Invoke-PlayerCapture `
     -SnapshotTimeoutReportPath $snapshotTimeoutReport `
     -Timeout $TimeoutSeconds `
     -SnapshotTimeout $SnapshotTimeoutSeconds
+Assert-Stage7OfflineResourceLedgerCanonical `
+    -StateRoot $resourceStateRoot `
+    -ExpectedBuiltInVersion ([string]$embeddedManifest.resourceVersion) | Out-Null
 
 $requiredFiles = @(
     'player.log',

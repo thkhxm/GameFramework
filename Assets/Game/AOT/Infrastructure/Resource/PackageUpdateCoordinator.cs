@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using TGF.Game.Contracts;
 
 namespace TGF.Game.Resource
 {
@@ -9,13 +10,8 @@ namespace TGF.Game.Resource
     {
         public PackageUpdateRequest(ResourcePackageId packageId, string version)
         {
-            if (string.IsNullOrWhiteSpace(version))
-            {
-                throw new ArgumentException("目标资源版本不能为空。", nameof(version));
-            }
-
             PackageId = packageId;
-            Version = version;
+            Version = ResourcePackageVersionContract.RequireSafe(version, nameof(version));
         }
 
         public ResourcePackageId PackageId { get; }

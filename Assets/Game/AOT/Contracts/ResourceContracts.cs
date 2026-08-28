@@ -4,6 +4,86 @@ using System.Collections.Generic;
 namespace TGF.Game.Contracts
 {
     /// <summary>
+    /// YooAsset 包版本会参与清单文件名和缓存路径，必须是单一、可移植且无路径语义的安全段。
+    /// </summary>
+    public static class ResourcePackageVersionContract
+    {
+        public const int MaximumLength = 128;
+
+        public static string RequireSafe(string value, string parameterName = "version")
+        {
+            parameterName = string.IsNullOrWhiteSpace(parameterName)
+                ? "version"
+                : parameterName;
+            if (string.IsNullOrEmpty(value)
+                || value.Length > MaximumLength
+                || !IsAsciiAlphaNumeric(value[0])
+                || !IsAsciiAlphaNumeric(value[value.Length - 1]))
+            {
+                throw new ArgumentException(
+                    "资源包版本必须为 1 至 128 位，且首尾必须是 ASCII 字母或数字。",
+                    parameterName);
+            }
+
+            for (var index = 1; index < value.Length - 1; index++)
+            {
+                var character = value[index];
+                if (!IsAsciiAlphaNumeric(character)
+                    && character != '.'
+                    && character != '_'
+                    && character != '-')
+                {
+                    throw new ArgumentException(
+                        "资源包版本只能包含 ASCII 字母、数字、点、下划线和连字符，禁止路径与空白字符。",
+                        parameterName);
+                }
+            }
+
+            if (IsWindowsReservedDeviceName(value))
+            {
+                throw new ArgumentException(
+                    $"资源包版本不能使用 Windows 设备保留名：{value}。",
+                    parameterName);
+            }
+
+            return value;
+        }
+
+        public static string NormalizeOptional(string value, string parameterName = "version")
+        {
+            return string.IsNullOrEmpty(value)
+                ? string.Empty
+                : RequireSafe(value, parameterName);
+        }
+
+        private static bool IsAsciiAlphaNumeric(char value)
+        {
+            return (value >= '0' && value <= '9')
+                || (value >= 'A' && value <= 'Z')
+                || (value >= 'a' && value <= 'z');
+        }
+
+        private static bool IsWindowsReservedDeviceName(string value)
+        {
+            var dotIndex = value.IndexOf('.');
+            var stem = dotIndex < 0 ? value : value.Substring(0, dotIndex);
+            if (string.Equals(stem, "CON", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(stem, "PRN", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(stem, "AUX", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(stem, "NUL", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return stem.Length == 4
+                && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase)
+                    || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+                && stem[3] >= '1'
+                && stem[3] <= '9';
+        }
+    }
+
+    /// <summary>
     /// 资源下载计划的稳定快照。
     /// </summary>
     public sealed class ResourceDownloadPlan
@@ -26,7 +106,9 @@ namespace TGF.Game.Contracts
             }
 
             PackageName = packageName ?? string.Empty;
-            Version = version ?? string.Empty;
+            Version = ResourcePackageVersionContract.NormalizeOptional(
+                version,
+                nameof(version));
             FileCount = fileCount;
             TotalBytes = totalBytes;
             Tags = NormalizeTags(tags);

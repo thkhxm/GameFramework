@@ -377,6 +377,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 "LocalizationPackage",
                 new[] { "locale.shared", "locale.en" });
             Assert.That(factoryPlan.PackageName, Is.EqualTo("LocalizationPackage"));
+            Assert.That(factoryPlan.Version, Is.Empty);
             Assert.That(factoryPlan.Tags, Is.EqualTo(new[] { "locale.en", "locale.shared" }));
             Assert.Throws<ArgumentException>(() => new ResourceDownloadPlan(
                 "LocalizationPackage",
@@ -386,6 +387,32 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 new[] { "locale.zh-CN;locale.en" }));
         }
 
+        [TestCase(".")]
+        [TestCase("..")]
+        [TestCase("../escape")]
+        [TestCase("..\\escape")]
+        [TestCase("version/child")]
+        [TestCase(" version ")]
+        [TestCase("version-")]
+        [TestCase("CON")]
+        [TestCase("con.txt")]
+        [TestCase("版本-v1")]
+        public void 运行时资源包版本契约应在调用YooAsset前拒绝路径和非可移植值(
+            string version)
+        {
+            Assert.Throws<ArgumentException>(() =>
+                ResourcePackageVersionContract.RequireSafe(version));
+            Assert.Throws<ArgumentException>(() =>
+                new PackageUpdateRequest(ResourcePackageId.Content, version));
+            Assert.Throws<ArgumentException>(() =>
+                new ResourceDownloadPlan("ContentPackage", version, 0, 0));
+            Assert.Throws<ArgumentException>(() =>
+                new YooAssetRuntimeSettings(
+                    ResourceRuntimeMode.Offline,
+                    new PackageVersionLedger(),
+                    builtInResourceVersion: version));
+        }
+
         [Test]
         public void 非编辑器资源设置必须绑定构建清单内置版本()
         {
@@ -393,11 +420,15 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 ResourceRuntimeMode.Offline,
                 new PackageVersionLedger()));
 
+            Assert.Throws<ArgumentException>(() => new YooAssetRuntimeSettings(
+                ResourceRuntimeMode.Offline,
+                new PackageVersionLedger(),
+                builtInResourceVersion: " framework-v1 "));
+
             var settings = new YooAssetRuntimeSettings(
                 ResourceRuntimeMode.Offline,
                 new PackageVersionLedger(),
-                builtInResourceVersion: " framework-v1 ");
-
+                builtInResourceVersion: "framework-v1");
             Assert.That(settings.BuiltInResourceVersion, Is.EqualTo("framework-v1"));
         }
 
@@ -410,12 +441,41 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 builtInResourceVersion: "framework-v1");
 
             Assert.That(
-                settings.ValidateRequestedBuiltInVersion(" framework-v1 "),
+                settings.ValidateRequestedBuiltInVersion("framework-v1"),
                 Is.EqualTo("framework-v1"));
+            Assert.Throws<InvalidDataException>(() =>
+                settings.ValidateRequestedBuiltInVersion(" framework-v1 "));
             Assert.Throws<InvalidDataException>(() =>
                 settings.ValidateRequestedBuiltInVersion("framework-v2"));
             Assert.Throws<InvalidDataException>(() =>
                 settings.ValidateRequestedBuiltInVersion(string.Empty));
+        }
+
+        [Test]
+        public void Offline代码加载失败即使账本存在历史版本也不得进入回滚()
+        {
+            var ledger = new PackageVersionLedger();
+            ledger.CommitStable(ResourcePackageId.Code, "remote-v1");
+            ledger.CommitStable(ResourcePackageId.Code, "remote-v2");
+            var before = CaptureLedgerSnapshot(ledger);
+            var settings = new YooAssetRuntimeSettings(
+                ResourceRuntimeMode.Offline,
+                ledger,
+                builtInResourceVersion: "builtin-v3");
+            var resources = new YooAssetResourceService(settings, new RecordingLogService());
+            var loader = new HotUpdateRuntimeLoader(
+                resources,
+                new RecordingLogService(),
+                new RecordingHybridClrRuntime());
+
+            var failure = Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                await loader.InitializeAsync(
+                    new MinimalGameContext(new RecordingLogService(), resources),
+                    CancellationToken.None));
+
+            Assert.That(resources.SupportsVersionSwitching, Is.False);
+            Assert.That(failure.Operation, Is.EqualTo("Resource.LoadAsset"));
+            Assert.That(CaptureLedgerSnapshot(ledger), Is.EqualTo(before));
         }
 
         [Test]
@@ -470,6 +530,50 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 Is.All.EqualTo("v1"));
         }
 
+        [TestCase(ResourceRuntimeMode.Offline, "")]
+        [TestCase(ResourceRuntimeMode.Host, "remote-v2")]
+        public void 内置基线提交应按运行模式清除或保留历史回滚指针并持久化(
+            ResourceRuntimeMode mode,
+            string expectedPreviousVersion)
+        {
+            var root = CreateTemporaryDirectory();
+            try
+            {
+                var ledgerPath = Path.Combine(root, "versions.json");
+                var ledger = new PackageVersionLedger(ledgerPath);
+                ledger.CommitAtomic(ResourcePackageCatalog.OrderedIds.ToDictionary(
+                    id => id,
+                    _ => "remote-v1"));
+                ledger.CommitAtomic(ResourcePackageCatalog.OrderedIds.ToDictionary(
+                    id => id,
+                    _ => "remote-v2"));
+                var settings = new YooAssetRuntimeSettings(
+                    mode,
+                    ledger,
+                    mode == ResourceRuntimeMode.Host
+                        ? "https://resource.example.invalid"
+                        : string.Empty,
+                    builtInResourceVersion: "builtin-v3");
+
+                settings.CommitBuiltInBaselinePackageVersions(
+                    ResourcePackageCatalog.OrderedIds.ToDictionary(
+                        id => id,
+                        _ => "builtin-v3"));
+
+                var reloaded = new PackageVersionLedger(ledgerPath).Snapshot();
+                Assert.That(
+                    reloaded.Select(record => record.currentVersion),
+                    Is.All.EqualTo("builtin-v3"));
+                Assert.That(
+                    reloaded.Select(record => record.previousStableVersion),
+                    Is.All.EqualTo(expectedPreviousVersion));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
         [Test]
         public void VersionLedgerPersistsCurrentAndPreviousStablePointers()
         {
@@ -518,6 +622,57 @@ namespace TGF.Game.Tests.EditMode.Stage3
                     }));
 
                 Assert.That(CaptureLedgerSnapshot(ledger), Is.EqualTo(before));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
+        [Test]
+        public void Offline权威替换落盘失败后内存快照保持不变()
+        {
+            var root = CreateTemporaryDirectory();
+            try
+            {
+                var path = Path.Combine(root, "ledger", "versions.json");
+                var ledger = new PackageVersionLedger(path);
+                ledger.CommitAtomic(ResourcePackageCatalog.OrderedIds.ToDictionary(
+                    id => id,
+                    _ => "remote-v1"));
+                var before = CaptureLedgerSnapshot(ledger);
+                BlockLedgerParentDirectory(path);
+
+                Assert.Throws<IOException>(() => ledger.ReplaceAuthoritative(
+                    ResourcePackageCatalog.OrderedIds.ToDictionary(
+                        id => id,
+                        _ => "builtin-v2")));
+                Assert.That(CaptureLedgerSnapshot(ledger), Is.EqualTo(before));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
+        [Test]
+        public void 版本账本加载应拒绝不安全清单版本且不创建部分状态()
+        {
+            var root = CreateTemporaryDirectory();
+            try
+            {
+                var path = Path.Combine(root, "versions.json");
+                var ledger = new PackageVersionLedger(path);
+                ledger.CommitAtomic(ResourcePackageCatalog.OrderedIds.ToDictionary(
+                    id => id,
+                    _ => "safe-v1"));
+                File.WriteAllText(
+                    path,
+                    File.ReadAllText(path, Encoding.UTF8)
+                        .Replace("safe-v1", "../escape"),
+                    new UTF8Encoding(false));
+
+                Assert.Throws<InvalidDataException>(() => new PackageVersionLedger(path));
             }
             finally
             {
@@ -1143,10 +1298,15 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 Is.EqualTo("locale.shared;locale.zh-CN"));
             Assert.That(
                 Stage3YooAssetBuildGate.GetBuildinCopyOption(ResourcePackageId.Localization),
-                Is.EqualTo(EBuildinFileCopyOption.OnlyCopyByTags));
+                Is.EqualTo(EBuildinFileCopyOption.ClearAndCopyByTags));
             Assert.That(
                 Stage3YooAssetBuildGate.GetBuildinCopyOption(ResourcePackageId.Code),
-                Is.EqualTo(EBuildinFileCopyOption.OnlyCopyAll));
+                Is.EqualTo(EBuildinFileCopyOption.ClearAndCopyAll));
+            Assert.That(
+                ResourcePackageCatalog.OrderedIds
+                    .Where(id => id != ResourcePackageId.Localization)
+                    .Select(Stage3YooAssetBuildGate.GetBuildinCopyOption),
+                Is.All.EqualTo(EBuildinFileCopyOption.ClearAndCopyAll));
         }
 
         [Test]

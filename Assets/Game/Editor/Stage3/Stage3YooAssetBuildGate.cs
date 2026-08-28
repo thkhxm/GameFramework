@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using TGF.Game.Resource;
+using TGF.Game.Editor.Build;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -38,6 +39,8 @@ namespace TGF.Game.Editor.Stage3
         public static IReadOnlyDictionary<ResourcePackageId, string> BuildAllEditorSimulate(
             string version)
         {
+            ValidateVersion(version);
+            PrepareAllPackageWriteBoundaries(version, EditorOutputRoot, false);
             Stage3YooAssetProjectGenerator.Generate();
             editorRoots.Clear();
             for (var index = 0; index < ResourcePackageCatalog.OrderedIds.Count; index++)
@@ -64,6 +67,8 @@ namespace TGF.Game.Editor.Stage3
 
         public static void BuildAllSbp(string version, bool includeSymbols)
         {
+            ValidateVersion(version);
+            PrepareAllPackageWriteBoundaries(version, SbpOutputRoot, true);
             Stage3HybridClrGate.ValidateInstallation();
             Stage3YooAssetProjectGenerator.Generate();
             Stage3CodePackageBuilder.Prepare(
@@ -96,6 +101,7 @@ namespace TGF.Game.Editor.Stage3
                     $"进入 PlayMode 前未构建 {ResourcePackageCatalog.GetPackageName(id)} 的 EditorSimulate 包，请先运行阶段三 EditMode 门禁。");
             }
 
+            PreparePackageWriteBoundary(id, DefaultPackageVersion, EditorOutputRoot, false);
             Stage3YooAssetProjectGenerator.Generate();
             var root = BuildEditorSimulatePackage(id, DefaultPackageVersion);
             editorRoots[id] = root;
@@ -106,6 +112,7 @@ namespace TGF.Game.Editor.Stage3
         public static string BuildEditorSimulatePackage(ResourcePackageId id, string version)
         {
             ValidateVersion(version);
+            PreparePackageWriteBoundary(id, version, EditorOutputRoot, false);
             if (id == ResourcePackageId.Code)
             {
                 Stage3CodePackageBuilder.Prepare(
@@ -140,6 +147,7 @@ namespace TGF.Game.Editor.Stage3
         public static string BuildSbpPackage(ResourcePackageId id, string version)
         {
             ValidateVersion(version);
+            PreparePackageWriteBoundary(id, version, SbpOutputRoot, true);
             Stage3ResourceIdGenerator.ValidateGeneratedSource();
             var packageName = ResourcePackageCatalog.GetPackageName(id);
             var uniqueBundleName = AssetBundleCollectorSettingData.Setting.UniqueBundleName;
@@ -165,6 +173,14 @@ namespace TGF.Game.Editor.Stage3
             };
             var result = new Unity65YooAssetSbpBuildPipeline().Run(parameters, false);
             EnsureBuildSucceeded(result, id, "SBP");
+            var packageOutput = FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
+                ResourcePackageCatalog.GetPackageName(id),
+                version,
+                result.OutputPackageDirectory);
+            FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosure(
+                id,
+                version,
+                packageOutput);
             return result.OutputPackageDirectory;
         }
 
@@ -184,20 +200,17 @@ namespace TGF.Game.Editor.Stage3
 
         public static EBuildinFileCopyOption GetBuildinCopyOption(ResourcePackageId id)
         {
-            if (id == ResourcePackageId.Bootstrap)
-            {
-                return EBuildinFileCopyOption.ClearAndCopyAll;
-            }
-
+            // YooAsset 的清空边界是当前包目录，而不是整个 yoo 根目录。
+            // 每包都必须先清空，避免旧清单仍可激活、但当前 BuildinCatalog 已不再登记其 bundle。
             return id == ResourcePackageId.Localization
-                ? EBuildinFileCopyOption.OnlyCopyByTags
-                : EBuildinFileCopyOption.OnlyCopyAll;
+                ? EBuildinFileCopyOption.ClearAndCopyByTags
+                : EBuildinFileCopyOption.ClearAndCopyAll;
         }
 
         public static string GetBuildinCopyTags(ResourcePackageId id)
         {
             return id == ResourcePackageId.Localization
-                ? "locale.shared;locale.zh-CN"
+                ? FrameworkReleaseCompatibilityValidator.LocalizationBuiltInCopyTags
                 : string.Empty;
         }
 
@@ -283,10 +296,37 @@ namespace TGF.Game.Editor.Stage3
 
         private static void ValidateVersion(string version)
         {
-            if (string.IsNullOrWhiteSpace(version))
+            FrameworkReleaseCompatibilityValidator.RequireSafePackageVersion(version);
+        }
+
+        private static void PrepareAllPackageWriteBoundaries(
+            string version,
+            string outputRoot,
+            bool prepareBuiltInRoot)
+        {
+            for (var index = 0; index < ResourcePackageCatalog.OrderedIds.Count; index++)
             {
-                throw new ArgumentException("YooAsset 包版本不能为空。", nameof(version));
+                PreparePackageWriteBoundary(
+                    ResourcePackageCatalog.OrderedIds[index],
+                    version,
+                    outputRoot,
+                    prepareBuiltInRoot);
             }
+        }
+
+        private static void PreparePackageWriteBoundary(
+            ResourcePackageId id,
+            string version,
+            string outputRoot,
+            bool prepareBuiltInRoot)
+        {
+            FrameworkReleaseCompatibilityValidator.PreparePackageBuildWriteBoundary(
+                id,
+                EditorUserBuildSettings.activeBuildTarget,
+                version,
+                ToAbsoluteProjectPath(outputRoot),
+                AssetBundleBuilderHelper.GetStreamingAssetsRoot(),
+                prepareBuiltInRoot);
         }
 
         private static string ToAbsoluteProjectPath(string relativePath)

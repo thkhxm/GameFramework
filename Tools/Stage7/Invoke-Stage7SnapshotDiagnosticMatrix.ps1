@@ -24,6 +24,7 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'Stage7WindowsPlayerCaptureProcess.ps1')
 . (Join-Path $PSScriptRoot 'Stage7Json.ps1')
+. (Join-Path $PSScriptRoot 'Stage7ResourceState.ps1')
 
 function Resolve-RequiredFile {
     param(
@@ -95,6 +96,7 @@ function Read-DiagnosticResult {
         [Parameter(Mandatory = $true)][string]$Directory,
         [Parameter(Mandatory = $true)][int]$ExpectedSequence,
         [Parameter(Mandatory = $true)][bool]$ProcessCompleted,
+        [Parameter(Mandatory = $true)][bool]$EvidenceValid,
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$FailureMessage
     )
 
@@ -260,6 +262,8 @@ function Read-DiagnosticResult {
         attempt = $Attempt
         completed = $ProcessCompleted
         timedOut = $timedOut
+        evidenceValid = $EvidenceValid
+        ledgerCanonical = $EvidenceValid
         expectedSequence = $ExpectedSequence
         observedSequence = if ($null -eq $progress) { 0 } else { [int]$progress.sequence }
         observedState = if ($null -eq $progress) { '' } else { [string]$progress.state }
@@ -369,7 +373,8 @@ if ([int]$buildReport.schemaVersion -ne 2 -or
 if ([string]$embeddedManifest.profileId -cne 'development-windows' -or
     [string]$embeddedManifest.sourceRevision -cne $sourceRevision -or
     [string]$embeddedManifest.buildNumber -cne $buildNumber -or
-    [string]$embeddedManifest.manifestSha256 -cne $manifestSha256) {
+    [string]$embeddedManifest.manifestSha256 -cne $manifestSha256 -or
+    [string]::IsNullOrWhiteSpace([string]$embeddedManifest.resourceVersion)) {
     throw '阶段7诊断 Player 内嵌 BuildManifest 与 BuildReport 或当前源码不一致。'
 }
 
@@ -419,6 +424,10 @@ for ($attempt = 1; $attempt -le $AttemptsPerMode; $attempt++) {
         else {
             @('memory-steady.snap', 'memory-peak.snap', 'memory-after-shutdown.snap')
         }
+        $resourceStateRoot = Join-Path $modeDirectory 'resource-state'
+        New-Stage7HistoricalResourceLedgerFixture `
+            -StateRoot $resourceStateRoot `
+            -ExpectedBuiltInVersion ([string]$embeddedManifest.resourceVersion) | Out-Null
         $arguments = @(
             '-logFile', (Join-Path $modeDirectory 'player.log'),
             '-tgfStage7Capture',
@@ -428,9 +437,11 @@ for ($attempt = 1; $attempt -le $AttemptsPerMode; $attempt++) {
             '-tgfStage7BuildNumber', $buildNumber,
             '-tgfStage7BuildManifestSha256', $manifestSha256,
             '-tgfStage7AutoconnectProfiler',
-            '-tgfStage7DiagnosticMode', $mode
+            '-tgfStage7DiagnosticMode', $mode,
+            '-stage3StateRoot', $resourceStateRoot
         )
         $completed = $false
+        $ledgerCanonical = $true
         $failure = ''
         try {
             Invoke-PlayerCapture `
@@ -450,12 +461,29 @@ for ($attempt = 1; $attempt -le $AttemptsPerMode; $attempt++) {
             $failure = $_.Exception.Message
         }
 
+        try {
+            Assert-Stage7OfflineResourceLedgerCanonical `
+                -StateRoot $resourceStateRoot `
+                -ExpectedBuiltInVersion ([string]$embeddedManifest.resourceVersion) | Out-Null
+        }
+        catch {
+            $ledgerCanonical = $false
+            $ledgerFailure = $_.Exception.Message
+            $failure = if ([string]::IsNullOrWhiteSpace($failure)) {
+                $ledgerFailure
+            }
+            else {
+                $failure + '；' + $ledgerFailure
+            }
+        }
+
         $results.Add((Read-DiagnosticResult `
                 -Mode $mode `
                 -Attempt $attempt `
                 -Directory $modeDirectory `
                 -ExpectedSequence $expectedSequence `
                 -ProcessCompleted $completed `
+                -EvidenceValid $ledgerCanonical `
                 -FailureMessage $failure))
     }
 }
@@ -465,9 +493,13 @@ $modeSummaries = foreach ($mode in @(
         'three-no-shutdown',
         'single-after-shutdown')) {
     $modeResults = @($results | Where-Object { $_.mode -ceq $mode })
-    $completedCount = @($modeResults | Where-Object { $_.completed }).Count
-    $timedOutCount = @($modeResults | Where-Object { $_.timedOut }).Count
-    $state = if ($completedCount -eq $AttemptsPerMode) {
+    $invalidEvidenceCount = @($modeResults | Where-Object { -not $_.evidenceValid }).Count
+    $completedCount = @($modeResults | Where-Object { $_.evidenceValid -and $_.completed }).Count
+    $timedOutCount = @($modeResults | Where-Object { $_.evidenceValid -and $_.timedOut }).Count
+    $state = if ($invalidEvidenceCount -gt 0) {
+        'invalid'
+    }
+    elseif ($completedCount -eq $AttemptsPerMode) {
         'completed'
     }
     elseif ($timedOutCount -eq $AttemptsPerMode) {
@@ -481,13 +513,16 @@ $modeSummaries = foreach ($mode in @(
         state = $state
         completedCount = $completedCount
         timedOutCount = $timedOutCount
+        invalidEvidenceCount = $invalidEvidenceCount
         attempts = $AttemptsPerMode
     }
 }
 $baselineState = [string]$modeSummaries[0].state
 $threeState = [string]$modeSummaries[1].state
 $singleState = [string]$modeSummaries[2].state
-$classification = if (@($modeSummaries | Where-Object { $_.state -ceq 'inconsistent' }).Count -gt 0) {
+$classification = if (@($modeSummaries | Where-Object {
+            $_.state -ceq 'invalid' -or $_.state -ceq 'inconsistent'
+        }).Count -gt 0) {
     'inconclusive'
 }
 elseif ($baselineState -ceq 'completed') {
@@ -508,7 +543,7 @@ else {
 
 $reportPath = Join-Path $resolvedOutputRoot 'diagnostic-matrix.json'
 [ordered]@{
-    schemaVersion = 1
+    schemaVersion = 2
     sourceRevision = $sourceRevision
     playerPath = $resolvedPlayer
     playerSha256 = $playerSha256
@@ -533,9 +568,9 @@ $reportPath = Join-Path $resolvedOutputRoot 'diagnostic-matrix.json'
     results = @($results)
 } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 
+if ($classification -ceq 'inconclusive') {
+    throw "阶段7诊断矩阵存在无效证据或重复运行结果不一致，拒绝归因：$reportPath。"
+}
 Write-Output (
     "[FRAMEWORK_STAGE7_DIAGNOSTIC_MATRIX_READY] classification=$classification " +
     "report=$reportPath")
-if ($classification -ceq 'inconclusive') {
-    throw "阶段7诊断矩阵各重复运行的结果不一致，拒绝归因：$reportPath。"
-}

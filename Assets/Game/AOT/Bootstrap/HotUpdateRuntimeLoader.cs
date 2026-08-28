@@ -293,6 +293,11 @@ namespace TGF.Game.Bootstrap
                 return false;
             }
 
+            if (!yooAssetResources.SupportsVersionSwitching)
+            {
+                return false;
+            }
+
             var versions = yooAssetResources.VersionLedger.Get(ResourcePackageId.Code);
             return !string.IsNullOrWhiteSpace(versions.previousStableVersion);
         }

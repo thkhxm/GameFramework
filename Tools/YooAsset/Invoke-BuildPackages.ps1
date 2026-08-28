@@ -4,6 +4,15 @@ param(
     [string]$Pipeline = 'EditorSimulate',
     [ValidateSet('Windows', 'Android', 'iOS', 'WebGL')]
     [string]$Target = 'Windows',
+    [ValidateLength(1, 128)]
+    [ValidatePattern('^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?\z')]
+    [ValidateScript({
+        $stem = ($_ -split '\.', 2)[0]
+        if ($stem -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            throw 'PackageVersion 不能使用 Windows 设备保留名。'
+        }
+        $true
+    })]
     [string]$PackageVersion = 'stage3-dev',
     [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [string]$UnityCommand = 'unity',

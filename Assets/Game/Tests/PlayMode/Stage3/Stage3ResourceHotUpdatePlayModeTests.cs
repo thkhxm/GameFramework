@@ -94,6 +94,63 @@ namespace TGF.Game.Tests.PlayMode.Stage3
             });
 
         [UnityTest]
+        public IEnumerator 同名外部YooAsset包冲突应拒绝初始化且不得销毁外部包() =>
+            UniTask.ToCoroutine(async () =>
+            {
+                Assert.That(
+                    YooAssets.Initialized,
+                    Is.False,
+                    "测试开始前 YooAssets 全局状态必须干净。");
+                YooAssets.Initialize();
+                string packageName = ResourcePackageCatalog.GetPackageName(
+                    ResourcePackageId.Bootstrap);
+                ResourcePackage externalPackage = YooAssets.CreatePackage(packageName);
+                try
+                {
+                    var settings = new YooAssetRuntimeSettings(
+                        ResourceRuntimeMode.Offline,
+                        new PackageVersionLedger(),
+                        builtInResourceVersion: "builtin-v1");
+                    var service = new YooAssetResourceService(
+                        settings,
+                        new RecordingLogService());
+
+                    FrameworkOperationException failure = null;
+                    try
+                    {
+                        await service.InitializeAsync(CancellationToken.None);
+                    }
+                    catch (FrameworkOperationException exception)
+                    {
+                        failure = exception;
+                    }
+
+                    Assert.That(failure, Is.Not.Null, "同名外部包必须阻止资源服务接管全局状态。");
+                    Assert.That(
+                        failure.Operation,
+                        Is.EqualTo("Resource.InitializePackage"));
+                    Assert.That(YooAssets.Initialized, Is.True);
+                    Assert.That(
+                        YooAssets.TryGetPackage(packageName),
+                        Is.SameAs(externalPackage));
+                    Assert.That(YooAssets.GetAllPackages(), Has.Count.EqualTo(1));
+                }
+                finally
+                {
+                    if (YooAssets.Initialized)
+                    {
+                        ResourcePackage retained = YooAssets.TryGetPackage(packageName);
+                        if (retained != null)
+                        {
+                            Assert.That(YooAssets.RemovePackage(retained), Is.True);
+                        }
+
+                        YooAssets.Destroy();
+                    }
+                }
+            });
+
+        [UnityTest]
         public IEnumerator Bootstrap在Launcher场景激活被挂起时关闭应恢复激活并等待真实加载终止() =>
             UniTask.ToCoroutine(async () =>
             {

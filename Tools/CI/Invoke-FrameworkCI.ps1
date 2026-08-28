@@ -11,7 +11,15 @@ param(
 
     [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
 
-    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')]
+    [ValidateLength(1, 128)]
+    [ValidatePattern('^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?\z')]
+    [ValidateScript({
+        $stem = ($_ -split '\.', 2)[0]
+        if ($stem -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            throw 'PackageVersion 不能使用 Windows 设备保留名。'
+        }
+        $true
+    })]
     [string]$PackageVersion = 'ci-local',
 
     [ValidateRange(0, 99)]
@@ -49,6 +57,12 @@ if (-not (Test-Path -LiteralPath $trackedFileTransactionScript -PathType Leaf)) 
 }
 . $trackedFileTransactionScript
 
+$pathContractScript = Join-Path $PSScriptRoot 'FrameworkPathContracts.ps1'
+if (-not (Test-Path -LiteralPath $pathContractScript -PathType Leaf)) {
+    throw "缺少跨平台路径契约实现：$pathContractScript。"
+}
+. $pathContractScript
+
 function Invoke-Checked {
     param(
         [Parameter(Mandatory = $true)]
@@ -65,28 +79,6 @@ function Invoke-Checked {
     }
 
     Write-Output "[CI_STEP_READY] $Description"
-}
-
-function Assert-PathInsideRoot {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$CandidatePath,
-
-        [Parameter(Mandatory = $true)]
-        [string]$RootPath,
-
-        [Parameter(Mandatory = $true)]
-        [string]$Description
-    )
-
-    $candidate = [IO.Path]::GetFullPath($CandidatePath).TrimEnd('\')
-    $root = [IO.Path]::GetFullPath($RootPath).TrimEnd('\')
-    $prefix = $root + [IO.Path]::DirectorySeparatorChar
-    if (-not $candidate.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "$Description 不在允许范围内：$candidate。"
-    }
-
-    return $candidate
 }
 
 function Assert-SafeIdentityValue {
@@ -442,7 +434,7 @@ function Assert-ReleaseAndroidDeviceEvidence {
     }
 
     $expectedEvidencePaths = [Collections.Generic.HashSet[string]]::new(
-        [StringComparer]::OrdinalIgnoreCase)
+        [StringComparer]::Ordinal)
     $evidenceFilesByField = @{}
     [void]$expectedEvidencePaths.Add('device-verification.json')
     foreach ($entry in @(
@@ -483,7 +475,10 @@ function Assert-ReleaseAndroidDeviceEvidence {
 
     $actualEvidencePaths = @(Get-ChildItem -LiteralPath $evidenceRoot -File -Recurse |
         ForEach-Object {
-            $_.FullName.Substring($evidenceRoot.Length).TrimStart('\').Replace('\', '/')
+            Get-SafeRelativePath `
+                -RootPath $evidenceRoot `
+                -FullPath $_.FullName `
+                -Description 'Android 正式设备证据相对路径'
         })
     $unexpectedEvidencePaths = @($actualEvidencePaths |
         Where-Object { -not $expectedEvidencePaths.Contains($_) })
@@ -851,7 +846,10 @@ function Copy-TreeFiles {
     }
 
     foreach ($file in $files) {
-        $relativePath = $file.FullName.Substring($source.Length).TrimStart('\')
+        $relativePath = Get-SafeRelativePath `
+            -RootPath $source `
+            -FullPath $file.FullName `
+            -Description '发布归档源文件相对路径'
         Copy-RequiredFile `
             -SourcePath $file.FullName `
             -DestinationPath (Join-Path $destination $relativePath) `
@@ -891,12 +889,38 @@ function Save-PreparedReleaseAndroidContent {
             $file.Name.EndsWith('.log', [StringComparison]::OrdinalIgnoreCase)
         }
 
+    $sbpTarget = $script:sbpTargetDirectories[$script:target]
+    foreach ($packageName in $script:packageNames) {
+        Copy-TreeFiles `
+            -SourceRoot (Join-Path `
+                $script:resolvedProject `
+                "Bundles\Stage3\SBP\$sbpTarget\$packageName\$PackageVersion") `
+            -DestinationRoot (Join-Path `
+                $script:preparedContentRoot `
+                "Resources\SBP\$sbpTarget\$packageName\$PackageVersion") `
+            -StagingRoot $script:preparedContentRoot
+        Copy-TreeFiles `
+            -SourceRoot (Join-Path `
+                $script:resolvedProject `
+                "Assets\StreamingAssets\yoo\$packageName") `
+            -DestinationRoot (Join-Path `
+                $script:preparedContentRoot `
+                "Resources\Builtin\$packageName") `
+            -StagingRoot $script:preparedContentRoot `
+            -Include {
+                param($file)
+                -not $file.Name.EndsWith('.meta', [StringComparison]::OrdinalIgnoreCase)
+            }
+    }
+
     $fileRecords = @(Get-ChildItem -LiteralPath $script:preparedContentRoot -File -Recurse |
         Sort-Object FullName |
         ForEach-Object {
             [ordered]@{
-                path = $_.FullName.Substring($script:preparedContentRoot.Length).
-                    TrimStart('\').Replace('\', '/')
+                path = Get-SafeRelativePath `
+                    -RootPath $script:preparedContentRoot `
+                    -FullPath $_.FullName `
+                    -Description 'Android 准备内容相对路径'
                 bytes = [long]$_.Length
                 sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).
                     Hash.ToLowerInvariant()
@@ -907,9 +931,11 @@ function Save-PreparedReleaseAndroidContent {
     }
 
     [ordered]@{
-        schemaVersion = 1
+        schemaVersion = 2
         profileId = $ProfileId
         packageVersion = $PackageVersion
+        sbpTarget = $sbpTarget
+        packageCount = $script:packageNames.Count
         buildNumber = $env:TGF_BUILD_NUMBER
         sourceRevision = $env:TGF_SOURCE_REVISION
         files = $fileRecords
@@ -942,9 +968,11 @@ function Assert-PreparedReleaseAndroidContent {
         throw "Android 准备内容快照身份清单无法解析：$($_.Exception.Message)"
     }
 
-    if ([int]$descriptor.schemaVersion -ne 1 -or
+    if ([int]$descriptor.schemaVersion -ne 2 -or
         [string]$descriptor.profileId -cne 'release-android' -or
         [string]$descriptor.packageVersion -cne $PackageVersion -or
+        [string]$descriptor.sbpTarget -cne 'Android' -or
+        [int]$descriptor.packageCount -ne $script:packageNames.Count -or
         [string]$descriptor.buildNumber -cne $env:TGF_BUILD_NUMBER -or
         [string]$descriptor.sourceRevision -cne $env:TGF_SOURCE_REVISION) {
         throw 'Android 准备内容快照的版本、构建号或源码身份不匹配。'
@@ -956,7 +984,7 @@ function Assert-PreparedReleaseAndroidContent {
     }
 
     $recordedPaths = [Collections.Generic.HashSet[string]]::new(
-        [StringComparer]::OrdinalIgnoreCase)
+        [StringComparer]::Ordinal)
     foreach ($record in $records) {
         $relativePath = [string]$record.path
         if ([string]::IsNullOrWhiteSpace($relativePath) -or
@@ -991,6 +1019,22 @@ function Assert-PreparedReleaseAndroidContent {
             throw "Android 准备内容快照缺少必需清单：$requiredPath。"
         }
     }
+    foreach ($packageName in $script:packageNames) {
+        foreach ($requiredPath in @(
+                "Resources/SBP/Android/$packageName/$PackageVersion/$packageName.version",
+                "Resources/SBP/Android/$packageName/$PackageVersion/${packageName}_${PackageVersion}.json",
+                "Resources/SBP/Android/$packageName/$PackageVersion/${packageName}_${PackageVersion}.bytes",
+                "Resources/SBP/Android/$packageName/$PackageVersion/${packageName}_${PackageVersion}.hash",
+                "Resources/Builtin/$packageName/BuildinCatalog.json",
+                "Resources/Builtin/$packageName/BuildinCatalog.bytes",
+                "Resources/Builtin/$packageName/$packageName.version",
+                "Resources/Builtin/$packageName/${packageName}_${PackageVersion}.bytes",
+                "Resources/Builtin/$packageName/${packageName}_${PackageVersion}.hash")) {
+            if (-not $recordedPaths.Contains($requiredPath)) {
+                throw "Android 准备内容快照缺少六包 SBP/Builtin 闭包文件：$requiredPath。"
+            }
+        }
+    }
     if (-not @($records | Where-Object {
                 ([string]$_.path).StartsWith(
                     'Resources/CodePackageSource/',
@@ -1009,7 +1053,10 @@ function Assert-PreparedReleaseAndroidContent {
     $actualPaths = @(Get-ChildItem -LiteralPath $script:preparedContentRoot -File -Recurse |
         Where-Object FullName -ne $descriptorPath |
         ForEach-Object {
-            $_.FullName.Substring($script:preparedContentRoot.Length).TrimStart('\').Replace('\', '/')
+            Get-SafeRelativePath `
+                -RootPath $script:preparedContentRoot `
+                -FullPath $_.FullName `
+                -Description 'Android 准备内容复核相对路径'
         })
     $unexpectedPaths = @($actualPaths | Where-Object { -not $recordedPaths.Contains($_) })
     if ($actualPaths.Count -ne $records.Count -or $unexpectedPaths.Count -gt 0) {
@@ -1222,8 +1269,10 @@ function Get-WindowsImmutableLayoutEvidence {
         Sort-Object FullName |
         ForEach-Object {
             [pscustomobject]@{
-                RelativePath = $_.FullName.Substring($playerDirectory.Length).
-                    TrimStart('\').Replace('\', '/')
+                RelativePath = Get-SafeRelativePath `
+                    -RootPath $playerDirectory `
+                    -FullPath $_.FullName `
+                    -Description 'Windows Player 不可变文件相对路径'
                 Bytes = [long]$_.Length
                 Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).
                     Hash.ToLowerInvariant()
@@ -1415,19 +1464,20 @@ function New-FrameworkArchive {
         -DestinationRoot (Join-Path $stagingRoot 'Player') `
         -StagingRoot $stagingRoot
 
-    $packageNames = @(
-        'BootstrapPackage',
-        'CodePackage',
-        'ConfigPackage',
-        'LocalizationPackage',
-        'ContentPackage',
-        'PlatformPackage'
-    )
+    $packageNames = @($script:packageNames)
+    $builtinCatalogRelativePaths = [Collections.Generic.List[string]]::new()
     $sbpTarget = $script:sbpTargetDirectories[$script:target]
     foreach ($packageName in $packageNames) {
-        $packageVersionRoot = Join-Path `
-            $script:resolvedProject `
-            "Bundles\Stage3\SBP\$sbpTarget\$packageName\$PackageVersion"
+        $packageVersionRoot = if ($null -ne $preparedContentRoot) {
+            Join-Path `
+                $preparedContentRoot `
+                "Resources\SBP\$sbpTarget\$packageName\$PackageVersion"
+        }
+        else {
+            Join-Path `
+                $script:resolvedProject `
+                "Bundles\Stage3\SBP\$sbpTarget\$packageName\$PackageVersion"
+        }
         Copy-TreeFiles `
             -SourceRoot $packageVersionRoot `
             -DestinationRoot (Join-Path `
@@ -1435,9 +1485,16 @@ function New-FrameworkArchive {
                 "Resources\SBP\$sbpTarget\$packageName\$PackageVersion") `
             -StagingRoot $stagingRoot
 
-        $builtinRoot = Join-Path $script:resolvedProject "Assets\StreamingAssets\yoo\$packageName"
+        $builtinRoot = if ($null -ne $preparedContentRoot) {
+            Join-Path $preparedContentRoot "Resources\Builtin\$packageName"
+        }
+        else {
+            Join-Path $script:resolvedProject "Assets\StreamingAssets\yoo\$packageName"
+        }
         $builtinDestination = Join-Path $stagingRoot "Resources\Builtin\$packageName"
         foreach ($manifestName in @(
+                'BuildinCatalog.json',
+                'BuildinCatalog.bytes',
                 "${packageName}_${PackageVersion}.bytes",
                 "${packageName}_${PackageVersion}.hash",
                 "$packageName.version")) {
@@ -1446,8 +1503,14 @@ function New-FrameworkArchive {
                 -DestinationPath (Join-Path $builtinDestination $manifestName) `
                 -StagingRoot $stagingRoot
         }
+        foreach ($catalogName in @('BuildinCatalog.json', 'BuildinCatalog.bytes')) {
+            $builtinCatalogRelativePaths.Add(
+                "Resources/Builtin/$packageName/$catalogName")
+        }
 
-        $versionText = (Get-Content -LiteralPath (Join-Path $builtinRoot "$packageName.version") -Raw).Trim()
+        $versionText = [IO.File]::ReadAllText(
+            (Join-Path $builtinRoot "$packageName.version"),
+            [Text.Encoding]::UTF8)
         if ($versionText -cne $PackageVersion) {
             throw "Builtin 包 $packageName 的版本为 $versionText，期望 $PackageVersion。"
         }
@@ -1701,7 +1764,10 @@ function New-FrameworkArchive {
         Sort-Object FullName |
         ForEach-Object {
             [ordered]@{
-                path = $_.FullName.Substring($stagingRoot.Length).TrimStart('\').Replace('\', '/')
+                path = Get-SafeRelativePath `
+                    -RootPath $stagingRoot `
+                    -FullPath $_.FullName `
+                    -Description '发布归档清单相对路径'
                 bytes = $_.Length
                 sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             }
@@ -1709,14 +1775,24 @@ function New-FrameworkArchive {
     if ($fileRecords.Count -eq 0) {
         throw '发布暂存目录为空，拒绝生成归档。'
     }
+    if ($builtinCatalogRelativePaths.Count -ne $packageNames.Count * 2) {
+        throw '发布归档的六包 BuildinCatalog 期望集合数量不正确。'
+    }
+    $archivedPaths = @($fileRecords | ForEach-Object { [string]$_.path })
+    foreach ($catalogRelativePath in $builtinCatalogRelativePaths) {
+        if ($archivedPaths -cnotcontains $catalogRelativePath) {
+            throw "发布归档缺少已验证的 Builtin Catalog：$catalogRelativePath。"
+        }
+    }
 
     $archiveManifest = [ordered]@{
-        schemaVersion = 1
+        schemaVersion = 2
         profileId = $ProfileId
         target = $script:target
         packageVersion = $PackageVersion
         buildNumber = $buildNumber
         sourceRevision = $env:TGF_SOURCE_REVISION
+        builtinCatalogCount = $builtinCatalogRelativePaths.Count
         files = $fileRecords
     } | ConvertTo-Json -Depth 6
     Set-Content `
@@ -1838,6 +1914,14 @@ $script:sbpTargetDirectories = @{
     iOS = 'iOS'
     WebGL = 'WebGL'
 }
+$script:packageNames = @(
+    'BootstrapPackage',
+    'CodePackage',
+    'ConfigPackage',
+    'LocalizationPackage',
+    'ContentPackage',
+    'PlatformPackage'
+)
 $script:playerArchiveRoots = @{
     'development-windows' = 'Builds\Development\Windows'
     'release-windows' = 'Builds\Release\Windows'
@@ -2111,6 +2195,14 @@ Push-Location $script:resolvedProject
 try {
     Invoke-Checked -Description '包锁定与官方版本门禁' -Action {
         & pwsh -NoProfile -File 'Tools\Validation\Test-PackageLock.ps1'
+    }
+
+    Invoke-Checked -Description '包版本参数绑定与跨进程传递契约' -Action {
+        & pwsh -NoProfile -File 'Tools\Build\Test-PackageVersionContracts.ps1'
+    }
+
+    Invoke-Checked -Description '发布归档六包 Catalog 闭包契约' -Action {
+        & pwsh -NoProfile -File 'Tools\Build\Test-ReleaseArchiveContracts.ps1'
     }
 
     Invoke-Checked -Description '四平台 Player 冒烟动态正负契约' -Action {

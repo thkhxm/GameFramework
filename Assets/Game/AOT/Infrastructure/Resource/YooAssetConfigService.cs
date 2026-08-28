@@ -30,11 +30,6 @@ namespace TGF.Game.Resource
             string dataVersion,
             string contentSha256)
         {
-            if (string.IsNullOrWhiteSpace(packageVersion))
-            {
-                throw new ArgumentException("远端 ConfigPackage 版本不能为空。", nameof(packageVersion));
-            }
-
             if (string.IsNullOrWhiteSpace(dataVersion))
             {
                 throw new ArgumentException("远端配置数据版本不能为空。", nameof(dataVersion));
@@ -47,7 +42,9 @@ namespace TGF.Game.Resource
                     nameof(contentSha256));
             }
 
-            PackageVersion = packageVersion.Trim();
+            PackageVersion = ResourcePackageVersionContract.RequireSafe(
+                packageVersion,
+                nameof(packageVersion));
             DataVersion = dataVersion.Trim();
             ContentSha256 = contentSha256.Trim();
         }

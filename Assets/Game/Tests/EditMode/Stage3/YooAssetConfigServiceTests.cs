@@ -481,6 +481,59 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
+        public void Offline资源服务应在初始化前拒绝所有版本切换入口()
+        {
+            AtomicBuildIdentityProvider identities = CreateIdentityProvider(
+                CreateSyntheticPackage("1.0.0", "1.0.0", "离线门禁"));
+            var resources = CreateUninitializedYooAssetResourceService(identities);
+
+            var failures = new[]
+            {
+                Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                    await resources.UpdateAtomicAsync(
+                        new[]
+                        {
+                            new PackageUpdateRequest(ResourcePackageId.Content, "content-v2"),
+                        },
+                        null,
+                        CancellationToken.None)),
+                Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                    await resources.DownloadAsync(
+                        new ResourceDownloadPlan("ContentPackage", "content-v2", 0, 0),
+                        null,
+                        CancellationToken.None)),
+                Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                    await resources.RollbackAsync(
+                        ResourcePackageId.Content,
+                        CancellationToken.None)),
+                Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                    await resources.RequestLatestVersionAsync(
+                        ResourcePackageId.Content,
+                        CancellationToken.None)),
+                Assert.ThrowsAsync<FrameworkOperationException>(async () =>
+                    await resources.ConfigContentTransactionHost
+                        .ExecuteConfigContentTransactionAsync(
+                            new[]
+                            {
+                                new PackageUpdateRequest(ResourcePackageId.Config, "config-v2"),
+                                new PackageUpdateRequest(ResourcePackageId.Content, "content-v2"),
+                            },
+                            (_, __) => UniTask.CompletedTask,
+                            (_, __) => UniTask.FromResult(true),
+                            (_, __) => UniTask.CompletedTask,
+                            CancellationToken.None)),
+            };
+
+            Assert.That(resources.SupportsVersionSwitching, Is.False);
+            Assert.That(
+                failures.Select(failure => failure.Failure.Code),
+                Is.All.EqualTo(FrameworkErrorCode.InvalidArgument));
+            Assert.That(
+                failures.All(failure => failure.Failure.Message.Contains("Offline 模式")),
+                Is.True);
+        }
+
+        [Test]
         public void 配置资源事务重入守卫会在等待写门禁前立即拒绝()
         {
             var guard = new ConfigContentTransactionReentrancyGuard();
@@ -519,7 +572,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
-        public void 同步身份回调重入三条真实资源入口应立即失败而非等待自身门禁()
+        public void 同步身份回调重入四条真实资源入口应立即失败而非等待自身门禁()
         {
             SyntheticPackage package = CreateSyntheticPackage("1.0.0", "1.0.0", "重入");
             AtomicBuildIdentityProvider identities = CreateIdentityProvider(package);
@@ -556,6 +609,13 @@ namespace TGF.Game.Tests.EditMode.Stage3
                         .GetAwaiter()
                         .GetResult(),
                     observed);
+                CaptureFrameworkFailure(
+                    () => resources.RequestLatestVersionAsync(
+                            ResourcePackageId.Content,
+                            CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult(),
+                    observed);
             };
 
             using (guard.Enter())
@@ -563,7 +623,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 identities.UpdateVersions(resourceVersion: "资源-v2");
             }
 
-            Assert.That(observed, Has.Count.EqualTo(3));
+            Assert.That(observed, Has.Count.EqualTo(4));
             Assert.That(
                 observed.All(failure =>
                     failure.Failure.Code == FrameworkErrorCode.LifecycleFailure
@@ -799,7 +859,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 new YooAssetRuntimeSettings(
                     ResourceRuntimeMode.Offline,
                     new PackageVersionLedger(),
-                    builtInResourceVersion: "资源-v1"),
+                    builtInResourceVersion: "resource-v1"),
                 new RecordingLogService(identities?.Current),
                 identities);
         }

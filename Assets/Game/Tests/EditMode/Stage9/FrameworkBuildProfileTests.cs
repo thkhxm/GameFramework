@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using TGF.Game.Bootstrap;
 using TGF.Game.Contracts;
@@ -151,6 +153,64 @@ namespace TGF.Game.Tests.EditMode.Stage9
         }
 
         [Test]
+        public void 发布相容校验应拒绝构建清单来源修订漂移()
+        {
+            var previous = Environment.GetEnvironmentVariable("TGF_SOURCE_REVISION");
+            const string expectedRevision = "0123456789abcdef0123456789abcdef01234567";
+            try
+            {
+                Environment.SetEnvironmentVariable("TGF_SOURCE_REVISION", expectedRevision);
+                var definition = FrameworkBuildProfileCatalog.GetRequired("development-windows");
+                var manifest = CreateCompatibilityManifest(definition, "version-1");
+                manifest.sourceRevision = expectedRevision;
+                manifest.manifestSha256 = RuntimeBuildManifestLoader.ComputeManifestSha256(manifest);
+                var descriptor = CreateCodeDescriptor("version-1", manifest.appVersion);
+
+                Assert.DoesNotThrow(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateVersionCombination(
+                        definition,
+                        "version-1",
+                        manifest,
+                        descriptor));
+
+                manifest.sourceRevision = new string('f', 40);
+                manifest.manifestSha256 = RuntimeBuildManifestLoader.ComputeManifestSha256(manifest);
+                Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateVersionCombination(
+                        definition,
+                        "version-1",
+                        manifest,
+                        descriptor));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("TGF_SOURCE_REVISION", previous);
+            }
+        }
+
+        [TestCase(".")]
+        [TestCase("..")]
+        [TestCase("../escape")]
+        [TestCase("version/child")]
+        [TestCase("version.")]
+        [TestCase("-version")]
+        [TestCase("version-")]
+        [TestCase(" version ")]
+        [TestCase("CON")]
+        [TestCase("con.txt")]
+        [TestCase("COM1")]
+        [TestCase("LPT9.log")]
+        public void YooAsset包版本应拒绝路径语义和非可移植边界(string version)
+        {
+            Assert.Throws<BuildFailedException>(() =>
+                FrameworkReleaseCompatibilityValidator.RequireSafePackageVersion(version));
+            Assert.That(
+                FrameworkReleaseCompatibilityValidator.RequireSafePackageVersion(
+                    "stage7fix-builtincatalog-20260828"),
+                Is.EqualTo("stage7fix-builtincatalog-20260828"));
+        }
+
+        [Test]
         public void 发布相容校验应复核YooAsset二进制清单CRC32()
         {
             var root = Path.Combine(Path.GetTempPath(), "TGF-YooAsset-CRC-" + Guid.NewGuid().ToString("N"));
@@ -184,7 +244,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
             var fixture = CreateYooAssetPackageFixture();
             try
             {
-                var report = FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
+                var report = FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
                     fixture.PackageName,
                     fixture.Version,
                     fixture.Root);
@@ -210,7 +270,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
             {
                 File.Delete(fixture.BundlePath);
                 Assert.Throws<FileNotFoundException>(() =>
-                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
                         fixture.PackageName,
                         fixture.Version,
                         fixture.Root));
@@ -229,7 +289,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
             {
                 File.AppendAllText(sizeFixture.BundlePath, "大小漂移");
                 Assert.Throws<InvalidDataException>(() =>
-                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
                         sizeFixture.PackageName,
                         sizeFixture.Version,
                         sizeFixture.Root));
@@ -246,7 +306,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
                 bytes[0] ^= 0xff;
                 File.WriteAllBytes(hashFixture.BundlePath, bytes);
                 Assert.Throws<InvalidDataException>(() =>
-                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
                         hashFixture.PackageName,
                         hashFixture.Version,
                         hashFixture.Root));
@@ -265,6 +325,68 @@ namespace TGF.Game.Tests.EditMode.Stage9
             {
                 File.WriteAllBytes(Path.Combine(fixture.Root, "unexpected.bundle"), new byte[] { 9, 9, 9 });
                 Assert.Throws<InvalidDataException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
+                        fixture.PackageName,
+                        fixture.Version,
+                        fixture.Root));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void 预制SBP包校验应拒绝带尾随换行的版本原文()
+        {
+            var fixture = CreateYooAssetPackageFixture();
+            try
+            {
+                File.AppendAllText(
+                    Path.Combine(fixture.Root, fixture.PackageName + ".version"),
+                    "\n");
+                Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
+                        fixture.PackageName,
+                        fixture.Version,
+                        fixture.Root));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void 预制SBP包校验应拒绝版本目录中的嵌套残留()
+        {
+            var fixture = CreateYooAssetPackageFixture();
+            try
+            {
+                var staleDirectory = Path.Combine(fixture.Root, "stale");
+                Directory.CreateDirectory(staleDirectory);
+                File.WriteAllText(Path.Combine(staleDirectory, "anything.dat"), "闭包之外");
+
+                var exception = Assert.Throws<InvalidDataException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
+                        fixture.PackageName,
+                        fixture.Version,
+                        fixture.Root));
+                Assert.That(exception.Message, Does.Contain("严格平面文件集"));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void 包输出公开校验应拒绝读取项目可信根之外的目录()
+        {
+            var fixture = CreateYooAssetPackageFixture();
+            try
+            {
+                Assert.Throws<BuildFailedException>(() =>
                     FrameworkReleaseCompatibilityValidator.ValidatePackageOutput(
                         fixture.PackageName,
                         fixture.Version,
@@ -273,6 +395,288 @@ namespace TGF.Game.Tests.EditMode.Stage9
             finally
             {
                 Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void 构建写入边界应创建安全目录并拒绝文件冲突和越界目标()
+        {
+            var trustedRoot = Path.Combine(
+                Path.GetTempPath(),
+                "TGF-Write-Boundary-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(trustedRoot);
+            try
+            {
+                var safeTarget = Path.Combine(trustedRoot, "nested", "package");
+                Assert.DoesNotThrow(() =>
+                    FrameworkReleaseCompatibilityValidator.PrepareTrustedDirectoryForWriteAtPath(
+                        trustedRoot,
+                        safeTarget,
+                        "隔离写入边界"));
+                Assert.That(Directory.Exists(safeTarget), Is.True);
+
+                var conflict = Path.Combine(trustedRoot, "file-conflict");
+                File.WriteAllText(conflict, "不是目录");
+                Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.PrepareTrustedDirectoryForWriteAtPath(
+                        trustedRoot,
+                        Path.Combine(conflict, "child"),
+                        "隔离写入边界"));
+
+                var outsideTarget = Path.Combine(
+                    Path.GetDirectoryName(trustedRoot),
+                    "outside-" + Guid.NewGuid().ToString("N"));
+                Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.PrepareTrustedDirectoryForWriteAtPath(
+                        trustedRoot,
+                        outsideTarget,
+                        "隔离写入边界"));
+            }
+            finally
+            {
+                Directory.Delete(trustedRoot, true);
+            }
+        }
+
+        [TestCase("\"PackageVersion\": \"test-version\"", "\"PackageVersion\": \"historical-version\"")]
+        [TestCase("\"AssetPath\": \"Assets/Game/Test.asset\"", "\"AssetPath\": \"Assets/Game/Other.asset\"")]
+        [TestCase("\"Tags\": [\"fixture\"]", "\"Tags\": [\"historical\"]")]
+        public void 发布相容校验应拒绝JSON与二进制PackageManifest运行时语义漂移(
+            string original,
+            string replacement)
+        {
+            var fixture = CreateYooAssetPackageFixture();
+            try
+            {
+                var jsonPath = Path.Combine(
+                    fixture.Root,
+                    $"{fixture.PackageName}_{fixture.Version}.json");
+                var bytesPath = Path.Combine(
+                    fixture.Root,
+                    $"{fixture.PackageName}_{fixture.Version}.bytes");
+                var hashPath = Path.Combine(
+                    fixture.Root,
+                    $"{fixture.PackageName}_{fixture.Version}.hash");
+                var binaryJson = File.ReadAllText(jsonPath).Replace(original, replacement);
+                Assert.That(binaryJson, Is.Not.EqualTo(File.ReadAllText(jsonPath)));
+                WritePackageManifestBinaryFromJson(binaryJson, bytesPath);
+                File.WriteAllText(hashPath, HashUtility.FileCRC32(bytesPath));
+
+                var exception = Assert.Throws<InvalidDataException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
+                        fixture.PackageName,
+                        fixture.Version,
+                        fixture.Root));
+                Assert.That(exception.Message, Does.Contain("JSON 与二进制清单运行时语义不一致"));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [TestCase(".bundle", "残留")]
+        [TestCase(".bytes", "非本次版本")]
+        [TestCase(".hash", "非本次版本")]
+        [TestCase(".dat", "闭包之外")]
+        public void 内置包闭包校验应拒绝残留Bundle与历史清单(
+            string extension,
+            string expectedMessage)
+        {
+            var fixture = CreateBuiltInCatalogFixture();
+            try
+            {
+                Assert.DoesNotThrow(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        fixture.PackageOutput));
+
+                var staleFileName = extension == ".bundle"
+                    ? "stale.bundle"
+                    : fixture.PackageName + "_historical" + extension;
+                File.WriteAllBytes(
+                    Path.Combine(fixture.Root, staleFileName),
+                    new byte[] { 9, 9, 9 });
+                var exception = Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        fixture.PackageOutput));
+                Assert.That(exception.Message, Does.Contain(expectedMessage));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void 内置包闭包校验应拒绝JSON与二进制Catalog漂移(bool driftFileVersion)
+        {
+            var fixture = CreateBuiltInCatalogFixture();
+            try
+            {
+                var jsonPath = Path.Combine(fixture.Root, "BuildinCatalog.json");
+                var json = File.ReadAllText(jsonPath);
+                File.WriteAllText(
+                    jsonPath,
+                    driftFileVersion
+                        ? json.Replace("1.0.0", "9.9.9")
+                        : json.Replace(fixture.BundleGuid, new string('f', 32)));
+
+                var exception = Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        fixture.PackageOutput));
+                Assert.That(exception.Message, Does.Contain("JSON 与二进制"));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void 全量内置包闭包校验应拒绝遗漏本轮SBPBundle()
+        {
+            var fixture = CreateBuiltInCatalogFixture();
+            try
+            {
+                var packageOutput = fixture.PackageOutput;
+                packageOutput.bundleCount = 2;
+                packageOutput.bundles = packageOutput.bundles
+                    .Concat(new[]
+                    {
+                        new FrameworkBundleCompatibilityRecord
+                        {
+                            declaredFileHash = new string('e', 32),
+                            fileName = new string('e', 32) + ".bundle",
+                            actualFileHash = new string('e', 32),
+                            actualBytes = "4",
+                            actualSha256 = new string('e', 64),
+                        },
+                    })
+                    .ToArray();
+
+                var exception = Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        packageOutput));
+                Assert.That(exception.Message, Does.Contain("完整复制"));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void 内置包闭包校验应拒绝Bundle或清单内容漂移(bool damageManifest)
+        {
+            var fixture = CreateBuiltInCatalogFixture();
+            try
+            {
+                var damagePath = damageManifest
+                    ? fixture.ManifestBytesPath
+                    : fixture.BundlePath;
+                File.AppendAllText(damagePath, "损坏");
+
+                Assert.Catch<Exception>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        fixture.PackageOutput));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [TestCase("version-newline")]
+        [TestCase("hash-newline")]
+        [TestCase("hash-uppercase")]
+        public void 内置包闭包校验应按YooAsset运行时语义严格匹配版本和哈希原文(
+            string mutation)
+        {
+            var fixture = CreateBuiltInCatalogFixture();
+            try
+            {
+                var versionPath = Path.Combine(fixture.Root, fixture.PackageName + ".version");
+                var hashPath = Path.Combine(
+                    fixture.Root,
+                    $"{fixture.PackageName}_{fixture.Version}.hash");
+                switch (mutation)
+                {
+                    case "version-newline":
+                        File.AppendAllText(versionPath, "\n");
+                        break;
+                    case "hash-newline":
+                        File.AppendAllText(hashPath, "\n");
+                        break;
+                    case "hash-uppercase":
+                        var originalHash = File.ReadAllText(hashPath);
+                        var uppercaseHash = originalHash.ToUpperInvariant();
+                        Assert.That(uppercaseHash, Is.Not.EqualTo(originalHash));
+                        File.WriteAllText(hashPath, uppercaseHash);
+                        break;
+                    default:
+                        Assert.Fail("未知原文漂移测试类型：" + mutation);
+                        break;
+                }
+
+                Assert.Catch<Exception>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        fixture.PackageId,
+                        fixture.Version,
+                        fixture.Root,
+                        fixture.PackageOutput));
+            }
+            finally
+            {
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [Test]
+        public void Localization内置闭包应精确匹配选定语言标签()
+        {
+            var selected = CreateBuiltInCatalogFixture(
+                ResourcePackageId.Localization,
+                new[] { "locale.zh-CN" });
+            var excluded = CreateBuiltInCatalogFixture(
+                ResourcePackageId.Localization,
+                new[] { "locale.en" });
+            try
+            {
+                Assert.DoesNotThrow(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        selected.PackageId,
+                        selected.Version,
+                        selected.Root,
+                        selected.PackageOutput));
+                var exception = Assert.Throws<BuildFailedException>(() =>
+                    FrameworkReleaseCompatibilityValidator.ValidateBuiltInPackageClosureAtPath(
+                        excluded.PackageId,
+                        excluded.Version,
+                        excluded.Root,
+                        excluded.PackageOutput));
+                Assert.That(exception.Message, Does.Contain("复制规则"));
+            }
+            finally
+            {
+                Directory.Delete(selected.Root, true);
+                Directory.Delete(excluded.Root, true);
             }
         }
 
@@ -323,7 +727,10 @@ namespace TGF.Game.Tests.EditMode.Stage9
                 configContentSha256 = new string('a', 64),
                 protocolVersion = TgfProtocolFacts.ProtocolVersion,
                 protocolManifestSha256 = TgfProtocolFacts.ManifestSha256,
-                sourceRevision = "test-revision",
+                sourceRevision = string.IsNullOrWhiteSpace(
+                    Environment.GetEnvironmentVariable("TGF_SOURCE_REVISION"))
+                    ? "test-revision"
+                    : Environment.GetEnvironmentVariable("TGF_SOURCE_REVISION").Trim(),
                 generatedAtUtc = "2026-08-27T00:00:00.0000000Z",
             };
             manifest.manifestSha256 = RuntimeBuildManifestLoader.ComputeManifestSha256(manifest);
@@ -384,28 +791,221 @@ namespace TGF.Game.Tests.EditMode.Stage9
             var bundlePath = Path.Combine(root, fileHash + ".bundle");
             File.Move(hashProbePath, bundlePath);
 
+            var manifestJsonPath = Path.Combine(root, $"{packageName}_{version}.json");
+            var manifestJson =
+                "{\n" +
+                $"  \"FileVersion\": \"{ManifestDefine.FileVersion}\",\n" +
+                "  \"EnableAddressable\": true,\n" +
+                "  \"SupportExtensionless\": false,\n" +
+                "  \"LocationToLower\": false,\n" +
+                "  \"IncludeAssetGUID\": true,\n" +
+                "  \"ReplaceAssetPathWithAddress\": false,\n" +
+                "  \"OutputNameStyle\": 0,\n" +
+                "  \"BuildBundleType\": 1,\n" +
+                "  \"BuildPipeline\": \"ScriptableBuildPipeline\",\n" +
+                $"  \"PackageName\": \"{packageName}\",\n" +
+                $"  \"PackageVersion\": \"{version}\",\n" +
+                "  \"PackageNote\": \"测试清单\",\n" +
+                "  \"AssetList\": [\n" +
+                "    {\n" +
+                "      \"Address\": \"test.asset\",\n" +
+                "      \"AssetPath\": \"Assets/Game/Test.asset\",\n" +
+                "      \"AssetGUID\": \"0123456789abcdef0123456789abcdef\",\n" +
+                "      \"AssetTags\": [\"fixture\"],\n" +
+                "      \"BundleID\": 0,\n" +
+                "      \"DependBundleIDs\": []\n" +
+                "    }\n" +
+                "  ],\n" +
+                "  \"BundleList\": [\n" +
+                "    {\n" +
+                "      \"BundleName\": \"test.bundle\",\n" +
+                "      \"UnityCRC\": 0,\n" +
+                $"      \"FileHash\": \"{fileHash}\",\n" +
+                "      \"FileCRC\": 0,\n" +
+                $"      \"FileSize\": {bundleBytes.LongLength},\n" +
+                "      \"Encrypted\": false,\n" +
+                "      \"Tags\": [\"fixture\"],\n" +
+                "      \"DependBundleIDs\": []\n" +
+                "    }\n" +
+                "  ]\n" +
+                "}\n";
+            File.WriteAllText(manifestJsonPath, manifestJson);
             var manifestBytesPath = Path.Combine(root, $"{packageName}_{version}.bytes");
-            File.WriteAllBytes(manifestBytesPath, new byte[] { 2, 4, 6, 8 });
+            WritePackageManifestBinaryFromJson(manifestJson, manifestBytesPath);
             File.WriteAllText(
                 Path.Combine(root, $"{packageName}_{version}.hash"),
                 HashUtility.FileCRC32(manifestBytesPath));
             File.WriteAllText(Path.Combine(root, packageName + ".version"), version);
-            File.WriteAllText(
-                Path.Combine(root, $"{packageName}_{version}.json"),
-                "{\n" +
-                $"  \"OutputNameStyle\": 0,\n" +
-                $"  \"PackageName\": \"{packageName}\",\n" +
-                $"  \"PackageVersion\": \"{version}\",\n" +
-                "  \"BundleList\": [\n" +
-                "    {\n" +
-                "      \"BundleName\": \"test.bundle\",\n" +
-                $"      \"FileHash\": \"{fileHash}\",\n" +
-                $"      \"FileSize\": {bundleBytes.LongLength}\n" +
-                "    }\n" +
-                "  ]\n" +
-                "}\n");
 
             return new YooAssetPackageFixture(root, packageName, version, bundlePath);
+        }
+
+        private static void WritePackageManifestBinaryFromJson(string json, string bytesPath)
+        {
+            var manifestTools = typeof(YooAssets).Assembly.GetType(
+                "YooAsset.ManifestTools",
+                true,
+                false);
+            var deserialize = manifestTools.GetMethod(
+                "DeserializeFromJson",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new[] { typeof(string) },
+                null);
+            var serialize = manifestTools
+                .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                .SingleOrDefault(method =>
+                {
+                    if (!string.Equals(method.Name, "SerializeToBinary", StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+
+                    var parameters = method.GetParameters();
+                    return parameters.Length == 3
+                        && parameters[0].ParameterType == typeof(string)
+                        && string.Equals(
+                            parameters[2].ParameterType.FullName,
+                            "YooAsset.IManifestProcessServices",
+                            StringComparison.Ordinal);
+                });
+            Assert.That(deserialize, Is.Not.Null, "YooAsset JSON 清单反序列化入口必须存在。");
+            Assert.That(serialize, Is.Not.Null, "YooAsset 二进制清单序列化入口必须存在。");
+            var manifest = deserialize.Invoke(null, new object[] { json });
+            Assert.That(manifest, Is.Not.Null, "YooAsset 测试清单必须可反序列化。");
+            serialize.Invoke(null, new[] { bytesPath, manifest, null });
+        }
+
+        private static BuiltInCatalogFixture CreateBuiltInCatalogFixture(
+            ResourcePackageId packageId = ResourcePackageId.Code,
+            string[] bundleTags = null)
+        {
+            const string version = "builtin-test-version";
+            var packageName = ResourcePackageCatalog.GetPackageName(packageId);
+            var root = Path.Combine(
+                Path.GetTempPath(),
+                "TGF-Buildin-Catalog-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+
+            var bundleBytes = new byte[] { 1, 3, 5, 7 };
+            var bundleProbePath = Path.Combine(root, "bundle-probe.bundle");
+            File.WriteAllBytes(bundleProbePath, bundleBytes);
+            var bundleGuid = HashUtility.FileMD5(bundleProbePath);
+            var bundleFileName = bundleGuid + ".bundle";
+            var bundlePath = Path.Combine(root, bundleFileName);
+            File.Move(bundleProbePath, bundlePath);
+
+            var manifestBytesPath = Path.Combine(root, $"{packageName}_{version}.bytes");
+            File.WriteAllBytes(manifestBytesPath, new byte[] { 2, 4, 6, 8 });
+            var manifestCrc32 = HashUtility.FileCRC32(manifestBytesPath);
+            File.WriteAllText(
+                Path.Combine(root, $"{packageName}_{version}.hash"),
+                manifestCrc32);
+            File.WriteAllText(Path.Combine(root, packageName + ".version"), version);
+            WriteBuiltInCatalog(
+                root,
+                packageName,
+                version,
+                bundleGuid,
+                bundleFileName);
+
+            var packageOutput = new FrameworkPackageCompatibilityRecord
+            {
+                packageName = packageName,
+                packageVersion = version,
+                manifestCrc32 = manifestCrc32,
+                manifestBytesSha256 = Sha256Utility.ComputeFile(manifestBytesPath),
+                bundleCount = 1,
+                bundles = new[]
+                {
+                    new FrameworkBundleCompatibilityRecord
+                    {
+                        bundleName = "fixture.bundle",
+                        fileName = bundleFileName,
+                        declaredFileHash = bundleGuid,
+                        actualFileHash = bundleGuid,
+                        declaredBytes = bundleBytes.LongLength.ToString(),
+                        actualBytes = bundleBytes.LongLength.ToString(),
+                        actualSha256 = Sha256Utility.ComputeFile(bundlePath),
+                        tags = bundleTags ?? Array.Empty<string>(),
+                    },
+                },
+            };
+
+            return new BuiltInCatalogFixture(
+                root,
+                packageId,
+                packageName,
+                version,
+                bundleGuid,
+                bundleFileName,
+                bundlePath,
+                manifestBytesPath,
+                packageOutput);
+        }
+
+        private static void WriteBuiltInCatalog(
+            string root,
+            string packageName,
+            string version,
+            string bundleGuid,
+            string bundleFileName)
+        {
+            var yooAssetAssembly = typeof(YooAssets).Assembly;
+            var catalogType = yooAssetAssembly.GetType(
+                "YooAsset.DefaultBuildinFileCatalog",
+                true,
+                false);
+            var wrapperType = catalogType.GetNestedType(
+                "FileWrapper",
+                BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(wrapperType, Is.Not.Null, "YooAsset Catalog wrapper 类型必须存在。");
+            var catalog = Activator.CreateInstance(catalogType);
+            SetRequiredField(catalog, "FileVersion", "1.0.0");
+            SetRequiredField(catalog, "PackageName", packageName);
+            SetRequiredField(catalog, "PackageVersion", version);
+            var wrappers = (IList)GetRequiredField(catalog, "Wrappers");
+            var wrapper = Activator.CreateInstance(wrapperType);
+            SetRequiredField(wrapper, "BundleGUID", bundleGuid);
+            SetRequiredField(wrapper, "FileName", bundleFileName);
+            wrappers.Add(wrapper);
+
+            File.WriteAllText(
+                Path.Combine(root, "BuildinCatalog.json"),
+                JsonUtility.ToJson(catalog, true));
+            var catalogTools = yooAssetAssembly.GetType("YooAsset.CatalogTools", true, false);
+            var serialize = catalogTools.GetMethod(
+                "SerializeToBinary",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                new[] { typeof(string), catalogType },
+                null);
+            Assert.That(serialize, Is.Not.Null, "YooAsset Catalog 二进制序列化入口必须存在。");
+            serialize.Invoke(
+                null,
+                new[]
+                {
+                    Path.Combine(root, "BuildinCatalog.bytes"),
+                    catalog,
+                });
+        }
+
+        private static object GetRequiredField(object instance, string fieldName)
+        {
+            var field = instance.GetType().GetField(
+                fieldName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"YooAsset Catalog 字段必须存在：{fieldName}。");
+            return field.GetValue(instance);
+        }
+
+        private static void SetRequiredField(object instance, string fieldName, object value)
+        {
+            var field = instance.GetType().GetField(
+                fieldName,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"YooAsset Catalog 字段必须存在：{fieldName}。");
+            field.SetValue(instance, value);
         }
 
         private sealed class YooAssetPackageFixture
@@ -429,6 +1029,49 @@ namespace TGF.Game.Tests.EditMode.Stage9
             public string Version { get; }
 
             public string BundlePath { get; }
+        }
+
+        private sealed class BuiltInCatalogFixture
+        {
+            public BuiltInCatalogFixture(
+                string root,
+                ResourcePackageId packageId,
+                string packageName,
+                string version,
+                string bundleGuid,
+                string bundleFileName,
+                string bundlePath,
+                string manifestBytesPath,
+                FrameworkPackageCompatibilityRecord packageOutput)
+            {
+                Root = root;
+                PackageId = packageId;
+                PackageName = packageName;
+                Version = version;
+                BundleGuid = bundleGuid;
+                BundleFileName = bundleFileName;
+                BundlePath = bundlePath;
+                ManifestBytesPath = manifestBytesPath;
+                PackageOutput = packageOutput;
+            }
+
+            public string Root { get; }
+
+            public ResourcePackageId PackageId { get; }
+
+            public string PackageName { get; }
+
+            public string Version { get; }
+
+            public string BundleGuid { get; }
+
+            public string BundleFileName { get; }
+
+            public string BundlePath { get; }
+
+            public string ManifestBytesPath { get; }
+
+            public FrameworkPackageCompatibilityRecord PackageOutput { get; }
         }
     }
 }

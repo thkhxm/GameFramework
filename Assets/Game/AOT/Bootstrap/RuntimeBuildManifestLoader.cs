@@ -78,6 +78,10 @@ namespace TGF.Game.Bootstrap
             RequireValue(manifest.channel, nameof(manifest.channel));
             RequireValue(manifest.resourceVersion, nameof(manifest.resourceVersion));
             RequireValue(manifest.codeVersion, nameof(manifest.codeVersion));
+            RequireSafePackageVersion(
+                manifest.resourceVersion,
+                nameof(manifest.resourceVersion));
+            RequireSafePackageVersion(manifest.codeVersion, nameof(manifest.codeVersion));
             RequireValue(manifest.configVersion, nameof(manifest.configVersion));
             RequireValue(manifest.sourceRevision, nameof(manifest.sourceRevision));
             RequireValue(manifest.generatedAtUtc, nameof(manifest.generatedAtUtc));
@@ -172,6 +176,20 @@ namespace TGF.Game.Bootstrap
 
             ValidateRuntimeTarget(manifest.target);
             ValidateContentHash(manifest);
+        }
+
+        private static void RequireSafePackageVersion(string value, string fieldName)
+        {
+            try
+            {
+                ResourcePackageVersionContract.RequireSafe(value, fieldName);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException(
+                    $"BuildManifest {fieldName} 不是安全的资源包版本。",
+                    exception);
+            }
         }
 
         private static void ValidateContentHash(BuildManifestDocument manifest)

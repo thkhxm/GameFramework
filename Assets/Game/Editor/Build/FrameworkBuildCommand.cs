@@ -28,9 +28,13 @@ namespace TGF.Game.Editor.Build
 
             var preparedManifest = FrameworkBuildManifestGenerator.ReadAndValidate();
             ValidatePreparedManifest(definition, preparedManifest);
+            var requestedPackageVersion = FrameworkReleaseCompatibilityValidator
+                .RequireSafePackageVersion(ReadCommandLineValue(
+                    "-stage3PackageVersion",
+                    Environment.GetEnvironmentVariable("TGF_RESOURCE_VERSION")));
             FrameworkReleaseCompatibilityValidator.ValidatePreparedContent(
                 definition,
-                preparedManifest.resourceVersion);
+                requestedPackageVersion);
             using (var scope = new PlayerSettingsScope(definition))
             {
                 scope.ApplySigningFromEnvironment();

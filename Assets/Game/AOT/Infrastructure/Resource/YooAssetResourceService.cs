@@ -69,6 +69,11 @@ namespace TGF.Game.Resource
         public int PendingSceneReleaseCount => pendingSceneReleaseCount;
 
         /// <summary>
+        /// Offline 只有当前 Player 的内置版本，禁止切换到任何远端或历史清单。
+        /// </summary>
+        public bool SupportsVersionSwitching => settings.Mode != ResourceRuntimeMode.Offline;
+
+        /// <summary>
         /// 仅用于读取当前与上一稳定版本，程序集外不能取得账本写入能力。
         /// </summary>
         public IPackageVersionReader VersionLedger => settings.VersionLedger;
@@ -324,6 +329,7 @@ namespace TGF.Game.Resource
 
             EnsureOrdinaryPackageMutationAllowed(id, "Resource.Download");
             EnsureNoConfigContentTransactionReentrancy("Resource.Download");
+            EnsureVersionSwitchingAllowed("Resource.Download");
             EnsureInitialized("Resource.Download");
             await packageMutationGate.WaitAsync(token);
             try
@@ -406,6 +412,7 @@ namespace TGF.Game.Resource
         {
             EnsureOrdinaryPackageRequestsAllowed(requests, "Resource.UpdateAtomic");
             EnsureNoConfigContentTransactionReentrancy("Resource.UpdateAtomic");
+            EnsureVersionSwitchingAllowed("Resource.UpdateAtomic");
             return UpdateAtomicCoreAsync(requests, progress, token);
         }
 
@@ -455,6 +462,19 @@ namespace TGF.Game.Resource
                 FrameworkErrorCode.LifecycleFailure,
                 "配置与内容事务的同步身份回调不允许重入一般资源写操作；"
                 + "已在等待全局资源门禁前拒绝，避免自我死锁。");
+        }
+
+        private void EnsureVersionSwitchingAllowed(string operation)
+        {
+            if (SupportsVersionSwitching)
+            {
+                return;
+            }
+
+            throw ResourceFailure(
+                operation,
+                FrameworkErrorCode.InvalidArgument,
+                "Offline 模式只允许当前 Player 的内置六包基线，禁止下载、更新、回滚或激活历史清单。");
         }
 
         private async UniTask<PackageUpdateResult> UpdateAtomicCoreAsync(
@@ -542,6 +562,7 @@ namespace TGF.Game.Resource
                 throw new ArgumentNullException(nameof(restoreConfigBaselineAsync));
             }
 
+            EnsureVersionSwitchingAllowed("Resource.ConfigContentTransaction");
             token.ThrowIfCancellationRequested();
             ConfigContentResourceTransactionContext baseline = null;
             var configBaselineCaptured = false;
@@ -805,6 +826,7 @@ namespace TGF.Game.Resource
         {
             EnsureOrdinaryPackageMutationAllowed(id, "Resource.Rollback");
             EnsureNoConfigContentTransactionReentrancy("Resource.Rollback");
+            EnsureVersionSwitchingAllowed("Resource.Rollback");
             EnsureInitialized("Resource.Rollback");
             await packageMutationGate.WaitAsync(token);
             try
@@ -854,6 +876,8 @@ namespace TGF.Game.Resource
             ResourcePackageId id,
             CancellationToken token)
         {
+            EnsureNoConfigContentTransactionReentrancy("Resource.RequestVersion");
+            EnsureVersionSwitchingAllowed("Resource.RequestVersion");
             EnsureInitialized("Resource.RequestVersion");
             await packageMutationGate.WaitAsync(token);
             try
@@ -861,15 +885,10 @@ namespace TGF.Game.Resource
                 EnsureInitialized("Resource.RequestVersion");
                 var operation = packages[id].RequestPackageVersionAsync();
                 await AwaitOperationAsync(operation, "Resource.RequestVersion", token);
-                if (string.IsNullOrWhiteSpace(operation.PackageVersion))
-                {
-                    throw ResourceFailure(
-                        "Resource.RequestVersion",
-                        FrameworkErrorCode.OperationFailed,
-                        $"资源包 {ResourcePackageCatalog.GetPackageName(id)} 未返回有效版本。");
-                }
-
-                return operation.PackageVersion;
+                return RequireSafeManifestVersion(
+                    id,
+                    operation.PackageVersion,
+                    "Resource.RequestVersion");
             }
             finally
             {
@@ -971,18 +990,17 @@ namespace TGF.Game.Resource
         {
             var name = ResourcePackageCatalog.GetPackageName(id);
             var package = YooAssets.TryGetPackage(name);
-            if (package == null)
+            if (package != null)
             {
-                package = YooAssets.CreatePackage(name);
-                ownedPackages.Add(id);
+                throw LifecycleFailure(
+                    "Resource.InitializePackage",
+                    FrameworkErrorCode.AlreadyInitialized,
+                    $"YooAsset 已存在同名包 {name}；无法证明其文件系统与当前运行模式一致，拒绝复用。");
             }
 
+            package = YooAssets.CreatePackage(name);
+            ownedPackages.Add(id);
             packages.Add(id, package);
-            if (package.InitializeStatus == EOperationStatus.Succeed)
-            {
-                return;
-            }
-
             var operation = package.InitializeAsync(CreateInitializeParameters(id));
             await AwaitOperationAsync(operation, "Resource.InitializePackage", token);
         }
@@ -1006,12 +1024,7 @@ namespace TGF.Game.Resource
                         versionPath);
                 }
 
-                var editorVersion = File.ReadAllText(versionPath, Encoding.UTF8).Trim();
-                if (string.IsNullOrWhiteSpace(editorVersion))
-                {
-                    throw new InvalidDataException(
-                        $"EditorSimulate 包版本为空：{versionPath}。");
-                }
+                var editorVersion = File.ReadAllText(versionPath, Encoding.UTF8);
 
                 await ActivateManifestAsync(id, editorVersion, token);
                 activated.Add(id, editorVersion);
@@ -1032,13 +1045,9 @@ namespace TGF.Game.Resource
                 settings.ValidateRequestedBuiltInVersion(operation.PackageVersion);
             }
 
-            if (!await TryActivateCompleteFallbackAsync(token))
-            {
-                throw ResourceFailure(
-                    "Resource.OfflineManifest",
-                    FrameworkErrorCode.OperationFailed,
-                    "Offline 模式无法为六个包激活完整的当前、上一稳定或内置清单组合。");
-            }
+            // Offline 只有内置文件系统，没有可承载历史远端 bundle 的缓存文件系统。
+            // 因此必须严格激活当前 Player 的六包版本，不能让持久化账本选中旧清单。
+            await ActivateBuiltInBaselineAsync(token);
         }
 
         private async UniTask ActivateBuiltInBaselineAsync(CancellationToken token)
@@ -1055,11 +1064,11 @@ namespace TGF.Game.Resource
                 activated.Add(id, settings.BuiltInResourceVersion);
             }
 
-            settings.CommitCompletePackageVersions(activated);
+            settings.CommitBuiltInBaselinePackageVersions(activated);
             log.Information(
                 "Resource",
                 "BuiltInBaseline",
-                "[STAGE3_BUILTIN_BASELINE_READY] Host/Web 已激活 Player 内置六包基线。");
+                "[STAGE3_BUILTIN_BASELINE_READY] 已严格激活 Player 内置六包基线。");
         }
 
         private async UniTask UpdateRemotePackagesWithFallbackAsync(CancellationToken token)
@@ -1314,14 +1323,30 @@ namespace TGF.Game.Resource
             string version,
             CancellationToken token)
         {
-            if (string.IsNullOrWhiteSpace(version))
-            {
-                throw new ArgumentException("资源清单版本不能为空。", nameof(version));
-            }
+            version = RequireSafeManifestVersion(id, version, "Resource.UpdateManifest");
 
             var operation = packages[id].UpdatePackageManifestAsync(version);
             await AwaitOperationAsync(operation, "Resource.UpdateManifest", token);
             activePackageVersions[id] = version;
+        }
+
+        private static string RequireSafeManifestVersion(
+            ResourcePackageId id,
+            string version,
+            string operation)
+        {
+            try
+            {
+                return ResourcePackageVersionContract.RequireSafe(version, nameof(version));
+            }
+            catch (ArgumentException exception)
+            {
+                throw ResourceFailure(
+                    operation,
+                    FrameworkErrorCode.InvalidArgument,
+                    $"资源包 {ResourcePackageCatalog.GetPackageName(id)} 返回或请求了不安全的清单版本。",
+                    exception);
+            }
         }
 
         private string RequireActivePackageVersion(ResourcePackageId id)

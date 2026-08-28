@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using TGF.Game.Contracts;
 using UnityEngine;
 
 namespace TGF.Game.Resource
@@ -163,6 +164,34 @@ namespace TGF.Game.Resource
             }
         }
 
+        /// <summary>
+        /// 用权威版本组合替换全部指针，并清除所有上一稳定版本。
+        /// Offline Player 只具备本构建的内置文件系统，不能保留可再次激活的历史指针。
+        /// </summary>
+        internal void ReplaceAuthoritative(
+            IReadOnlyDictionary<ResourcePackageId, string> versions)
+        {
+            if (versions == null)
+            {
+                throw new ArgumentNullException(nameof(versions));
+            }
+
+            lock (gate)
+            {
+                var nextRecords = CloneRecordsUnsafe(records);
+                foreach (var pair in versions)
+                {
+                    ValidateVersion(pair.Value);
+                    var record = nextRecords[pair.Key];
+                    record.currentVersion = pair.Value;
+                    record.previousStableVersion = string.Empty;
+                }
+
+                SaveToDisk(nextRecords);
+                records = nextRecords;
+            }
+        }
+
         internal string RequireRollbackVersion(ResourcePackageId id)
         {
             lock (gate)
@@ -277,27 +306,59 @@ namespace TGF.Game.Resource
 
         private static void ValidateVersion(string version)
         {
-            if (string.IsNullOrWhiteSpace(version))
-            {
-                throw new ArgumentException("资源版本不能为空。", nameof(version));
-            }
+            ResourcePackageVersionContract.RequireSafe(version, nameof(version));
         }
 
         private void LoadFromDisk()
         {
             var json = File.ReadAllText(filePath, Encoding.UTF8);
             var document = JsonUtility.FromJson<PackageVersionLedgerDocument>(json);
-            if (document == null || document.schemaVersion != 1 || document.packages == null)
+            if (document == null
+                || document.schemaVersion != 1
+                || document.packages == null
+                || document.packages.Length != ResourcePackageCatalog.OrderedIds.Count)
             {
                 throw new InvalidDataException("资源版本账本格式无效。");
             }
 
-            for (var index = 0; index < document.packages.Length; index++)
+            var loaded = CreateDefaultRecords();
+            var found = new HashSet<ResourcePackageId>();
+            try
             {
-                var source = document.packages[index];
-                var id = ResourcePackageCatalog.ParsePackageName(source.packageName);
-                records[id] = source.Clone();
+                for (var index = 0; index < document.packages.Length; index++)
+                {
+                    var source = document.packages[index]
+                        ?? throw new InvalidDataException("资源版本账本包含空包记录。");
+                    var id = ResourcePackageCatalog.ParsePackageName(source.packageName);
+                    if (!found.Add(id))
+                    {
+                        throw new InvalidDataException(
+                            $"资源版本账本包含重复资源包：{source.packageName}。");
+                    }
+
+                    loaded[id] = new PackageVersionRecord
+                    {
+                        packageName = ResourcePackageCatalog.GetPackageName(id),
+                        currentVersion = ResourcePackageVersionContract.NormalizeOptional(
+                            source.currentVersion,
+                            nameof(source.currentVersion)),
+                        previousStableVersion = ResourcePackageVersionContract.NormalizeOptional(
+                            source.previousStableVersion,
+                            nameof(source.previousStableVersion)),
+                    };
+                }
             }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException("资源版本账本包含不安全的包名或版本。", exception);
+            }
+
+            if (found.Count != ResourcePackageCatalog.OrderedIds.Count)
+            {
+                throw new InvalidDataException("资源版本账本没有完整包含六个资源包。");
+            }
+
+            records = loaded;
         }
 
         private void SaveToDisk(

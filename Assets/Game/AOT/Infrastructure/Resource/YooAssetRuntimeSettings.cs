@@ -51,7 +51,9 @@ namespace TGF.Game.Resource
             EditorPackageRootResolver = editorPackageRootResolver;
             DownloadConcurrency = downloadConcurrency;
             DownloadRetryCount = downloadRetryCount;
-            BuiltInResourceVersion = NormalizeVersion(builtInResourceVersion);
+            BuiltInResourceVersion = ResourcePackageVersionContract.NormalizeOptional(
+                builtInResourceVersion,
+                nameof(builtInResourceVersion));
 
             if (mode == ResourceRuntimeMode.EditorSimulate && editorPackageRootResolver == null)
             {
@@ -186,10 +188,18 @@ namespace TGF.Game.Resource
         /// </summary>
         public string ValidateRequestedBuiltInVersion(string requestedVersion)
         {
-            var normalized = NormalizeVersion(requestedVersion);
-            if (string.IsNullOrWhiteSpace(normalized))
+            string normalized;
+            try
             {
-                throw new InvalidDataException("YooAsset 未返回有效的内置清单版本。");
+                normalized = ResourcePackageVersionContract.RequireSafe(
+                    requestedVersion,
+                    nameof(requestedVersion));
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException(
+                    "YooAsset 未返回安全有效的内置清单版本。",
+                    exception);
             }
 
             if (!string.Equals(
@@ -224,6 +234,29 @@ namespace TGF.Game.Resource
         internal void CommitCompletePackageVersions(
             IReadOnlyDictionary<ResourcePackageId, string> versions)
         {
+            VersionLedger.CommitAtomic(NormalizeCompletePackageVersions(versions));
+        }
+
+        /// <summary>
+        /// 提交 Player 内置六包基线。Offline 只有该组合，必须清除历史指针；
+        /// Host/Web 仍需保留上一稳定组合供远端更新失败时回退。
+        /// </summary>
+        internal void CommitBuiltInBaselinePackageVersions(
+            IReadOnlyDictionary<ResourcePackageId, string> versions)
+        {
+            var complete = NormalizeCompletePackageVersions(versions);
+            if (Mode == ResourceRuntimeMode.Offline)
+            {
+                VersionLedger.ReplaceAuthoritative(complete);
+                return;
+            }
+
+            VersionLedger.CommitAtomic(complete);
+        }
+
+        private static Dictionary<ResourcePackageId, string> NormalizeCompletePackageVersions(
+            IReadOnlyDictionary<ResourcePackageId, string> versions)
+        {
             if (versions == null)
             {
                 throw new ArgumentNullException(nameof(versions));
@@ -246,10 +279,12 @@ namespace TGF.Game.Resource
                         nameof(versions));
                 }
 
-                complete.Add(id, NormalizeVersion(version));
+                complete.Add(
+                    id,
+                    ResourcePackageVersionContract.RequireSafe(version, nameof(version)));
             }
 
-            VersionLedger.CommitAtomic(complete);
+            return complete;
         }
 
         private static string NormalizeRemoteUrl(string value)
@@ -257,21 +292,12 @@ namespace TGF.Game.Resource
             return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().TrimEnd('/');
         }
 
-        private static string NormalizeVersion(string value)
-        {
-            value = value == null ? string.Empty : value.Trim();
-            if (value.Length > 128 || value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
-            {
-                throw new ArgumentException("资源版本标识不合法。", nameof(value));
-            }
-
-            return value;
-        }
-
         private static void AddUniqueVersion(ICollection<string> versions, string version)
         {
-            version = NormalizeVersion(version);
-            if (string.IsNullOrWhiteSpace(version))
+            version = ResourcePackageVersionContract.NormalizeOptional(
+                version,
+                nameof(version));
+            if (version.Length == 0)
             {
                 return;
             }

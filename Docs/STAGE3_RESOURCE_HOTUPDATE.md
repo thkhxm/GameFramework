@@ -23,6 +23,8 @@
 
 YooAsset Builtin 构建会确定性生成 `Assets/StreamingAssets/yoo/`。该目录参与随后 Player 构建并由 CI 随构建证据归档，但属于可重现产物，不进入 Git；`.gitignore` 只忽略该子目录及其 meta，不忽略整个 `Assets/StreamingAssets`。
 
+每个包采用先清空自身内置目录、再复制本轮文件的策略：LocalizationPackage 为 `ClearAndCopyByTags`，其余五包为 `ClearAndCopyAll`。这不是增量累加；旧版本 Manifest、Catalog 或 bundle 不能留在目录中等待运行时碰巧忽略。
+
 `ResourcePackageCatalog` 是包名、前缀与目录的唯一来源。运行时地址必须使用 `包前缀:包内相对地址`，例如 `content:Scenes/Stage3LeaseTest`；裸地址、未知前缀和空地址会在进入 YooAsset 前转成分类错误。
 
 业务代码不直接书写上述文本。`Stage3ResourceIdGenerator` 从六包目录确定性生成 `Assets/Game/Generated/Resources/GameResourceIds.Generated.cs`，提供 AOT 安全程序集 `TGF.Game.Generated.Resources.AOT` 中的 `GameAssetIds` 与 `GameSceneIds`。例如租约测试场景只能通过 `GameSceneIds.Content.Scenes_Stage3LeaseTest` 传入资源服务。六包设置生成入口会同步生成该源码，EditorSimulate 与 SBP 的直接构建入口还会再次验证源码未过期。
@@ -72,6 +74,12 @@ Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 
 <remoteRoot>/PlatformPackage/*
 ```
 
+## 严格包版本契约
+
+包版本会同时进入 YooAsset 清单文件名、SBP 版本目录、缓存路径、远端请求和持久化账本，因此所有入口都必须调用 `ResourcePackageVersionContract`。合法值长度为 1 至 128，首尾为 ASCII 字母或数字，中间只允许 ASCII 字母、数字、点、下划线和连字符。空白、换行、Unicode、路径分隔符、`.`、`..` 和 Windows 设备保留名均无效；`con.txt` 之类带扩展形式也按点号前的设备名拒绝。
+
+契约不做 `Trim`、大小写折叠或 Unicode 规范化。EditorSimulate、SBP、BuildManifest、远端版本响应、下载请求、Manifest 激活以及账本加载/提交观察到的必须是同一原文。`<PackageName>.version` 与 `<PackageName>_<version>.hash` 只能包含非空、无 BOM 的 ASCII 原文，版本和 CRC32 都按 `Ordinal` 精确比较；末尾换行不是合法格式。
+
 ## 租约与关闭
 
 - `LoadAssetAsync<T>` 只返回 `AssetLease<T>`；租约释放后才释放 YooAsset `AssetHandle`。
@@ -82,7 +90,7 @@ Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 
 
 ## 清单更新、稳定指针与回滚
 
-每包版本账本保存 `currentVersion` 和 `previousStableVersion`，采用临时文件写入后原子替换。初次初始化会把真实内置清单登记为稳定基线。
+每包版本账本保存 `currentVersion` 和 `previousStableVersion`，采用临时文件写入后原子替换。加载时要求 schema 正确、恰好包含六个唯一包名，并对当前与上一版本执行统一安全契约；缺包、重复包或不安全版本均 fail closed。初次初始化会把真实内置清单登记为稳定基线。
 
 六包远端启动流程为：
 
@@ -96,7 +104,21 @@ Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 
 
 取消同样恢复已切换清单。单包显式版本下载只有在下载与校验成功后才提交稳定指针。启动远端失败时依次尝试当前稳定版本、上一稳定版本；代码描述、应用版本、CodePackage 清单版本、长度或 SHA-256 不一致时，在执行热更新代码前拒绝并回滚 CodePackage。
 
+Offline 与 Host/Web 的账本语义不同。Offline 文件系统只有本 Player 的内置内容：初始化先请求六包内置版本并要求它们与 BuildManifest 的 `resourceVersion` 精确相同，再激活该版本，最后通过 `ReplaceAuthoritative` 把六个 `currentVersion` 全部替换为内置版本并清空六个 `previousStableVersion`。写盘成功后才切换内存记录；写盘失败不会留下半更新内存。Offline 同时通过公开能力门禁拒绝下载、远端更新、回滚与历史 Manifest 激活，因而旧安装遗留账本不能把新 Player 引回旧内容。Host/Web 仍使用普通原子提交并保留上一稳定组合供回退。
+
 `PackageCacheRetentionPolicy` 是框架唯一允许的版本目录清理入口，当前与上一稳定版本永远不进入可删除集合。框架不调用会绕开保护的 YooAsset 全局缓存清理 API。
+
+## SBP、Builtin 与写入边界
+
+`FrameworkReleaseCompatibilityValidator` 对每包执行完整输出闭包，而不是只检查文件存在：
+
+- 使用 YooAsset `ManifestTools.DeserializeFromJson` 与 `DeserializeFromBinary` 分别恢复 JSON、`.bytes` Manifest，再比较规范化运行时语义；包身份、输出命名样式、资源映射、Bundle 元数据、标签和依赖必须全部一致。
+- JSON Manifest 声明的 Bundle 与版本目录实际文件必须一一对应；逐项核对声明大小、实际大小、MD5，并记录 SHA-256。版本目录必须是严格平面文件集，禁止额外 bundle、子目录、符号链接和其他重解析点。
+- `BuildinCatalog.json` 与 `BuildinCatalog.bytes` 都是必需文件；二进制 Catalog 使用 YooAsset `CatalogTools.DeserializeFromBinary` 解析。两种格式的文件版本、包名、包版本和按序 wrapper 签名必须一致，GUID 与文件名不得为空或重复。
+- Catalog wrapper 必须与内置目录实际 `.bundle` 完全闭合，并与本轮 SBP bundle 的文件名、MD5、SHA-256 和大小一致。Localization 只允许本轮带 `locale.shared` 或 `locale.zh-CN` 标签的闭包，其余包必须复制本轮全部 bundle。
+- 每个内置包目录最终只允许两份 Catalog、本轮 Manifest `.bytes/.hash`、精确 `.version`、预期 bundle 及相应 `.meta`；旧版本文件、残留 bundle、空文件或子目录都会失败。
+
+六包构建在 HybridCLR 校验、设置/强类型 ID 生成、CodePackage 重建和任何 YooAsset 清理之前，先对全部 SBP 输出根与 Builtin 包根执行写入边界预检；每个包真正构建前还会再次检查。目标必须是项目可信根的严格子目录，既有路径逐段不得是普通文件、符号链接、目录联接或其他重解析点；缺失目录逐段创建后，再对目标树进行不跟随重解析点的递归检查。读取发布产物时使用相同项目边界与递归检查，防止校验或清理越出工作区。
 
 ## HybridCLR 生成与装载顺序
 
@@ -127,6 +149,10 @@ Launcher 场景加载完成后，AOT `BootstrapSceneRoot` 直接查找场景中�
 EditMode 覆盖六包路由、强类型资源 ID 生成确定性与过期门禁、标签计划、当前/上一稳定指针、缓存保护、原子更新成功/失败、回滚、坏哈希、坏拓扑、元数据先于程序集、Localization 标签和 HybridCLR 安装门禁。
 
 PlayMode 使用真实 EditorSimulate 六包覆盖资产租约、Additive 场景卸载、待释放句柄归零，以及默认 Bootstrap 启动真实 YooAsset 与固定热更新入口。
+
+阶段 9 发布契约测试还覆盖危险 PackageVersion、`.version/.hash` 精确文本、JSON/二进制 Manifest 语义漂移、SBP/Builtin 残留与缺失文件、Catalog JSON/bytes 漂移、项目外读取、写入边界及跨平台相对路径。Android Release 首轮 Player 构建后保存 `schemaVersion=2` 的准备内容快照，完整包含 Android 六包 SBP 版本目录、六个 Builtin 非 `.meta` 闭包、CodePackage 源、双 BuildManifest 与静态编译日志，并以逐文件大小/SHA-256 绑定 buildNumber、HEAD 和 PackageVersion。设备门禁后的最终归档只从该快照读取上述资源，禁止从已恢复的工作区补取。
+
+Stage7 快照诊断会先写入一份故意陈旧的六包账本，再要求 Offline Player 把它权威替换为当前内置版本且清空上一稳定指针。每次运行分别记录进程结果与 `evidenceValid/ledgerCanonical`；任何账本不规范的尝试使对应模式为 `invalid`、整个矩阵为 `inconclusive`，报告写出后立即失败且不输出成功标记。只有资源启动证据有效的完成或超时，才参与快照挂起分类。
 
 关键标记：
 

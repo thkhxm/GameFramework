@@ -17,12 +17,9 @@ namespace TGF.Game.Resource
             string contentPackageVersion)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
-            if (string.IsNullOrWhiteSpace(contentPackageVersion))
-            {
-                throw new ArgumentException("远端 ContentPackage 版本不能为空。", nameof(contentPackageVersion));
-            }
-
-            ContentPackageVersion = contentPackageVersion.Trim();
+            ContentPackageVersion = ResourcePackageVersionContract.RequireSafe(
+                contentPackageVersion,
+                nameof(contentPackageVersion));
         }
 
         public RemoteConfigPackageExpectation Config { get; }

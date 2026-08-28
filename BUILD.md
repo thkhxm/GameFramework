@@ -202,7 +202,11 @@ Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应�
 | `framework-release-webgl` | Production HTTPS 主资源根、服务器端点、可选备用根、Node.js 与允许按锁文件恢复的 Chromium 环境 |
 | `framework-release-ios-device` | Production 主资源根和服务器端点、可选备用根、`TGF_IOS_TEAM_ID`、`TGF_IOS_DEVICE_ID`，以及 Runner 钥匙串中的证书、匹配且未过期的 Provisioning Profile 和在线设备 |
 
-所有任务固定 checkout 与 upload-artifact 的提交 SHA，启用 Git LFS 检出并执行 `git lfs fsck`；工作流全文基线变化会要求 Stage 9 显式更新规范哈希并重新完成安全审查。统一 CI 脚本依次执行包锁、Luban 负向/确定性/正式输出复核、TGF 契约同步与静态编译、阶段生成器和静态门禁、全量 EditMode/PlayMode、目标 HybridCLR、清单、六包 SBP、相容校验、Player、对应冒烟和归档。`development-android` 工作流强制使用 `CleanInstall`，先删除旧包与旧数据。`release-android` 首轮只输出 `[FRAMEWORK_CI_PARTIAL_READY]` 且禁止归档；首轮在恢复仓库基线前把本轮两份清单与 CodePackage 源按逐文件大小/SHA-256 固化到 `Artifacts/PreparedContent/<buildNumber>/release-android`。随后 AAB 复核与 APKS 设备冒烟只读取这份绑定 buildNumber/HEAD 的准备清单；设备门禁完成后第二次调用归档入口并再次复核准备内容，最终归档必须包含 AAB、APKS、universal APK、签名复核、设备日志和逐文件摘要。
+所有任务固定 checkout 与 upload-artifact 的提交 SHA，启用 Git LFS 检出并执行 `git lfs fsck`；工作流全文基线变化会要求 Stage 9 显式更新规范哈希并重新完成安全审查。统一 CI 脚本依次执行包锁、Luban 负向/确定性/正式输出复核、TGF 契约同步与静态编译、阶段生成器和静态门禁、全量 EditMode/PlayMode、目标 HybridCLR、清单、六包 SBP、相容校验、Player、对应冒烟和归档。`development-android` 工作流强制使用 `CleanInstall`，先删除旧包与旧数据。
+
+`release-android` 首轮只输出 `[FRAMEWORK_CI_PARTIAL_READY]` 且禁止归档；AAB 构建完成后、恢复仓库基线前，CI 会创建 `Artifacts/PreparedContent/<buildNumber>/release-android/prepared-content.json` 描述的 `schemaVersion=2` 准备快照。快照完整固化 Android 目标六包 SBP 版本目录、六个 Builtin 非 `.meta` 闭包、CodePackage 源、两份 BuildManifest 与本轮 TGF 静态编译日志，并以逐文件大小/SHA-256 绑定 `release-android`、PackageVersion、`sbpTarget=Android`、六包数量、buildNumber 和 HEAD。
+
+随后 AAB 复核与 APKS 设备冒烟绑定同一准备清单。设备门禁完成后的第二轮 `-ArchiveExistingBuild` 会重新验证快照身份、逐文件摘要、必需六包闭包和不存在未登记文件；最终归档中的 SBP、Builtin、CodePackage 与两份 BuildManifest 只从该已哈希快照读取，不从已经恢复的工作区重新取样。最终归档还必须包含当前 AAB、APKS、universal APK、签名复核、设备日志和逐文件摘要，并把这些外部证据绑定到同一 buildNumber、HEAD、PackageVersion 与 BuildManifest 身份。
 
 `development-windows` 工作流固定传入 `-RunStage3SamePlayerDemo`。统一 CI 只在标准 Windows Player 完整冒烟、Stage7 真采集和标准归档均已完成后、受跟踪文件事务恢复前运行 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1`，且禁止 `-SkipBuild`。它要求代码切换与配置/普通资源切换两个最终标记在本轮标准输出和摘要中各恰好一次，要求本轮构建日志只出现一次 Player 构建成功，并跨 `demo-build.txt`、三份运行绑定、`summary.txt` 与当前 EXE 比较同一个 SHA-256；`playerBuildCount=1` 与 `rebuildBetweenRuns=false` 不能脱离该摘要闭环单独作为通过证据。标准归档按契约先于演示生成，演示证据由工作流单独上传 `Logs/Stage3Validation/HotUpdateDemo`、完整 `Builds/Stage3HotUpdateDemo` 和 CI 日志，避免把后置演示产物伪装成标准归档内容，同时保留可重新计算 SHA-256 的演示 Player 与远端包。
 

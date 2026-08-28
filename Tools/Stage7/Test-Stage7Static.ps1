@@ -125,6 +125,12 @@ if (-not $?) {
     throw '阶段7 Windows Player 真实性能采集契约未通过。'
 }
 
+$resourceStateContract = Join-Path $scriptRoot 'Test-Stage7ResourceState.ps1'
+& $resourceStateContract -ProjectPath $projectRoot
+if (-not $?) {
+    throw '阶段7 Offline Player 资源账本 canonical 契约未通过。'
+}
+
 $windowsCaptureWatchdog = Join-Path $scriptRoot 'Test-Stage7WindowsPlayerCaptureWatchdog.ps1'
 & $windowsCaptureWatchdog -ProjectPath $projectRoot
 if (-not $?) {

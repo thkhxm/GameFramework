@@ -19,7 +19,8 @@ $files = @(
     'Tools/Stage7/Test-Stage7WindowsPlayerCaptureWatchdog.ps1',
     'Tools/Stage7/Stage7Json.ps1',
     'Tools/Stage7/Test-Stage7CaptureCooldownEvidence.ps1',
-    'Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1'
+    'Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1',
+    'Tools/Stage7/Stage7ResourceState.ps1'
 )
 foreach ($relativePath in $files) {
     $path = Join-Path $resolvedProject $relativePath
@@ -39,6 +40,7 @@ $processSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[7])
 $watchdogTestSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[8]) -Raw -Encoding UTF8
 $jsonSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[9]) -Raw -Encoding UTF8
 $diagnosticSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[11]) -Raw -Encoding UTF8
+$resourceStateSource = Get-Content -LiteralPath (Join-Path $resolvedProject $files[12]) -Raw -Encoding UTF8
 
 $runtimeTokens = @(
     'Profiler.logFile',
@@ -159,6 +161,10 @@ $scriptTokens = @(
     'StreamingAssets\tgf\BuildManifest.json',
     'Assert-EmbeddedBuildManifestIdentity',
     'SnapshotTimeoutSeconds',
+    "'-stage3StateRoot'",
+    "'resource-state'",
+    'New-Stage7HistoricalResourceLedgerFixture',
+    'Assert-Stage7OfflineResourceLedgerCanonical',
     'snapshot-progress.json',
     'snapshot-timeout.json',
     'finalSnapshotProgress.captureId',
@@ -303,6 +309,10 @@ foreach ($token in @(
     'modeIndex = (($attempt - 1) + $modeOffset) % $modeOrder.Count',
     "expectedSequence = if (`$mode -ceq 'single-after-shutdown') { 1 } else { 3 }",
     '-tgfStage7DiagnosticMode',
+    "'-stage3StateRoot'",
+    "'resource-state'",
+    'New-Stage7HistoricalResourceLedgerFixture',
+    'Assert-Stage7OfflineResourceLedgerCanonical',
     '\[FRAMEWORK_STAGE7_DIAGNOSTIC_CAPTURE_READY\]',
     '\[FRAMEWORK_STAGE7_PLAYER_CAPTURE_READY\]',
     "metadata.schemaVersion -cne '3'",
@@ -324,7 +334,13 @@ foreach ($token in @(
     "@('Development', 'Il2CPP', 'ConnectWithProfiler')",
     '[ValidateRange(3, 5)]',
     '[AllowEmptyString()][string]$FailureMessage',
+    '[Parameter(Mandatory = $true)][bool]$EvidenceValid',
     '-ExpectedCaptureMode $mode',
+    '-EvidenceValid $ledgerCanonical',
+    'evidenceValid = $EvidenceValid',
+    'ledgerCanonical = $EvidenceValid',
+    'invalidEvidenceCount',
+    "'invalid'",
     'attemptsPerMode = $AttemptsPerMode',
     "'inconsistent'",
     "'inconclusive'",
@@ -336,6 +352,29 @@ foreach ($token in @(
     '[FRAMEWORK_STAGE7_DIAGNOSTIC_MATRIX_READY]')) {
     if (-not $diagnosticSource.Contains($token)) {
         throw "阶段7诊断矩阵缺少隔离、来源或分类契约：$token。"
+    }
+}
+
+$inconclusiveGuardIndex = $diagnosticSource.IndexOf(
+    "if (`$classification -ceq 'inconclusive')",
+    [StringComparison]::Ordinal)
+$readyMarkerIndex = $diagnosticSource.IndexOf(
+    '[FRAMEWORK_STAGE7_DIAGNOSTIC_MATRIX_READY]',
+    [StringComparison]::Ordinal)
+if ($inconclusiveGuardIndex -lt 0 -or
+    $readyMarkerIndex -le $inconclusiveGuardIndex) {
+    throw '阶段7诊断矩阵必须先拒绝无效或不一致证据，再输出就绪标记。'
+}
+
+foreach ($token in @(
+    'stage7-historical-current-',
+    'stage7-historical-previous-',
+    'previousStableVersion',
+    'ExpectedBuiltInVersion',
+    'Compare-Object',
+    'UTF8Encoding')) {
+    if (-not $resourceStateSource.Contains($token)) {
+        throw "阶段7 Offline 历史账本回归夹具缺少契约：$token。"
     }
 }
 
