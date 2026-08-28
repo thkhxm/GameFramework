@@ -676,11 +676,9 @@ namespace TGF.Game.Editor.Stage3
             string demoRoot)
         {
             var finalEvidencePath = Path.Combine(demoRoot, "demo-build.txt");
-            if (File.Exists(finalEvidencePath))
-            {
-                throw new BuildFailedException(
-                    "data-v2 续建只接受缺少最终构建记录的交接现场。" );
-            }
+            RequireExactEnvironment(
+                "TGF_STAGE3_RESUME_DEMO_BUILD_SHA256",
+                Sha256Utility.ComputeFile(finalEvidencePath));
 
             var playerHash = Sha256Utility.ComputeFile(playerPath);
             RequireExactEnvironment("TGF_STAGE3_RESUME_PLAYER_SHA256", playerHash);
@@ -700,33 +698,23 @@ namespace TGF.Game.Editor.Stage3
             ValidateRemoteLayout(remoteV1, false, requirements);
             ValidateRemoteLayout(remoteV2, true, requirements);
             ValidateOnlyCodePackageChanged(remoteV1, remoteV2);
-            ValidateRemoteLayout(remoteDataV2, false, requirements);
+            ValidateRemoteLayout(remoteDataV2, false, requirements, true);
             foreach (var id in ResourcePackageCatalog.OrderedIds)
             {
                 var packageName = ResourcePackageCatalog.GetPackageName(id);
                 var baseline = ComputeDirectoryFingerprint(Path.Combine(remoteV1, packageName));
                 var pending = ComputeDirectoryFingerprint(Path.Combine(remoteDataV2, packageName));
-                if (!string.Equals(baseline, pending, StringComparison.Ordinal))
+                var equals = string.Equals(baseline, pending, StringComparison.Ordinal);
+                var mustDiffer = id == ResourcePackageId.Config
+                                 || id == ResourcePackageId.Content;
+                if ((mustDiffer && equals) || (!mustDiffer && !equals))
                 {
                     throw new BuildFailedException(
-                        $"data-v2 续建基线已漂移：{packageName} 与 v1 不一致。" );
+                        $"已迁移的失败 data-v2 包指纹关系不正确：{packageName}。" );
                 }
             }
 
             Stage3ResourceIdGenerator.ValidateGeneratedSource();
-            var buildLogPath = ToAbsolute(
-                "Logs/Stage3Validation/HotUpdateDemo/build.log");
-            RequireExactEnvironment(
-                "TGF_STAGE3_RESUME_BUILD_LOG_SHA256",
-                Sha256Utility.ComputeFile(buildLogPath));
-            var buildLog = File.ReadAllText(buildLogPath, Encoding.UTF8);
-            if (CountOccurrences(buildLog, PlayerBuildMarker) != 1
-                || CountOccurrences(buildLog, ReadyMarker) != 0)
-            {
-                throw new BuildFailedException(
-                    "data-v2 续建要求原始构建日志恰好包含一次 Player 成功标记且没有最终完成标记。" );
-            }
-
             return embedded;
         }
 
@@ -751,8 +739,15 @@ namespace TGF.Game.Editor.Stage3
         private static void ValidateRemoteLayout(
             string remoteRoot,
             bool codePackageV2,
-            Stage3HotUpdateDemoRequirements requirements)
+            Stage3HotUpdateDemoRequirements requirements,
+            bool dataPackagesV2 = false)
         {
+            if (codePackageV2 && dataPackagesV2)
+            {
+                throw new BuildFailedException(
+                    "远端布局不能同时声明 CodePackage v2 与数据包 v2。" );
+            }
+
             if (!Directory.Exists(remoteRoot))
             {
                 throw new DirectoryNotFoundException($"热更新演示远端目录不存在：{remoteRoot}。" );
@@ -781,7 +776,11 @@ namespace TGF.Game.Editor.Stage3
                     throw new FileNotFoundException("热更新演示远端包缺少版本文件。", versionPath);
                 }
 
-                var expectedVersion = GetExpectedRemotePackageVersion(id, codePackageV2);
+                var expectedVersion = dataPackagesV2
+                                      && (id == ResourcePackageId.Config
+                                          || id == ResourcePackageId.Content)
+                    ? DemoDataPackageVersionV2
+                    : GetExpectedRemotePackageVersion(id, codePackageV2);
                 var actualVersion = File.ReadAllText(versionPath, Encoding.UTF8).Trim();
                 if (!string.Equals(expectedVersion, actualVersion, StringComparison.Ordinal))
                 {

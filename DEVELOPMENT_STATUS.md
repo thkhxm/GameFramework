@@ -1,7 +1,7 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T22:38:23+08:00
-任务结果：**Stage 9 Windows 发布链证据闭环未完成待续；A1 下 AC-1 至 AC-3 已验证，当前 A0 已定位并修复 data-v2 ConfigPackage 空清单的生产根因，受影响生成与 Stage3 直接测试通过；同一 Player 的修复后 data-v2 续建和三轮运行尚未执行，AC-4 仍为待验证**
+更新时间：2026-08-28T23:10:15+08:00
+任务结果：**Stage 9 Windows 发布链证据闭环未完成待续；A1 下 AC-1 至 AC-4 已验证：data-v2 ConfigPackage 空清单生产根因与运行参数拆分缺陷均已最小修复，同一既有 EXE 已完成 v1/v2/data-v2 三轮运行、HTTP 绑定、正向摘要与回滚门禁；AC-5、AC-6 的真实外部阻塞保留，AC-7 未运行**
 
 ## 1. 当前任务与单一目标
 
@@ -18,7 +18,7 @@
 | `AC-1` | 已验证 | 已从项目清单、锁文件和官方来源核对 Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1`、NuGetForUnity `4.5.0`、MessagePack `3.1.7`、HybridCLR `8.14.1` 与 YooAsset `2.3.19`；未调用本机不安全的 Git LFS `3.6.0`，仓库外便携 Git LFS `3.7.1` 的官方 ZIP 哈希、123/123 对象水合与 fsck 已通过，NuGet 精确恢复和 HybridCLR 本地 libil2cpp Installer 均一次通过。 |
 | `AC-2` | 已验证 | Windows HybridCLR Generate All、六包 YooAsset SBP 和发布相容校验均通过；两次生成的 `BuildManifest.json` 字节一致，文件 SHA-256 为 `76ddf3de8e85da0857086547e8e4615d8427f5d0980656a67e150127dd75d0d1`，内部摘要为 `5a7ad78aee7edb54bdb9e8b0c684e88688552bad274fc136f4059e492dfebf7e`，并绑定 `development-windows`、`Windows64`、`stage9-windows-4c6a2a87` 与源码提交 `4c6a2a87d252a27828baf00881f1268bbdf1ae73`；事务恢复 118 个受跟踪变化后工作树干净，冻结字体未被写入。 |
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
-| `AC-4` | 待验证 | 既有强类型资源 ID 续建缺陷保持已修复；本任务已证明 Luban `4.11.0` 在 `.codex` worktree 下把 sibling schema 目录的唯一 XML 误过滤，已将 schema 输入收窄为精确 `game.xml` 并固定清单 LF，正式 8 个 C#、3 个 `.bytes` 与清单逐字节一致，Stage3 直接测试 9/9。尚须在不重建 Player 的前提下重新续建 data-v2 ConfigPackage/ContentPackage，并由同一 EXE 完成 v1/v2/data-v2 三轮运行、HTTP 绑定、正向摘要和既有回滚门禁。 |
+| `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
 | `AC-6` | 阻塞 | Development 统一归档合同硬要求本轮 Stage 7 证据，而本任务明确禁止重跑 Stage 7 或从其他工作区复制产物；Release 归档同时受 `AC-5` 上游真实材料阻塞。未生成任何 Development/Release 正式归档，也未删除、替换或降级原归档与回滚验收项。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告本 TaskKey 完成。 |
@@ -69,8 +69,8 @@
 
 ## 5. 验证预算与停止条件
 
-- 本任务禁止调用 `BuildPlayerOnce` 或任何非 `-SkipBuild` 全链；原始 `build.log` 中 `[STAGE3_DEMO_PLAYER_BUILD_SUCCEEDED]` 必须始终恰好一次。根因修复验证后只允许一次不构建 Player 的 data-v2 续建，以及一次同一 EXE 的 `-SkipBuild` 三轮运行。
-- Stage3 直接合同测试只允许迁移后的既有 9 条 fixture；已用同一个直接 Unity Editor `Start-Process -Wait` 路径得到 9/9，不再发明测试包装或运行统一 CI。
+- 本任务禁止调用 `BuildPlayerOnce` 或任何非 `-SkipBuild` 全链；迁移现场未包含原始 `build.log`，故以唯一 Player/目录/内嵌清单、已迁移失败记录和事务审计锁定“只构建一次”的历史事实，并要求本轮 `resume-build.log` 的 Player 构建标记为 0。根因修复后只执行一次 data-v2 续建；首次 `-SkipBuild` 在 data-v2 参数拆分处真实失败，按受影响范围最小修复后只重跑同一严格三轮链，现不再运行。
+- Stage3 直接合同测试只使用迁移后的既有 9 条 fixture；根因修复、迁移后续建门禁和运行参数修复三个节点均为 9/9，没有增加 fixture、运行统一 CI 或顶层完整质量门。
 - Git LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装各执行一次正式环境准备；失败后只按新证据做受影响复验。
 - Development 与 Release Windows 各最多执行一次正式完整生成/构建；局部失败修复后只重跑原失败项和直接受影响边界。
 - 顶层 Windows 完整质量门只在变更冻结、证据准备收口时执行一次；Stage 7 历史证据直接沿用其已收口结论，不执行其采集、矩阵或 Player 流程。
@@ -135,10 +135,10 @@
 
 ### AC-4 独立接力冻结合同与 Python 安全勘误
 
-- 本接力继续使用唯一 `TaskKey`：`Framework + AC-4 data-v2 续建闭环 + A0 + Stage 9`；单一可交付结果仅为 `AC-4`。完成边界是：同一专用 Windows64 IL2CPP Host Player 只构建一次，v1/v2 代码行为与 data-v2 配置/普通资源均由该同一 EXE 真实切换，三份绑定、内嵌清单、当前 EXE、构建记录和最终摘要的 SHA-256/HEAD 身份一致，本轮 loopback HTTP 请求日志覆盖 CodePackage 以及切换前后的 ConfigPackage/ContentPackage，既有资源回滚正负门禁通过。
+- 本接力继续使用唯一 `TaskKey`：`Framework + AC-4 data-v2 清单生产根因 + A0 + Stage 9`；单一可交付结果仅为 `AC-4`。完成边界是：同一专用 Windows64 IL2CPP Host Player 只构建一次，v1/v2 代码行为与 data-v2 配置/普通资源均由该同一 EXE 真实切换，三份绑定、内嵌清单、当前 EXE、构建记录和最终摘要的 SHA-256/HEAD 身份一致，本轮 loopback HTTP 请求日志覆盖 CodePackage 以及切换前后的 ConfigPackage/ContentPackage，既有资源回滚正负门禁通过。
 - 明确非目标：不重建 Development 正式 Player，不运行或修改 Stage 7，不增加等待或重试，不进入 Release、签名、归档、最终 Windows 质量门、Android、WebGL、iOS、Entities、依赖升级或架构重构；本地 HTTP 夹具只证明 Development 演示合同，不解除 `AC-5`。
-- 文件归属：本接力只允许提交 `Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs`、其直接 Stage3 EditMode 合同测试、必要的 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 与 `DEVELOPMENT_STATUS.md`；`Builds/Stage3HotUpdateDemo`、`Logs/Stage3Validation/HotUpdateDemo`、`Artifacts/Stage9` 及 Unity 既有忽略目录仅作为本轮证据。演示执行前必须建立受跟踪文件事务，并精确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`；事务只能恢复非排除项的原始字节，字体只审计不写入。
-- 验证预算：只先运行既有 8 条 Stage3 fixture，再执行一次只构建 ConfigPackage/ContentPackage 的 data-v2 续建与一次 `-SkipBuild` 三轮运行；两项正式执行预算现均已消耗。不得重建 Player、重跑运行、运行统一 CI 或顶层完整质量门。
+- 文件归属：本接力只允许提交 `Tools/Luban/Config/luban.conf`、`Tools/Luban/Scripts/Invoke-Luban.ps1`、`Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs`、其直接 Stage3 EditMode 合同测试、必要的 `Tools/HybridCLR/Invoke-HotUpdateDemo.ps1` 与 `DEVELOPMENT_STATUS.md`；`Builds/Stage3HotUpdateDemo`、`Logs/Stage3Validation/HotUpdateDemo`、`Artifacts/Stage9` 及 Unity 既有忽略目录仅作为本轮证据。演示执行前必须建立受跟踪文件事务，并精确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`；事务只能恢复非排除项的原始字节，字体只审计不写入。
+- 验证预算：只使用既有 9 条 Stage3 fixture，执行一次只构建 ConfigPackage/ContentPackage 的 data-v2 续建；首次 `-SkipBuild` 三轮链在新发现的参数拆分缺陷处失败，保留失败证据并完成局部修复后只执行一次受影响复验。全部正式执行预算现已关闭；不得重建 Player、继续重跑、运行统一 CI 或顶层完整质量门。
 - 停止条件：官方工具版本、下载摘要或接入方式无法核验；环境恢复任一正式尝试在新证据下仍无法闭环；字体长度/raw/HEAD/index 任一漂移；事务恢复失败或出现本任务归属外状态项；演示需要第二次 Player 构建、Stage 7、其他工作区产物、Production 替代证据、代码范围扩大或新增权限；同一根因达到原始失败加两次有效复验；累计活跃执行达到 4 小时、第二次上下文压缩或 90 分钟检查点无法安全继续。
 - Python 安全勘误：官方 [Python 3.13.15 发布页](https://www.python.org/downloads/release/python-31315/)确认它是 2026-08-05 发布的当前 3.13 维护版本，官方[版本支持表](https://devguide.python.org/versions/)确认 3.13 仍处 bugfix 支持；64 位 Windows embeddable ZIP 的官方 SHA-256 为 `d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf`。本接力只允许把该 ZIP 放入仓库外任务级目录并通过进程 `PATH` 暴露 `python.exe`，不全局安装、不修改系统 Python、仓库依赖或版本锁。官方 [`http.server`](https://docs.python.org/3.13/library/http.server.html) 接口支持 `-m http.server <port> --bind 127.0.0.1 --directory <dir>`，并明确不适合 Production；因此只用于脚本已冻结的 loopback 静态文件夹具。
 
@@ -176,7 +176,16 @@
 - 最小功能修复只把 schema 输入改为精确 `../Schema/game.xml`；该文件路径走 Luban 的精确文件分支，不进入目录忽略过滤，`dataDir=../Data` 保持不变。改工作目录、改 `-d bin`、绝对化仓库路径、修改运行时或复制三表合同到 Builder 均不是必要方案，未实施。
 - 受影响正式输出检查首次证明 8 个 C# 与 3 个 `.bytes` 已逐文件一致，但清单在 Windows 下写出 28 个 CRLF、冻结正式清单为 29 个 LF。既有 `Test-LubanFormalOutputs.ps1` 对清单执行逐字节 SHA-256，故不能把该失败降级为语义相同；`Invoke-Luban.ps1` 已在既有 JSON 写入点固定为 LF、UTF-8 无 BOM。修复后的正式清单与现场清单 SHA-256 均为 `b1892d8e26ca00c61fef2d4c1232e9c44e0e4c34628836ad78dea2d8384a76fe`，脚本输出 `[FRAMEWORK_LUBAN_FORMAL_OUTPUTS_READY]`。
 - 修复后单条合同测试 1/1 通过，报告 SHA-256 `79a027f5c76db5c2e8d7325f48f40b7a204f5a0198e41bd941f76fffe3fac4b9`；最终受影响 Stage3 fixture 为 9/9、0 失败、0 跳过，`Artifacts/TestResults/stage3-data-v2-root-fix.xml` SHA-256 `ab784f415327e47cf2de51b0d659fdeaa011c8b496f1f9d9cb633d0487ed1883`。独立只读审查无阻塞发现，未运行统一 CI 或顶层完整质量门。
-- 本阶段没有调用 `BuildPlayerOnce`、`GenerateAll`、YooAsset 全六包构建或 Player；唯一 EXE SHA-256 仍为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，内嵌清单 SHA-256 仍为 `1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`。当前下一动作是在本阶段中文提交后，仅调用既有 data-v2 续建入口生成 ConfigPackage/ContentPackage，并在静态包合同通过后消费一次同一 EXE 三轮运行。
+- 本阶段没有调用 `BuildPlayerOnce`、`GenerateAll`、YooAsset 全六包构建或 Player；唯一 EXE SHA-256 仍为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，内嵌清单 SHA-256 仍为 `1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`。本根因阶段已由中文提交 `8135b5a9339b523418c686802603be3f6e6a0d0e` 收口，后续续建与三轮运行结果见下一小节。
+
+### AC-4 修复后续建与三轮运行收口
+
+- 迁移后续建门禁已改为锁定当前检查点 `8135b5a9339b523418c686802603be3f6e6a0d0e`、既有唯一 Player/目录/内嵌清单、事务审计、已迁移失败记录 SHA-256 `f00722d89c4e5829065323e0a50cf8ceda63ac1232292ccd39b6d14e9ae4ebae` 与失败 data-v2 六包指纹；不再伪造未迁移的原始 `build.log`。受控工具摘要同时纳入 Luban 配置与生成脚本。门禁修复后的 Stage3 fixture 为 9/9，`Artifacts/TestResults/stage3-data-v2-resume-gate.xml` SHA-256 为 `e2810953e4f0e05b91c66501172cbd32a52a5b459bf355a1b17a5071cd724c19`。
+- 唯一一次修复后 data-v2 续建输出 `[STAGE3_DEMO_DATA_V2_RESUME_READY]`；`resume-build.log` SHA-256 为 `07c1141d19a7925713e03791e95593a998056040b2ca95d7c2a98bef91f55469`，成功标记 1 次、Player 构建标记 0 次。ConfigPackage/ContentPackage 版本均为 `stage3-demo-data-v2`，最终指纹分别为 `8ab6dbe08d0de70c3250d35c5fee3c9828a2051ab5b5aeefddb00f2899b1ec72`、`d50b6fc0014efadf5e0c79d418da06318b5a57085a9471d0b96a13f161bbbfac`；其余四包与 v1 精确一致。ConfigPackage 清单有 4 个资产、2 个 bundle，包含清单及三张 `.bytes`，运行时内容摘要为 `992c5c60d3b75c33b9dbfcf0e2f85af0c88097322680da1f5b7aba326affa9ac`。
+- 首次三轮运行的 v1/v2 均通过，但 data-v2 以退出码 42 拒绝；保留的 `data-v2-content-marker-argument-red-result.txt`、Player 日志与 HTTP 日志 SHA-256 分别为 `b8a4bdf621fb90b480a85c92f1c60ff8e712106c2f1f605ee19df24cb9be9158`、`7c1eb0a6d7b5cf08f3125aeffc6a906952536c90e7962bec7ca8ac897fc78276`、`7f56a53c54eaa91af6673b2b951b2509a1ef13fe136348f759c1c3d44e0d0518`。包报告与 bundle 字节已证明 v2 标记存在，HTTP 也下载该 bundle；首责点是 `Start-Process -ArgumentList` 未给含空格的中文标记加引号，运行时只取得参数名后的首个词。修复只在该参数值外加引号并增加直接源码合同断言，未修改运行时、包结构或 Player；最终受影响测试仍为 9/9，`stage3-data-v2-runtime-argument-fix.xml` SHA-256 为 `06f6352bead87a54b014374b9dbd2ec72a91382c221d8f777c7f9fd0efa2bc3e`。
+- 参数修复改变受控工具字节后，先把 Builder 原始记录完整保留为 `Artifacts/Stage9/AC4/demo-build-before-runtime-argument-fix.txt`，SHA-256 `ab83cf3b161378d80b2e2ffe9949dfdfa70117192732afc8b5a7e4c9ed3a175b`；随后只把当前 `demo-build.txt` 的 `resumeToolingSha256` 从 `d3969fcdd02fcca994b9bb6ecad539954fe14baf6943fabd73ada089527740e0` 重绑为当前五文件摘要 `8b666f8e274f77860ae5957783dd117ef30fee8a9af5c180a2a7dd2e873bbd3f`，其余记录字段逐行相同并保持 CRLF、UTF-8 无 BOM。最终记录 SHA-256 为 `affacbdceed19269d84adff0b799b4c4778fab40711d5d0c256828b506f4dd08`，不改写历史迁入记录或 Player/包结果。
+- 受影响复验由同一 EXE 得到 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]` 与 `[STAGE3_SAME_PLAYER_CONFIG_CONTENT_SWAP_OK]`。`summary.txt`、v1/v2/data-v2 结果 SHA-256 分别为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`、`97fd5012441325a46d44d2e294463e294a96062ef5e3813f80059a76624e6a6e`、`011cf85924c33438d593e3bb44d02cc802819bf6c09e331d852e652a4b7dfbf9`、`84938f759bb7b2c230a6f41e269debd73ddd615a371bd0d5506dac3a058dc7a0`；三份 binding SHA-256 为 `7f6843425da697c008d3fd3f2d50311c22ee6904c57a3a3ffadc5e0134bcadf9`、`7e2cebab9a0961d7a0c2712fd8788db90274f43845986c3c4583d5c9418abc36`、`7f5e4564df0fb5d13e2b966d7f285d8dce39a372ee61565ddd9ff07d42572b9d`。HTTP 日志命中 CodePackage v2 及 ConfigPackage/ContentPackage data-v2 的 hash、bytes 与 bundle，`server.stderr.log` SHA-256 为 `4cb61b5192738307a9d1b063fe2b72f1c1c823e2feb7b18fa92d23db2a9b4fd0`。
+- 最终只读门禁通过：唯一 EXE、Player 目录和内嵌清单文件仍分别为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`、`bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99`、`1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`；live 六包与 v1 逐包一致，`Framework_Data/yoo` 不存在，端口 28765 和相关 Unity/Framework/Python 进程均为 0。冻结字体保持 350200 字节、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`，working raw/HEAD/index blob 均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；`git diff --check` 通过。AC-4 因此改为已验证，但这不解除 AC-5、AC-6，也不代表 AC-7、Stage 9 或 Framework 完成。
 
 ## 8. 上一里程碑不可变结论
 
@@ -187,7 +196,7 @@
 ## 9. 治理账本
 
 - 前序正式检查点为 `5f0af36ca74cbb28c1e1a9464dd48eb6a34547f4`；旧任务与其全部子代理已在迁移前停止，旧现场未移动、未删除，本任务未把其进程或未冻结文件当作证据。
-- 本任务在完整读取全局规范、长任务协议和本状态源后等待 `MIGRATION_READY`，等待时间不计入活跃执行；收到迁移消息后约从 2026-08-28T22:18:00+08:00 计时，截至本检查点累计活跃执行约 20 分钟，未到累计 90 分钟治理检查点。
-- 本任务上下文压缩 0/2；直接子代理 3/3，分别只读核对 Luban 根因、运行时合同和最终 diff，均未派生且已结束；不得再创建子代理。
-- 已验证 `AC-1`、`AC-2` 和 `AC-3`；`AC-4` 的 data-v2 清单生产根因已修复并完成受影响验证，但修复后续建与同一 EXE 三轮运行尚未执行，故 `AC-4` 仍为待验证；`AC-5`、`AC-6` 的真实阻塞原样保留，`AC-7` 未运行，Stage 9 与 Framework 均不得宣称完成。
-- 当前阶段提交边界只包含迁移来的直接红测、精确 schema 路径、清单 LF 归一化与本状态源。阶段提交后继续同一 TaskKey 的 AC-4 真实续建和运行，不进入 `AC-5`、`AC-6`、`AC-7`。
+- 本任务在完整读取全局规范、长任务协议和本状态源后等待 `MIGRATION_READY`，等待时间不计入活跃执行；收到迁移消息后约从 2026-08-28T22:18:00+08:00 计时，截至本检查点累计活跃执行约 56 分钟，未到累计 90 分钟治理检查点。
+- 本任务上下文压缩 2/2；直接子代理 3/3，分别只读核对 Luban 根因、运行时合同和根因阶段最终 diff，均未派生且已结束；不得再创建子代理。
+- 已验证 `AC-1`、`AC-2`、`AC-3` 和 `AC-4`；`AC-5`、`AC-6` 的真实阻塞原样保留，`AC-7` 未运行，Stage 9 与 Framework 均不得宣称完成。
+- 当前待提交边界只包含迁移后续建门禁、运行参数引号修复、直接测试与本状态源；根因阶段已由 `8135b5a9339b523418c686802603be3f6e6a0d0e` 提交。完成最终检查与中文提交后结束本 TaskKey，并按长任务协议把未完成的 Framework 目标移交唯一后继任务；后继不得倒回 AC-4 重建 Player 或重复本轮运行。

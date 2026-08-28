@@ -104,6 +104,10 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 source,
                 "public static void ResumeDataV2Build()",
                 "public static Stage3HotUpdateDemoRequirements CreateRequirements()");
+            var preflightBlock = SliceBetween(
+                source,
+                "private static BuildManifestDocument ValidateResumePrerequisites(",
+                "private static string GetEmbeddedManifestPath(");
 
             Assert.That(resumeBlock, Does.Contain("ValidateResumePrerequisites("));
             Assert.That(resumeBlock, Does.Contain("BuildRemoteDataVariant("));
@@ -111,6 +115,8 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.That(resumeBlock, Does.Not.Contain("Stage3HybridClrGate.GenerateAll("));
             Assert.That(resumeBlock, Does.Not.Contain("CompileVariant("));
             Assert.That(resumeBlock, Does.Not.Contain("ResetDirectory(demoRoot"));
+            Assert.That(preflightBlock, Does.Contain("TGF_STAGE3_RESUME_DEMO_BUILD_SHA256"));
+            Assert.That(preflightBlock, Does.Not.Contain("TGF_STAGE3_RESUME_BUILD_LOG_SHA256"));
         }
 
         [Test]
@@ -255,12 +261,40 @@ namespace TGF.Game.Tests.EditMode.Stage3
             var executeIndex = script.IndexOf(
                 "TGF.Game.Editor.Stage3.Stage3HotUpdateDemoBuilder.ResumeDataV2Build",
                 StringComparison.Ordinal);
+            var toolingBlock = SliceBetween(
+                script,
+                "function Get-ResumeToolingSha256",
+                "function Assert-ResumeOwnedChanges");
+            var ownedChangesBlock = SliceBetween(
+                script,
+                "function Assert-ResumeOwnedChanges",
+                "function Assert-NoResumeProcessOrPort");
+            var dataUpdateBlock = SliceBetween(
+                script,
+                "function Invoke-RemoteDataUpdatePlayer",
+                "$resolvedProject =");
 
             Assert.That(script, Does.Contain("[switch]$ResumeDataV2Only"));
-            Assert.That(script, Does.Contain("2e959fdeb298546e0f451a6fe884a9bf61fa23a7"));
+            Assert.That(script, Does.Contain("8135b5a9339b523418c686802603be3f6e6a0d0e"));
             Assert.That(script, Does.Contain("6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492"));
             Assert.That(script, Does.Contain("bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99"));
             Assert.That(script, Does.Contain("1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117"));
+            Assert.That(script, Does.Contain("f00722d89c4e5829065323e0a50cf8ceda63ac1232292ccd39b6d14e9ae4ebae"));
+            Assert.That(script, Does.Contain("TGF_STAGE3_RESUME_DEMO_BUILD_SHA256"));
+            Assert.That(script, Does.Not.Contain("TGF_STAGE3_RESUME_BUILD_LOG_SHA256"));
+            foreach (var relativePath in new[]
+                     {
+                         "Tools/Luban/Config/luban.conf",
+                         "Tools/Luban/Scripts/Invoke-Luban.ps1",
+                     })
+            {
+                Assert.That(toolingBlock, Does.Contain(relativePath));
+                Assert.That(ownedChangesBlock, Does.Contain(relativePath));
+            }
+
+            Assert.That(
+                dataUpdateBlock,
+                Does.Contain("('\"' + $demoContentMarkerV2 + '\"')"));
             Assert.That(preflightIndex, Is.GreaterThanOrEqualTo(0));
             Assert.That(executeIndex, Is.GreaterThan(preflightIndex));
         }
