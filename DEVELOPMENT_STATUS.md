@@ -1,36 +1,36 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T00:59:32+08:00
-任务结果：**TGF Unity 协议 LF 确定性修复未完成待续；当前 A0/C1 切片已取得原始字节红测、完成四个 Windows `WriteAllLines` 写入点的最小修复，并证明两次实际同步的十项目标与 HEAD 冻结原始对象逐字节一致，全部文本输出为 UTF-8 无 BOM、仅 LF。导出直接测试与同步检查已验证；受影响静态/集成入口在恢复锁定 NuGet 缓存后，因四个未跟踪且不存在的 Unity 生成 `.csproj` 阻塞，生成它们必须启动本切片明确禁止的 Unity，因此静态编译与 `-PrepareOnly` 集成未完成。上游 AC-6 正式链 1/1 未重跑，Player、Stage 7、BuildReport、归档和 AC-7 均未启动。**
+更新时间：2026-08-29T01:24:35+08:00
+任务结果：**TGF Unity LF 静态/集成门真实验证切片已在首个失败项安全收口，结果为真实失败而非完成。项目锁定 Unity `6000.5.10f1 (3bd4f66ad299)` 只启动一次并正常退出，当前 Worktree 真实生成四个所需 `.csproj`，既有同步、冻结原始字节断言与五项静态编译均通过；`Test-TGFUnityIntegration.ps1 -PrepareOnly` 随后启动本地参考服并完成 WebSocket 握手与心跳，但因 `Server/TGFReference/.env.dev` 不存在、`LoginTokenSecret` 未配置而无法签发本地短期登录令牌，协议冒烟退出码为 1，未取得协议就绪或集成准备完成标记。相关进程与端口已经清零，本切片未运行 AC-6 正式链、Player、Stage 7、BuildReport、归档、Release 或 AC-7，不代表 AC-6、Stage 9 或 Framework 完成。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + TGF Unity 协议 LF 确定性修复 + A0 + Stage 9 AC-6 前置`。
-- 当前任务等级为 `C1`；项目总合同仍为 `A1`，本任务只修复 AC-6 Development 正式链的 TGF Unity 协议换行前置，不代表 AC-6、Stage 9 或 Framework 完成。
-- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\dcfa\Framework`，启动基线为 detached HEAD `a0b1d503863023c9f381bdb2b968b87aad4e6078`；不得读写其他 worktree。
+- 当前唯一 `TaskKey`：`Framework + TGF Unity LF 静态/集成门真实验证 + A0 + Stage 9 AC-6 前置`。
+- 当前任务等级为 `C1`；项目总合同仍为 `A1`，本任务只真实生成当前 Worktree 的 Unity 工程文件并验证既有 TGF 静态/集成门，不代表 AC-6、Stage 9 或 Framework 完成。
+- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\260f\Framework`，启动基线为 detached HEAD `2e137f994e5695a207101e9a0d516b22b4971d18`；不得读写其他 worktree。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`，治理纠正提交为本切片起点；同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
-## 1.1 当前切片冻结验收合同 A0
+## 1.1 当前验证切片冻结验收合同 A0
 
 ### 单一结果
 
-- 使 `Tools/TGF/Sync-TGFUnityProtocol.ps1` 与 `Tools/TGF/Export-TGFUnityProtocol.ps1` 在 Windows 确定性输出 UTF-8 无 BOM、仅 LF，并以原始字节合同证明重复生成稳定且与仓库冻结输出一致。
-- 该结果只解除 AC-6 Development 的协议同步前置，不运行或替代 AC-6 正式链、Player、Stage 7、BuildReport、归档、Release 或 AC-7。
+- 在没有其他 Unity/Player/TGF 冲突进程的前提下，只使用项目锁定的 Unity `6000.5.10f1` 对当前 Worktree 做一次真实导入和工程文件生成并正常退出；随后通过既有 `Test-TGFUnityIntegration.ps1 -PrepareOnly` 取得静态编译、本地参考服与协议冒烟的真实结果。
+- 该结果只闭合已修复 LF 前置的静态/集成验证，不运行或替代 AC-6 正式链、Player、Stage 7、BuildReport、归档、Release 或 AC-7。
 
 ### 编号验收项
 
-1. `TGF-LF-1`：cwd、HEAD、Git 清洁状态和冻结字体身份与 `MIGRATION_READY` 一致，启动基线精确为 `a0b1d503863023c9f381bdb2b968b87aad4e6078`。
-2. `TGF-LF-2`：先强化现有测试，并在生产脚本未修改时取得原始字节红测，明确识别导出索引 CR 字节和同步生成 C# 与冻结文件漂移。
-3. `TGF-LF-3`：四个写入点使用 UTF-8 无 BOM、显式 LF；两次实际同步的十项目标 SHA-256 稳定，并与 HEAD 未经过 Git 过滤器的冻结对象逐字节一致，四个冻结生成工件不发生内容变化。
-4. `TGF-LF-4`：运行导出直接测试、同步检查及受影响 TGF 静态/集成测试；禁止启动 Unity，真实缺失 Unity 生成项目文件时必须保持该项待验证，不得绕过静态编译门。
-5. `TGF-LF-5`：只提交获授权的四个 TGF 脚本、必要测试与本状态源，使用中文提交信息，冻结字体和其他生成内容不得进入提交，收口后工作树清洁。
+1. `TGF-VERIFY-1`：独立复核 cwd、起始提交、Git 清洁状态、冻结字体、锁定 NuGet 缓存、两份已水合字体、四个缺失工程文件以及迁移前进程与端口闸门，全部与 `MIGRATION_READY` 一致。
+2. `TGF-VERIFY-2`：核对 `ProjectVersion.txt`、Unity 官方发布身份、本机 Editor 绝对路径与产品版本；实际启动前再次确认全系统没有其他 Unity/Player/TGF 冲突进程和 8082 监听。
+3. `TGF-VERIFY-3`：Unity 只启动一次，命令只用于当前 Worktree 的真实导入和工程文件生成；记录绝对路径、版本、命令、退出码与完整日志，并确认 Unity 正常退出。
+4. `TGF-VERIFY-4`：四个根目录 `.csproj` 均由本次当前项目导入生成、存在且未被 Git 跟踪；既有 `Test-TGFUnityIntegration.ps1 -PrepareOnly` 不加跳过参数并真实通过静态编译、本地参考服和协议冒烟。
+5. `TGF-VERIFY-5`：验证后 Unity、Player、参考服、协议冒烟进程与端口 8082 全部清零；只提交本状态源，使用中文提交信息，工作树除允许的 Git 忽略环境工件外符合交付约定。
 
 ### 执行预算与完成边界
 
-- 上游 `development-windows` 正式完整链已消费 1/1，本切片不得重跑；不得启动 Unity、Player、Stage 7、BuildReport、Development 归档、Release 或 AC-7。
-- 只运行协议导出/同步直接合同与不启动 Unity 的静态、`Test-TGFUnityIntegration.ps1 -PrepareOnly` 受影响边界；缺少 Unity 生成 `.csproj` 时记录真实阻塞并停止扩大验证。
+- Unity 只允许为当前项目工程生成启动一次并正常退出；不得启动第二实例，不得构建 Player，也不得运行上游 `development-windows` 正式链。
+- 四个工程文件生成后只运行一次既有 `Test-TGFUnityIntegration.ps1 -PrepareOnly`；首个真实失败项即为本切片停止扩张点，不修改功能代码、脚本、包清单、锁文件或冻结生成内容。
 - 不应用 stash，不升级或替换 Unity、TGF、Go、protobuf、NuGetForUnity 或其他依赖，不修改冻结字体、协议内容、Stage 7 语义或其他里程碑文件。
 
 ## 2. 冻结验收合同 A1
@@ -42,7 +42,7 @@
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 未完成（Development 协议前置实现已修复但受影响门未闭合；Release 阻塞） | TGF Unity 协议四个 Windows 换行写入点已完成最小修复，直接原始字节合同和两次实际同步通过，冻结十项目标未变化；但受影响静态/集成入口缺少四个 Unity 生成 `.csproj`，本切片禁止启动 Unity，故前置修复尚未完整验收。上游正式链 1/1 不重跑，没有生成本轮 Player、Stage 7、BuildReport、ZIP 或回滚冒烟证据。Release 归档仍受 `AC-5` 上游真实材料阻塞。 |
+| `AC-6` | 未完成（Development 静态门已通过、协议冒烟受本地密钥配置阻塞；Release 阻塞） | TGF Unity 协议四个 Windows 换行写入点、直接原始字节合同和两次实际同步均已验证，冻结十项目标未变化；锁定 Unity 已真实生成四个 `.csproj`，既有五项静态编译通过，本地参考服完成 WebSocket 握手和心跳。协议冒烟随后因 `.env.dev` 不存在且 `LoginTokenSecret` 未配置而无法签发本地短期登录令牌，未取得 `[TGF_PROTOCOL_SMOKE_READY]` 或 `[TGF_UNITY_INTEGRATION_PREPARED]`。上游正式链 1/1 不重跑，没有生成本轮 Player、Stage 7、BuildReport、ZIP 或回滚冒烟证据；Release 归档仍受 `AC-5` 上游真实材料阻塞。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告 Stage 9/A1 完成。 |
 
 ### 完成条件
@@ -57,7 +57,7 @@
 - 官方来源无法确认锁定工具的准确版本、支持状态或既有接入方式，或便携 Git LFS `3.7.1` 的下载哈希不等于官方发布值。
 - Production HTTPS/WSS 服务、Authenticode 签名钩子、受信证书或时间戳材料缺失。
 - Development 归档仍缺冻结合同要求的本轮 Stage 7 产物；已结束 AC-4 TaskKey 的“不重跑、不复制”范围限制只解释本任务为何未执行，不构成后继任务的外部阻塞。有权后继必须在自身明确范围和可追溯来源下满足原合同，不能以历史结论或其他工作区文件冒充本轮证据。
-- TGF Unity 协议换行根因已修复并通过直接原始字节合同；当前受影响静态/集成门缺少 `TGF.Game.Network.Contracts.AOT.csproj`、`TGF.Game.Network.Transport.AOT.csproj`、`TGF.Game.HotUpdate.NetworkHandlers.csproj` 与 `TGF.Game.Tests.EditMode.Stage5.csproj`。四文件均未跟踪且当前不存在，项目既有门要求通过 Unity 导入生成，本切片禁止启动 Unity，因此不得绕过或伪造通过。
+- TGF Unity 协议换行根因、四个 Unity 工程文件和静态编译门均已真实验证；当前协议冒烟的首个失败项为本地参考服登录令牌密钥未配置：`Server/TGFReference/.env.dev` 不存在，`LoginTokenSecret` 为空，本地令牌签发器因此退出。原协议冒烟与集成准备验收保持不变，不得以握手、心跳或静态编译通过冒充完整通过。
 - Unity、HybridCLR、YooAsset 或 IL2CPP 在本机真实执行中出现不能在当前范围内消除的外部失败。
 
 ## 3. 明确非目标
@@ -73,40 +73,41 @@
 ### 允许写入
 
 - 单一状态源：`DEVELOPMENT_STATUS.md`。
-- 本切片只允许修改 `Tools/TGF/Sync-TGFUnityProtocol.ps1`、`Tools/TGF/Export-TGFUnityProtocol.ps1`、其直接测试 `Tools/TGF/Test-TGFUnityProtocolExport.ps1`、`Tools/TGF/Test-TGFUnityClientStatic.ps1`，仅在直接必要时修改 `Tools/TGF/Test-TGFUnityIntegration.ps1`，以及本状态源。
-- 本轮可重现且被 Git 忽略的环境仅限 `Tools/TGF/.cache/`、锁定 NuGet 恢复产生的 `Assets/Packages/`、`Temp/` 及既有 TGF 测试日志目录；不得把缓存或日志作为实现提交。
-- 协议同步可以覆写十项冻结生成目标，但必须先后以 SHA-256 和未经过 Git 过滤器的 HEAD 对象证明原始字节严格等同；任何内容变化均不得提交。
+- Unity 本次导入允许生成且被 Git 忽略的 `Library/`、`Temp/`、`Logs/`、根目录 `.csproj`、`.sln` 或 `.slnx` 等环境工件；这些工件只用于当前 Worktree 验证，不得提交。
+- 允许继续使用迁移闸门已核验的项目既有锁定 NuGet 缓存 `Assets/Packages/` 和既有 TGF 测试缓存/日志目录；不得把缓存或日志作为提交内容。
+- 本切片原则上不修改功能代码、脚本、包清单、锁文件或冻结生成内容；若验证发现代码首责，只记录真实失败证据和状态，不在本切片顺手修复。
 
 ### 禁止触碰
 
 - `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试、判定语义与实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义。
 - `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：其工作区文件应保持 350200 字节，raw blob、HEAD 与 index 哈希应保持 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；不得提交、覆盖、还原或夹带。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 不启动 Unity、Player 或 AC-6 正式链；不运行 Stage 7、BuildReport、Development 归档、AC-5、Release、签名、AC-7 或其他平台验收，不升级依赖或工具。
+- 除本切片唯一一次 Unity Editor 工程生成外，不启动第二个 Unity 实例或任何 Player；不运行 AC-6 正式链、Stage 7、BuildReport、Development 归档、AC-5、Release、签名、AC-7 或其他平台验收，不升级依赖或工具。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
-### 仓库外任务级工具
+### 当前迁移环境身份
 
-- 只允许将官方 `git-lfs-windows-amd64-v3.7.1.zip` 下载到仓库外独立缓存；SHA-256 必须精确等于 `8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`。
-- 只允许在本任务命令中通过绝对路径或进程级 `PATH` 调用其中的 `git-lfs.exe`；不得运行安装程序、`git lfs install`、全局配置修改或系统 Git 替换。
-- 便携工具缓存不是项目工件，不得复制进仓库、不得提交，也不得改变 `Packages/manifest.json`、锁文件或任何依赖版本。
+- `Assets/Packages/` 当前为 25 个文件、2408342 字节；逐文件清单摘要为 `a30fdc508178fb50a133b05f8da68cab68a0b010ecdc6de44d71aa6ea8a90d45`，版本严格为 Google.Protobuf `3.36.0`、MessagePack/Annotations/Analyzer `3.1.7` 与 Microsoft.NET.StringTools `17.11.4`。
+- 两份 `NotoSansSC-Regular.otf` 当前均为 8331336 字节、SHA-256 `faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9` 且不是 LFS 指针；迁移使用的仓库外 Git LFS `3.7.1` 已复核版本与二进制 SHA-256 `690f49b6aaa4d9dd707e08419d18f11ac2cb18051aa6779a6badff7d7c4ee95a`，本切片不再调用它。
+- 以上环境工件不得复制到其他位置、提交或用于解除当前冻结验收之外的任何门禁。
 
 ## 5. 验证预算与停止条件
 
-- 生产脚本修改前只运行一次导出原始字节红测和一次同步 `-Check` 红测；实现后运行导出直接测试、同步检查、两次实际同步与原始字节/HEAD 对象核对。
-- 受影响静态与集成只通过 `Test-TGFUnityIntegration.ps1 -PrepareOnly` 入口运行；该入口可执行 TGF 客户端静态编译、本地参考服和协议冒烟，但不得越过 `-PrepareOnly` 启动 Unity。
-- 首次集成前置因缺少锁定 `Google.Protobuf 3.36.0` DLL 失败后，只执行一次项目既有 `Test-NuGetCleanRestore.ps1 -RestoreOnly`；恢复版本严格来自 `Assets/packages.config`，不升级依赖。复验在四个 Unity 生成 `.csproj` 缺失处停止，不得新增跳过参数或伪造工程文件。
+- Unity 启动预算为 1 次；必须使用绝对路径 `E:\unity\Editor\6000.5.10f1\Editor\Unity.exe`、当前项目绝对路径、批处理模式、正常退出和当前 Worktree 内独立日志，不得使用 Unity CLI 包装器启动第二实例。
+- Unity 启动前再次核对全系统 Unity/Player/TGF 相关进程与端口 8082；发现任何不属于当前 Worktree 的 Unity 立即停止并报告，不得终止或借用其他任务进程。
+- 四个根目录 `.csproj` 生成并完成身份核对后，只运行一次 `pwsh -NoProfile -File .\Tools\TGF\Test-TGFUnityIntegration.ps1 -PrepareOnly`；不得新增跳过参数或手工伪造工程文件。
+- `-PrepareOnly` 必须通过既有同步检查、冻结原始字节断言、四项目静态编译、本地参考服和协议冒烟；首个失败项保留原验收并停止扩张，不运行正式链，也不在本切片修改首责代码。
 - 上游 `development-windows` 正式链 1/1 继续冻结，不得重建 Player、Stage 7、BuildReport、归档或运行 AC-7。
 - 同一根因只允许原始失败和两次有效修复复验；第三次仍失败即停止叠加修复并交接。
 - 单任务累计活跃执行上限 4 小时；每 90 分钟运行治理检查点；上下文压缩上限 2 次；直接且不得派生的子代理上限 3 个。
-- 任一冻结字体身份漂移、Git 出现来源不明变更、需要写入禁止文件、需要启动 Unity、需要从其他 worktree 取证或累计预算触界，立即停止到安全状态并交接。
+- 任一冻结字体身份漂移、Git 出现来源不明的受跟踪变更、需要写入禁止文件、需要第二次 Unity 启动、需要从其他 worktree 取证或累计预算触界，立即停止到安全状态并交接。
 
 ## 6. 启动现场与已知事实
 
-- 当前唯一 worktree：`C:\Users\Administrator\.codex\worktrees\dcfa\Framework`，本切片启动时 detached HEAD 为 `a0b1d503863023c9f381bdb2b968b87aad4e6078`；`MIGRATION_READY` 后自行复核 `git status --short --branch` 仅为 `## HEAD (no branch)`。
-- 冻结字体长度为 350200，SHA-256 为 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`；禁用 LFS clean/filter 后的工作区原始对象、索引对象和 HEAD 对象均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`，本切片未覆盖、暂存或还原该文件。
-- 上游正式链已证明四项漂移只来自 Windows CRLF：三份同步生成 C# 和 `ProtocolBundle.sha256` 经 LF 规范化后与仓库冻结输出一致；其余六项协议同步文件原始字节一致。
-- 当前根目录没有任何 `.csproj` 或解决方案文件；四个受影响静态编译项目均不存在且未被 Git 跟踪，项目既有测试明确要求由 Unity 导入生成。不得从其他 worktree 复制，也不得在本切片启动 Unity。
+- 当前唯一 worktree：`C:\Users\Administrator\.codex\worktrees\260f\Framework`，本切片启动时 detached HEAD 为 `2e137f994e5695a207101e9a0d516b22b4971d18`；收到 `MIGRATION_READY` 后独立复核 `git status --short --branch` 仅为 `## HEAD (no branch)`。
+- 冻结字体长度为 350200，SHA-256 为 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`；工作区原始对象、索引对象和 HEAD 对象均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`，本切片未覆盖、暂存或还原该文件。
+- `ProjectSettings/ProjectVersion.txt` 锁定 `6000.5.10f1 (3bd4f66ad299)`；Unity 官方发布页给出相同版本和 changeset。本机 Editor 绝对路径为 `E:\unity\Editor\6000.5.10f1\Editor\Unity.exe`，产品版本为 `6000.5.10f1_3bd4f66ad299`，文件 SHA-256 为 `1766dfb9e4c7ae7c62f0cd155530a6f7efcb6ce820b648758d744a9f93558f4f`。
+- Unity 启动前第二次闸门确认全系统 Unity/Player/TGF 相关冲突进程为 0，端口 8081 与 8082 均无监听。单次导入后根目录真实存在 48 个 `.csproj` 与 `Framework.sln`；四个受影响项目均由本次导入生成，未被 Git 跟踪并命中 `.gitignore:40` 的 `*.csproj` 规则。
 
 ### 6.1 本切片正式执行结果
 
@@ -123,8 +124,18 @@
 - 最小实现只修改四个既有写入点：导出索引和三份同步生成 C# 均改为 `WriteAllText`、UTF-8 无 BOM、显式 LF 和末尾 LF。`TgfProtocolFacts.Generated.cs` 的冻结常量继续按历史 CRLF 规范化索引字节计算，避免仅因输出换行修复改变协议内容；十项冻结生成目标均未发生字节变化。
 - `Test-TGFUnityProtocolExport.ps1` 通过并输出 `[TGF_UNITY_PROTOCOL_EXPORT_DETERMINISTIC]`；它连续导出两次，逐文件比较七项 SHA-256，并对六项文本输出验证合法 UTF-8、无 BOM、无 CR 且以 LF 结尾。`Sync-TGFUnityProtocol.ps1 -Check` 通过并输出 `[TGF_UNITY_PROTOCOL_SYNC_VERIFIED]`。
 - 两次实际同步均输出 `[TGF_UNITY_PROTOCOL_SYNCED]`；十项目标在生成前、第一次和第二次生成后的 SHA-256 完全一致，且 `git hash-object --no-filters` 与各自 HEAD 对象逐项相同。四个受影响冻结工件证据为：Catalog `2114` 字节、29 LF、SHA-256 `710eeb0fa95090c118c6019e28954b0336acdbdcbb83cd917d20a71cfda2658f`；ErrorCodes `681` 字节、17 LF、SHA-256 `0eee4468599dc703da9b38ffd056d7bb90ecc5e130062f3226f1415d1450bdd9`；Facts `1045` 字节、18 LF、SHA-256 `de97c9114e9abc6bc0267fb0350a2ffdf0d4282e99fbbd45319a6568b2186189`；Bundle `534` 字节、6 LF、SHA-256 `9868b54b1c11d1037907a09e233095f8d76da415d6a9aa2f40ade20c2121ec93`。四项均为 UTF-8 无 BOM、0 CR。
-- `Test-TGFUnityIntegration.ps1 -PrepareOnly` 首次在静态前置缺少 `Google.Protobuf 3.36.0` DLL 处失败；项目既有 `Test-NuGetCleanRestore.ps1 -RestoreOnly` 随后严格恢复 `packages.config` 锁定的五个包并输出 `[NUGET_CLEAN_RESTORE_READY]`，未升级依赖。受影响复验已通过同步检查和新增冻结原始字节断言，但在四个 Unity 生成 `.csproj` 缺失处停止，尚未进入静态编译、参考服启动或协议冒烟。
-- 失败收口复核确认端口 `8082` 无监听、当前 worktree 相关 Unity/Player/参考服/协议冒烟/令牌签发进程为 0。本切片未启动 Unity，未运行 AC-6 正式链、Player、Stage 7、BuildReport、归档、Release 或 AC-7；`TGF-LF-4` 保持待验证，任务结果不得标记完成。
+- LF 修复切片中的 `Test-TGFUnityIntegration.ps1 -PrepareOnly` 首次在静态前置缺少 `Google.Protobuf 3.36.0` DLL 处失败；项目既有 `Test-NuGetCleanRestore.ps1 -RestoreOnly` 随后严格恢复 `packages.config` 锁定的五个包并输出 `[NUGET_CLEAN_RESTORE_READY]`，未升级依赖。该切片受影响复验已通过同步检查和新增冻结原始字节断言，但在四个 Unity 生成 `.csproj` 缺失处停止，当时尚未进入静态编译、参考服启动或协议冒烟。
+- LF 修复切片的失败收口复核确认端口 `8082` 无监听、相关 Unity/Player/参考服/协议冒烟/令牌签发进程为 0；该切片未启动 Unity，未运行 AC-6 正式链、Player、Stage 7、BuildReport、归档、Release 或 AC-7，`TGF-LF-4` 当时保持待验证。其后继真实验证结果见 6.3，两个切片均不得标记为 AC-6 或项目完成。
+
+### 6.3 TGF Unity 静态/集成门真实验证结果
+
+- Unity 绝对路径为 `E:\unity\Editor\6000.5.10f1\Editor\Unity.exe`，产品版本 `6000.5.10f1_3bd4f66ad299`、文件 SHA-256 `1766dfb9e4c7ae7c62f0cd155530a6f7efcb6ce820b648758d744a9f93558f4f`。唯一一次命令为 `"E:\unity\Editor\6000.5.10f1\Editor\Unity.exe" -batchmode -nographics -quit -disable-assembly-updater -projectPath C:\Users\Administrator\.codex\worktrees\260f\Framework -logFile C:\Users\Administrator\.codex\worktrees\260f\Framework\Logs\TGFUnityValidation\unity-project-generation.log`；运行时间为 `2026-08-29T01:13:43.0243424+08:00` 至 `2026-08-29T01:17:30.5479255+08:00`，PID `8532` 自然退出，退出码 0。日志为 3570030 字节、SHA-256 `8c5a558bc99d579aa4fd2459a831b1e44d3d0e2e32829d2ecd4deb65ac26f806`，包含 `Exiting batchmode successfully now!`。
+- 四个工程文件均在 Unity 启动后、退出前由当前项目生成，`AssemblyName` 与文件名一致，生成器均为 Visual Studio Editor `2.0.26`，且全部未被 Git 跟踪并受 `*.csproj` 忽略：`TGF.Game.Network.Contracts.AOT.csproj` 为 44012 字节、SHA-256 `61683bb9bb444ea15cf2ba1599eae69bace38b8a1d024170cbbf71916a6d8e00`、ProjectGuid `{3E743FDD-83E6-3392-89C8-D28F10809689}`；`TGF.Game.Network.Transport.AOT.csproj` 为 79722 字节、SHA-256 `a3d7e0bd5c5d30a5488532c291eb4f2fc3d400cf4d5e40038a7720c53c3b2875`、ProjectGuid `{487F0AB8-574F-322D-3468-848F3F60C752}`；`TGF.Game.HotUpdate.NetworkHandlers.csproj` 为 43447 字节、SHA-256 `51613e2a8040c464f7162886fc829102c3a476e66b770dd6cbf6c875beb10ee9`、ProjectGuid `{514843D2-FFBD-5F64-BB94-9AB152C065B7}`；`TGF.Game.Tests.EditMode.Stage5.csproj` 为 80490 字节、SHA-256 `4cca4e7f1b0e24f7412618075c9ceabf65f12999e193eabe941d0fcd23d35eb4`、ProjectGuid `{DD967925-C977-0260-ADC6-4A9CE19BD823}`。
+- 唯一一次集成命令为 `pwsh -NoProfile -File .\Tools\TGF\Test-TGFUnityIntegration.ps1 -PrepareOnly`；运行时间为 `2026-08-29T01:20:25.5133628+08:00` 至 `2026-08-29T01:21:42.7983525+08:00`，退出码 1。失败前两轮协议生成、导出和同步检查均通过并分别输出 `[TGF_PROTOCOL_GENERATED]`、`[TGF_UNITY_PROTOCOL_EXPORTED]` 与 `[TGF_UNITY_PROTOCOL_SYNC_VERIFIED]`，随后输出 `[TGF_UNITY_CLIENT_STATIC_READY]`；五份静态编译日志均已产生且无新增跳过参数。
+- `Logs/CI/TGF/static-compile/` 下五份静态编译日志身份分别为：`Stage6Tests.log` 2726373 字节、SHA-256 `4c97fb3c1b0f04dc1ecefc269e53651aa8f93444a4fff4dc535ff1fb553409ad`；`TGF.Game.HotUpdate.NetworkHandlers.csproj.log` 80782 字节、SHA-256 `f8ed6d4a2558efb405c84901e407935e5881c249600da16dd69e7dae30f625cc`；`TGF.Game.Network.Contracts.AOT.csproj.log` 57082 字节、SHA-256 `ab031ee191e728f0b9e603dd3ac25e33a629f0252da642a81cdad6367bd2f8e1`；`TGF.Game.Network.Transport.AOT.csproj.log` 372271 字节、SHA-256 `c59beb5dfc842d53dd929dcc50daa2e43a15b807ee74280ca4b528379c9c1fb3`；`TGF.Game.Network.Transport.AOT.WebGL.csproj.log` 374447 字节、SHA-256 `fb560e636f118f928c87c4e25fd7808a7759e279bbe6fd74ede9767dd67a5c66`。
+- 本地参考服已真实监听 `0.0.0.0:8082/ws`，协议冒烟完成无效握手拒绝、有效握手与心跳后，在签发本地短期登录令牌处首次失败：`TGF WebSocket 协议冒烟失败： 签发本地短期登录令牌失败: tgf/rpc: login token secret 未配置`，外层在 `Tools/TGF/Test-TGFUnityIntegration.ps1:190` 抛出“服务端协议冒烟失败，退出码 1”。`Logs/CI/TGF/stage6-tgf-protocol-smoke.log` 为 2596 字节、SHA-256 `1340b79f7ea1ce487cb135b8bb638a7cc45bbc93431b3321d7e3011f51350b50`；参考服 stdout/stderr 日志 SHA-256 分别为 `3483ef02997128cceb4515905ba7c1655f1b02262c908061265aebfd42bd8a81` 与 `7fc6f8d6d81b773063f6a4b25afd0a606378e0e9e9a59844affb3e379e23a950`。未输出 `[TGF_PROTOCOL_SMOKE_READY]` 或 `[TGF_UNITY_INTEGRATION_PREPARED]`。
+- `finally` 清理后 Unity、UnityCrashHandler64、UnityShaderCompiler、bee_backend、TGFFramework、framework-server、protocol-smoke 与 local-token-issuer 相关进程均为 0，端口 8081/8082 无监听，`credential.tmp` 不存在，当前进程没有 `TGF_STAGE6_*` 环境变量。Unity 导入产生的 `UniversalRenderPipelineGlobalSettings.asset` 序列化漂移已恢复为起始提交对象 `aadd86ef6e3c55f0992799544ee477df18eea469`；冻结字体与协议生成内容均未进入变更，受跟踪变更只剩本状态源。
+- 该失败是缺少当前范围未获授权创建的本地验证配置，而不是工程文件或静态编译失败。本切片按首个失败项停止，不创建 `.env.dev`、不注入密钥、不修改代码或脚本、不第二次启动 Unity、不重跑 `-PrepareOnly`，并保留完整协议冒烟验收。
 
 ## 7. A1 安全勘误与官方核验
 
@@ -137,12 +148,13 @@
 
 官方版本来源：
 
-- Unity：[6000.5.10f1 发布说明](https://unity.com/cn/releases/editor/whats-new/6000.5.10f1)、[Unity CLI 发布说明](https://docs.unity.com/en-us/unity-cli/release-notes)与[使用指南](https://docs.unity.com/en-us/unity-cli/use-unity-cli)。
+- Unity：[6000.5.10f1 发布说明](https://unity.com/cn/releases/editor/whats-new/6000.5.10f1)、[Unity 6000.5 Editor 命令行参数](https://docs.unity3d.com/6000.5/Documentation/Manual/EditorCommandLineArguments.html)、[Unity CLI 发布说明](https://docs.unity.com/en-us/unity-cli/release-notes)与[使用指南](https://docs.unity.com/en-us/unity-cli/use-unity-cli)。
 - HybridCLR：[v8.14.1 package.json](https://github.com/focus-creative-games/hybridclr_unity/blob/v8.14.1/package.json)、[版本映射](https://github.com/focus-creative-games/hybridclr_unity/blob/v8.14.1/Data~/hybridclr_version.json)与[安装说明](https://www.hybridclr.cn/en/docs/basic/install)。
 - YooAsset：[2.3.19 发布页](https://github.com/tuyoogame/YooAsset/releases/tag/2.3.19)与[包清单](https://github.com/tuyoogame/YooAsset/blob/2.3.19/Assets/YooAsset/package.json)；SBP：[Unity 6000.5 官方包页](https://docs.unity3d.com/6000.5/Documentation/Manual/com.unity.scriptablebuildpipeline.html)。
 - NuGetForUnity：[v4.5.0 发布页](https://github.com/GlitchEnzo/NuGetForUnity/releases/tag/v4.5.0)与[首次检出恢复说明](https://github.com/GlitchEnzo/NuGetForUnity/blob/v4.5.0/README.md#restoring-packages-after-a-fresh-checkout)。
 - MessagePack：[v3.1.7 发布页](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v3.1.7)、[Unity 支持说明](https://github.com/MessagePack-CSharp/MessagePack-CSharp/blob/v3.1.7/README.md#unity-support)与[AOT 说明](https://github.com/MessagePack-CSharp/MessagePack-CSharp/blob/v3.1.7/README.md#aot-code-generation)。
 - .NET：[SDK 10.0.400 官方下载页](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)与[运行时 Major roll-forward 说明](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet#options-for-running-an-application)。
+- TGF 与协议工具：[tgf v2.2.0 发布页](https://github.com/thkhxm/tgf/releases/tag/v2.2.0)、[Go 发布历史](https://go.dev/doc/devel/release)、[protobuf v36.0 发布页](https://github.com/protocolbuffers/protobuf/releases/tag/v36.0)与[protobuf-go v1.36.11 发布页](https://github.com/protocolbuffers/protobuf-go/releases/tag/v1.36.11)；本轮实际版本分别为 `tgfctl v2.2.0`、`go1.26.4`、`protoc 36.0` 与 `protoc-gen-go v1.36.11`，均未升级。
 
 ### AC-1 执行证据
 
@@ -236,8 +248,8 @@
 ## 9. 治理账本
 
 - 当前 TaskKey 从收到 `MIGRATION_READY` 后的首次复核开始计时；累计活跃执行约 20 分钟，尚未到 90 分钟检查点，4 小时强制边界未触达。
-- 当前上下文压缩 0/2；直接且不得派生的子代理 0/3；未创建任何后续任务。
-- `TGF-LF-1` 至 `TGF-LF-3` 已验证；`TGF-LF-4` 因四个 Unity 生成 `.csproj` 缺失而阻塞；`TGF-LF-5` 由本文件所在中文提交和提交后清洁复核证明。该阻塞不降低原静态/集成验收。
-- 上游 `development-windows` 完整链仍为已消费 1/1，当前切片调用 0 次；Unity、Player、Stage 7、BuildReport、Development 归档、Release、AC-7 调用均为 0。锁定 NuGet `-RestoreOnly` 使用 1 次；受影响 `-PrepareOnly` 集成入口运行 2 次，分别得到缺包前置失败和恢复后的 `.csproj` 真实阻塞。
-- 唯一下一动作：由总协调在明确允许启动 Unity 的独立验证切片中，基于本切片提交由当前项目真实导入生成四个根目录 `.csproj`，随后运行 `pwsh -NoProfile -File .\Tools\TGF\Test-TGFUnityIntegration.ps1 -PrepareOnly`；只有该受影响门通过后，才能为新的 AC-6 Development 切片分配新的正式链预算。
-- 当前任务只形成可验证中文提交和精简交接后停止；不得把原始字节合同通过冒充静态编译、集成、AC-6、AC-7、Stage 9 或 Framework A1 完成。
+- 当前上下文压缩 1/2；直接且不得派生的只读子代理 2/3，分别核对 Unity 工程生成入口和 `-PrepareOnly` 调用链，二者均已结束且没有启动进程、修改文件或创建子代理。未创建任何后续任务。
+- `TGF-VERIFY-1`、`TGF-VERIFY-2` 与 `TGF-VERIFY-3` 已验证；`TGF-VERIFY-4` 的工程生成和静态编译部分已验证，但完整项因 `LoginTokenSecret` 未配置导致协议冒烟失败，保持未通过；`TGF-VERIFY-5` 的进程、端口、冻结内容和提交范围清理已验证，并由本文件所在中文提交收口。原静态/集成验收未降低。
+- 上游 `development-windows` 完整链仍为已消费 1/1，当前验证切片未调用；本切片 Unity 1/1、`-PrepareOnly` 1/1，Player、Stage 7、BuildReport、Development 归档、Release、AC-7 调用均为 0。
+- 唯一下一动作：由总协调另开仅授权本地验证配置的窄切片，通过项目支持的 `.env.dev` 或进程环境方式提供有效的非生产 `LoginTokenSecret`，随后在新的进程与端口清洁闸门下重跑同一条 `pwsh -NoProfile -File .\Tools\TGF\Test-TGFUnityIntegration.ps1 -PrepareOnly`；只有协议冒烟与集成准备标记均通过后，才能另行为 AC-6 Development 分配新的正式链预算。
+- 当前任务以真实失败、状态证据、可验证中文提交和精简交接停止；不得把工程生成、静态编译、握手或心跳通过冒充协议冒烟、AC-6、AC-7、Stage 9 或 Framework A1 完成。
