@@ -2199,15 +2199,6 @@ try {
             -PackageVersion $PackageVersion
     }
 
-    Invoke-UnityTestSuite `
-        -Mode EditMode `
-        -ResultPath (Join-Path $script:testRoot 'editmode.xml')
-    Invoke-UnityTestSuite `
-        -Mode PlayMode `
-        -ResultPath (Join-Path $script:testRoot 'playmode.xml') `
-        -RequiredSkippedFullName @(
-            'TGF.Game.Tests.PlayMode.Stage6.Stage6TgfIntegrationTests.真实参考服应完成握手鉴权心跳回显和推送')
-
     if ($RunStage7WindowsPlayerCapture) {
         $script:stage7EditorEvidencePath = Join-Path `
             $script:resolvedProject `
@@ -2253,6 +2244,15 @@ try {
         }
         Write-Output "[FRAMEWORK_STAGE7_EDITOR_IDENTITY_READY] sourceRevision=$($env:TGF_SOURCE_REVISION) evidence=$($script:stage7EditorEvidencePath)"
     }
+
+    Invoke-UnityTestSuite `
+        -Mode EditMode `
+        -ResultPath (Join-Path $script:testRoot 'editmode.xml')
+    Invoke-UnityTestSuite `
+        -Mode PlayMode `
+        -ResultPath (Join-Path $script:testRoot 'playmode.xml') `
+        -RequiredSkippedFullName @(
+            'TGF.Game.Tests.PlayMode.Stage6.Stage6TgfIntegrationTests.真实参考服应完成握手鉴权心跳回显和推送')
 
     Remove-FreshArtifactTarget `
         -Path (Join-Path $script:resolvedProject "Logs\Stage3Validation\hybridclr-$($script:target).log") `

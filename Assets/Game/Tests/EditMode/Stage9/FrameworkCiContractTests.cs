@@ -55,11 +55,16 @@ namespace TGF.Game.Tests.EditMode.Stage9
             var editorBenchmarkIndex = ci.IndexOf(
                 "Invoke-Stage7EditorBenchmark.ps1",
                 StringComparison.Ordinal);
+            var editModeTestIndex = ci.IndexOf(
+                "-Mode EditMode",
+                editorBenchmarkIndex,
+                StringComparison.Ordinal);
             var manifestIndex = ci.IndexOf(
                 "FrameworkBuildManifestGenerator.GenerateForCli",
                 StringComparison.Ordinal);
 
             Assert.That(editorBenchmarkIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(editModeTestIndex, Is.GreaterThan(editorBenchmarkIndex));
             Assert.That(manifestIndex, Is.GreaterThan(editorBenchmarkIndex));
             Assert.That(ci, Does.Contain("-MaxJobsMedianMilliseconds 250.0"));
             Assert.That(ci, Does.Contain("-MaxJobsToManagedRatio 12.0"));
