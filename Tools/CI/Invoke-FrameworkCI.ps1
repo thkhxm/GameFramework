@@ -2188,7 +2188,8 @@ $transactionSnapshotRoot = Join-Path `
     "Artifacts\CITransactions\$($env:TGF_BUILD_NUMBER)-$ProfileId-$([Guid]::NewGuid().ToString('N'))"
 $script:trackedFileTransaction = New-FrameworkTrackedFileTransaction `
     -ProjectRoot $script:resolvedProject `
-    -SnapshotRoot $transactionSnapshotRoot
+    -SnapshotRoot $transactionSnapshotRoot `
+    -ExcludedRelativePaths @('Assets/TextMesh Pro/Fonts/LiberationSans.ttf')
 $pipelineFailure = $null
 $cleanupFailure = $null
 Push-Location $script:resolvedProject

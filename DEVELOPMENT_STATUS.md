@@ -1,6 +1,6 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-28T19:46:58+08:00
+更新时间：2026-08-28T19:52:59+08:00
 任务结果：**Stage 9 Windows 发布链证据闭环执行中；A1 已冻结，尚未完成**
 
 ## 1. 当前任务与单一目标
@@ -111,6 +111,12 @@
 - Unity CLI `1.0.0-beta.5` 使用项目 `6000.5.10f1` 调用既有 `Stage0DependencyInstaller.InstallHybridClr` 一次通过，日志 `Logs/Stage9/Environment/hybridclr-install.log` 含“HybridCLR 工具链安装完成，版本 8.14.1”；`HybridCLRData/LocalIl2CppData-WindowsEditor` 的本地 `libil2cpp/hybridclr` 文件存在。
 - 首次 Unity 导入日志同时记录 4 个工作字节与 HEAD 完全一致的 TextMesh Pro ShaderGraph JSON 导入异常；它们不是本轮水合或 Installer 改写，须由 `AC-2`/`AC-3` 的真实 Stage 9 生成与构建判断影响，不把 Installer 成功冒充构建通过。Unity 自动产生的 `UniversalRenderPipelineGlobalSettings.asset` 序列化漂移已按原始 13 项列表恢复，工作树重新干净。
 
+### AC-2 局部修复与受影响验证
+
+- 既有 `FrameworkTrackedFileTransaction.ps1` 会快照并无条件覆盖全部受跟踪文件，与冻结字体“不得覆盖或还原”冲突。最小修复为事务接受精确排除路径：对排除项只保存长度/摘要并纳入漂移审计，恢复循环绝不写入；排除项发生变化时以“拒绝自动还原”fail closed。统一 CI 明确排除 `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`。
+- `Tools/CI/Test-FrameworkTrackedFileTransaction.ps1` 定向测试通过：普通受跟踪文件仍按原始字节恢复，排除路径漂移被精确识别、自动恢复失败且测试确认其修改字节未被覆盖；字体真实文件仍为 350200 字节和 raw blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。
+- Unity CLI Stage 9 EditMode 白名单 `^TGF\.Game\.Tests\.EditMode\.Stage9\.` 报告 `Artifacts/TestResults/stage9-editmode.xml` 为 56/56 通过、0 失败、0 跳过；报告中 Stage 9 之外用例为 0，Stage 7 用例为 0。该结果是局部修复受影响验证，不冒充 AC-2 完整生成或最终 Windows 质量门。
+
 ## 8. 上一里程碑不可变结论
 
 - Stage 7 唯一正式矩阵 9/9 轮有效，分类为 `same-process-third-snapshot-stall`。
@@ -120,11 +126,11 @@
 ## 9. 治理账本
 
 - A0 冻结时间：2026-08-28T19:26:52+08:00。
-- 累计活跃执行：约 30 分钟；下一检查点为累计 90 分钟。
+- 累计活跃执行：约 40 分钟；下一检查点为累计 90 分钟。
 - 上下文压缩：1/2；已冻结新增顶层子目标并开始准备精简交接，不改变当前 Stage 9 Windows 单一目标。
 - 直接子代理：3/3，均为只读官方版本核验且已收口：
   - `verify_lfs`：Git LFS `3.6.0` 官方来源与安全水合边界。
   - `verify_nuget`：NuGetForUnity `4.5.0`、MessagePack `3.1.7` 与清洁恢复入口。
   - `verify_unity_hybrid`：Unity、Unity CLI、HybridCLR `8.14.1`、YooAsset `2.3.19`。
 - 已完成 AC-1 的 LFS 水合、NuGet 恢复和 HybridCLR 本地 libil2cpp 安装；尚未执行 HybridCLR Generate All、YooAsset SBP、Stage 9 测试、Player 构建、启动冒烟或归档。
-- 唯一下一动作：执行 `AC-2` 所需的 Stage 9 静态/回滚受影响测试与 Windows 确定性生成入口，保留首次 ShaderGraph 导入异常作为真实构建判定输入；不得触发 Stage 7。
+- 唯一下一动作：用修复后的事务建立排除字体的原字节快照，再执行 `AC-2` 的 Windows HybridCLR Generate All、双清单、六包 YooAsset SBP 与发布相容校验；不得触发 Stage 7。

@@ -26,6 +26,7 @@ try {
         throw '无法固定事务测试仓库的换行策略。'
     }
 
+    $excludedRelativePath = 'Assets/TextMesh Pro/Fonts/LiberationSans.ttf'
     $paths = @(
         '.gitignore',
         'Assets/Game/Content/BootstrapPackage/Build/BuildManifest.json',
@@ -33,6 +34,7 @@ try {
         'Assets/Game/Content/CodePackage/code.bytes',
         'Assets/HybridCLRGenerate/cache.bin',
         'Assets/Settings/Build Profiles/development.asset',
+        $excludedRelativePath,
         'ProjectSettings/ProjectSettings.asset'
     )
     foreach ($relativePath in $paths) {
@@ -58,13 +60,21 @@ try {
                 -LiteralPath (Join-Path $temporaryRoot $relativePath) `
                 -Algorithm SHA256).Hash.ToLowerInvariant()
     }
+    $excludedOriginalBytes = [IO.File]::ReadAllBytes(
+        (Join-Path $temporaryRoot $excludedRelativePath))
 
     $snapshotRoot = Join-Path $temporaryRoot "Artifacts/CITransactions/$([Guid]::NewGuid().ToString('N'))"
     $transaction = New-FrameworkTrackedFileTransaction `
         -ProjectRoot $temporaryRoot `
-        -SnapshotRoot $snapshotRoot
+        -SnapshotRoot $snapshotRoot `
+        -ExcludedRelativePaths @($excludedRelativePath)
     if ($null -eq $transaction) {
         throw '事务测试未取得快照对象。'
+    }
+    if (@($transaction.entries.path) -contains $excludedRelativePath -or
+        @($transaction.excludedEntries).Count -ne 1 -or
+        [string]$transaction.excludedEntries[0].path -cne $excludedRelativePath) {
+        throw '事务测试未把冻结路径精确移出自动恢复集合。'
     }
 
     [IO.File]::WriteAllBytes(
@@ -102,6 +112,45 @@ try {
     if (Test-Path -LiteralPath $snapshotRoot) {
         throw '事务恢复成功后未清理已经完成使命的临时快照。'
     }
+
+    $excludedSnapshotRoot = Join-Path `
+        $temporaryRoot `
+        "Artifacts/CITransactions/$([Guid]::NewGuid().ToString('N'))"
+    $excludedTransaction = New-FrameworkTrackedFileTransaction `
+        -ProjectRoot $temporaryRoot `
+        -SnapshotRoot $excludedSnapshotRoot `
+        -ExcludedRelativePaths @($excludedRelativePath)
+    $excludedPath = Join-Path $temporaryRoot $excludedRelativePath
+    [IO.File]::WriteAllBytes($excludedPath, [byte[]](99, 98, 97, 96))
+    $excludedChanges = @(Get-FrameworkTrackedFileTransactionChanges `
+            -Transaction $excludedTransaction)
+    if ($excludedChanges.Count -ne 1 -or
+        [string]$excludedChanges[0].path -cne $excludedRelativePath -or
+        -not [bool]$excludedChanges[0].excluded) {
+        throw '事务变更审计未精确标记排除路径漂移。'
+    }
+
+    $excludedRestoreFailure = $null
+    try {
+        Restore-FrameworkTrackedFileTransaction -Transaction $excludedTransaction
+    }
+    catch {
+        $excludedRestoreFailure = $_
+    }
+    if ($null -eq $excludedRestoreFailure -or
+        $excludedRestoreFailure.Exception.Message -notmatch '拒绝自动还原') {
+        throw '事务未对排除路径漂移执行 fail closed。'
+    }
+    $excludedChangedHash = (Get-FileHash -LiteralPath $excludedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($excludedChangedHash -ceq [string]$beforeHashes[$excludedRelativePath]) {
+        throw '事务错误地覆盖或还原了排除路径。'
+    }
+
+    [IO.File]::WriteAllBytes($excludedPath, $excludedOriginalBytes)
+    Restore-FrameworkTrackedFileTransaction -Transaction $excludedTransaction
+    if (Test-Path -LiteralPath $excludedSnapshotRoot) {
+        throw '排除路径恢复测试结束后未清理事务快照。'
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $temporaryRoot 'unexpected-untracked.txt') -PathType Leaf)) {
         throw '事务不应删除不在原始受跟踪文件集合中的文件。'
     }
@@ -112,7 +161,7 @@ try {
         throw '事务完成后最终 Git 门禁没有保留并暴露额外未跟踪文件。'
     }
 
-    Write-Output '[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY] 原始字节、删除恢复、摘要复核与额外文件暴露均通过。'
+    Write-Output '[FRAMEWORK_TRACKED_TRANSACTION_TEST_READY] 原始字节、删除恢复、排除路径只审计不还原、摘要复核与额外文件暴露均通过。'
 }
 finally {
     if (Test-Path -LiteralPath $temporaryRoot -PathType Container) {

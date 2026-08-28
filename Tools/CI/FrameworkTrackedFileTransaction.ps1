@@ -109,7 +109,9 @@ function New-FrameworkTrackedFileTransaction {
         [string]$ProjectRoot,
 
         [Parameter(Mandatory = $true)]
-        [string]$SnapshotRoot
+        [string]$SnapshotRoot,
+
+        [string[]]$ExcludedRelativePaths = @()
     )
 
     $project = (Resolve-Path -LiteralPath $ProjectRoot).Path.TrimEnd('\', '/')
@@ -135,9 +137,36 @@ function New-FrameworkTrackedFileTransaction {
         throw '受跟踪文件在当前大小写不敏感文件系统中存在冲突，无法安全建立事务。'
     }
 
+    $trackedPathSet = [Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($trackedPath in $trackedPaths) {
+        [void]$trackedPathSet.Add($trackedPath.Replace('\', '/'))
+    }
+
+    $excludedPathSet = [Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($excludedRelativePath in @($ExcludedRelativePaths)) {
+        if ([string]::IsNullOrWhiteSpace($excludedRelativePath)) {
+            throw '受跟踪文件事务排除路径不得为空。'
+        }
+
+        $normalizedExcludedPath = $excludedRelativePath.Replace('\', '/')
+        if ([IO.Path]::IsPathRooted($normalizedExcludedPath) -or
+            $normalizedExcludedPath -match '(^|/)\.\.(/|$)') {
+            throw "受跟踪文件事务排除路径必须是仓库内相对路径：$excludedRelativePath。"
+        }
+        if (-not $trackedPathSet.Contains($normalizedExcludedPath)) {
+            throw "受跟踪文件事务排除路径不是当前受跟踪文件：$normalizedExcludedPath。"
+        }
+        if (-not $excludedPathSet.Add($normalizedExcludedPath)) {
+            throw "受跟踪文件事务排除路径重复：$normalizedExcludedPath。"
+        }
+    }
+
     $dataRoot = Join-Path $snapshot 'files'
     New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
     $entries = [Collections.Generic.List[object]]::new()
+    $excludedEntries = [Collections.Generic.List[object]]::new()
     try {
         foreach ($relativePath in $trackedPaths) {
             if ([IO.Path]::IsPathRooted($relativePath) -or
@@ -150,6 +179,18 @@ function New-FrameworkTrackedFileTransaction {
                 -RootPath $project `
                 -Description '受跟踪文件'
             $state = Get-FrameworkTransactionFileState -Path $sourcePath
+            $normalizedRelativePath = $relativePath.Replace('\', '/')
+            if ($excludedPathSet.Contains($normalizedRelativePath)) {
+                $excludedEntries.Add([pscustomobject]@{
+                        path = $normalizedRelativePath
+                        existed = [bool]$state.exists
+                        bytes = [long]$state.bytes
+                        sha256 = if ([bool]$state.exists) { [string]$state.sha256 } else { $null }
+                        excluded = $true
+                    })
+                continue
+            }
+
             $snapshotPath = $null
             if ([bool]$state.exists) {
                 $snapshotPath = Assert-FrameworkTransactionPathInsideRoot `
@@ -168,11 +209,12 @@ function New-FrameworkTrackedFileTransaction {
             }
 
             $entries.Add([pscustomobject]@{
-                    path = $relativePath.Replace('\', '/')
+                    path = $normalizedRelativePath
                     existed = [bool]$state.exists
                     bytes = [long]$state.bytes
                     sha256 = if ([bool]$state.exists) { [string]$state.sha256 } else { $null }
                     snapshotPath = $snapshotPath
+                    excluded = $false
                 })
         }
 
@@ -182,6 +224,8 @@ function New-FrameworkTrackedFileTransaction {
             projectRoot = $project
             createdUtc = [DateTime]::UtcNow.ToString('O')
             trackedFileCount = $entries.Count
+            excludedTrackedFileCount = $excludedEntries.Count
+            excludedPaths = @($excludedEntries.path)
             files = @($entries | ForEach-Object {
                     [ordered]@{
                         path = $_.path
@@ -201,12 +245,13 @@ function New-FrameworkTrackedFileTransaction {
         throw
     }
 
-    Write-Host "[FRAMEWORK_TRACKED_TRANSACTION_SNAPSHOT_READY] files=$($entries.Count) root=$snapshot"
+    Write-Host "[FRAMEWORK_TRACKED_TRANSACTION_SNAPSHOT_READY] files=$($entries.Count) excluded=$($excludedEntries.Count) root=$snapshot"
     return [pscustomobject]@{
         schemaVersion = 1
         projectRoot = $project
         snapshotRoot = $snapshot
         entries = @($entries)
+        excludedEntries = @($excludedEntries)
     }
 }
 
@@ -219,7 +264,7 @@ function Get-FrameworkTrackedFileTransactionChanges {
 
     $project = [string]$Transaction.projectRoot
     $changes = [Collections.Generic.List[object]]::new()
-    foreach ($entry in @($Transaction.entries)) {
+    foreach ($entry in @($Transaction.entries) + @($Transaction.excludedEntries)) {
         $path = Assert-FrameworkTransactionPathInsideRoot `
             -CandidatePath (Join-Path $project ([string]$entry.path)) `
             -RootPath $project `
@@ -242,6 +287,7 @@ function Get-FrameworkTrackedFileTransactionChanges {
             $changes.Add([pscustomobject]@{
                     path = [string]$entry.path
                     kind = $kind
+                    excluded = [bool]$entry.excluded
                     beforeBytes = [long]$entry.bytes
                     beforeSha256 = $entry.sha256
                     afterBytes = [long]$state.bytes
@@ -311,6 +357,11 @@ function Restore-FrameworkTrackedFileTransaction {
 
     $remainingChanges = @(Get-FrameworkTrackedFileTransactionChanges -Transaction $Transaction)
     if ($remainingChanges.Count -gt 0) {
+        $excludedChanges = @($remainingChanges | Where-Object excluded)
+        if ($excludedChanges.Count -gt 0) {
+            throw "事务排除的受跟踪文件发生变化，已按合同拒绝自动还原：$($excludedChanges.path -join ', ')。"
+        }
+
         throw "受跟踪文件事务恢复后仍有 $($remainingChanges.Count) 个文件摘要不匹配：$($remainingChanges.path -join ', ')。"
     }
 
