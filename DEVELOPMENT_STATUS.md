@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T10:27:37.1947784+08:00
-任务结果：**当前 `A0/C2`“AC-6 Development 正式链六次续接”在独立 `21cb` Worktree 按首错合同安全停止。四份忽略缓存、冻结 Git/Git LFS、Hydrator 动态前置唯一 `1/1`、非空同卷 backup/discard 的 `File.Replace` 权威纯 Temp 门与 transport 唯一自测 `1/1` 均通过；水合唯一预算 `1/1` 在完成 123 条 pointer 清单、122/122 共享对象验证及 1 个只配置 local `lfs.storage` 的临时 repo 后，于首个 staging 路径计算处非零。精确首错是临时 Hydrator 第 251 行的强制 `[string]$Suffix` 不接受空字符串，而第 461 行首次以 `-Suffix '' -Purpose 'staging'` 调用；后续第 490 行工作文件调用也使用空 Suffix，但未执行。故便携 `git-lfs smudge`、staging 文件、真实 index 锁、工作文件读取、backup/discard、工作替换与回滚均为 0，不存在不完整回滚。独立只读安全审计输出 `FRAMEWORK_AC6_HYDRATION_STAGING_BINDING_FAILURE_SAFE_STATE_READY`：当前 checkout 的 123/123 非字体 LFS 工作文件仍与 HEAD 严格三行 pointer 逐字节一致，122 个 OID、33187108 期望实体字节与 122/122 共享对象身份一致，工作实体为 0；index、common config、18 hooks、排除冻结字体后的 helper、相关进程、8081/8082 与全部下游均清洁。没有修改或重跑三份临时脚本、水合、Unity CLI、HybridCLR Installer/冷导入、正式链、Stage 7、Player、六包、BuildReport、正式 ZIP 或回滚。本轮系统 Temp GUID 根经精确边界、10 个直接入口、29 个文件、28 个目录和 0 个 reparse point 核验后已删除且不可恢复，清理后最小门再次通过。故 `AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 均未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
+更新时间：2026-08-29T11:07:08.7961581+08:00
+任务结果：**当前 `A0/C2`“索引保持 LFS 水合工具固化与验证”独立切片已完成实现检查点：三份正式仓库工具只落在获授权路径，AST、静态合同、29 字节二进制 transport、系统 Temp 路径、严格 pointer/`ls-tree` 解析及非空同卷 `File.Replace` 前向/逆序回滚门全部通过。三次首错均局限于测试脚本的表达式或数组分组，逐项修复并完成受影响复验；真实正式入口 `PreflightOnly` 为 0/1、真实 123/122/33187108 水合为 0/1，尚未消费。该检查点不是 `AC6-D1`，没有运行 Unity、HybridCLR Installer、TGF、正式链、Player、Stage 7、BuildReport、归档、回滚、Release、AC-7 或 Stage 9；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 仍未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 Development 正式链六次续接 + A0 + AC6-D1 至 AC6-D5`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只验收 `AC6-D1` 至 `AC6-D5`，不进入或替代 AC-5/Release、AC-7、Stage 9 顶层最终门、其他平台或完整 Framework A1 收口；首错发生在 `AC6-D1` 水合 staging 路径参数绑定，全部后续预算按合同保持 0。
-- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\21cb\Framework`，启动基线为 detached HEAD `104e28e99cd6c47bde032656d6f557bf08f659bb`，唯一父提交为 `3d028486aa98c6abe6a003ed3cbf0096a332a481`，启动提交文件集合仅 `DEVELOPMENT_STATUS.md`，中文主题为“记录 AC-6 水合入口 helper 参数首错安全收口”。`MIGRATION_READY` 闸门确认 cwd、提交拓扑、相关进程、8081/8082 与共享 helper 状态全部成立；本任务只通过 `read_thread` 接续 CLI 诊断任务 `01a04af0-87a9-7480-8414-7cad8615cabd` 与上一正式链任务 `01a04b19-634e-7aa2-bc51-02ba20976d74`，没有读取、复制或取证任何其他 Worktree 的文件、缓存、脚本或工件。
+- 当前唯一 `TaskKey`：`Framework + 索引保持 LFS 水合工具固化与验证 + A0`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只固化并真实验证可复用的 index-preserving LFS 水合工具，不进入或替代 `AC6-D1`、AC-6 正式链、AC-5/Release、AC-7、Stage 9 顶层最终门、其他平台或完整 Framework A1 收口。
+- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\6d74\Framework`，启动基线为 detached HEAD `32568b66057f4e98054731374a3ea0ebb9c6831b`，唯一父提交为 `104e28e99cd6c47bde032656d6f557bf08f659bb`，启动提交文件集合仅 `DEVELOPMENT_STATUS.md`，中文主题为“记录 AC-6 水合 staging 参数首错安全收口”。`MIGRATION_READY` 闸门确认 cwd、提交拓扑、三份新文件原先不存在、相关进程、8081/8082 与共享 helper 状态全部成立；本任务只通过 `read_thread` 接续 `01a04b3a-3bb1-7063-86fa-0d2d3ed00211`、`01a04b19-634e-7aa2-bc51-02ba20976d74`、`01a04afb-ef1c-7ce2-a67f-dad3f1d3621f`，没有读取、复制或取证任何其他 Worktree 的文件、缓存、脚本或工件。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -283,6 +283,18 @@
 - 最终预算为：四缓存迁移 1 次、Hydrator 动态前置 1/1 通过、Temp `File.Replace` 权威门通过、transport 自测 1/1 通过、水合器 1/1 在 staging 空 Suffix 参数绑定处失败、便携 `git-lfs smudge` 0、staging 0/123、工作实体替换 0/123；Unity CLI 身份/纯帮助语法门 0、HybridCLR Installer/冷导入 0/1、实际 Unity Editor 0、五项 `TGF_*` 环境合同审计 0、AC-6 Development 正式链 0/1、Stage 7 0、Player 0、BuildReport 0、六包正式输出 0、Development ZIP 0、回滚正向冒烟 0/1。`tgfctl`、`.env.dev`、`PrepareOnly`、网络集成、AC-5/Release、AC-7 与其他平台均为 0。`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；本切片不得被表述为 AC-6、Stage 9 或完整 Framework A1 通过。
 - 唯一下一动作属于新的独立 AC-6 Development 正式链任务：从本状态提交创建新 Worktree，在消费新的水合预算前修正其自有临时 Hydrator 的空 Suffix 参数合同，并让静态/动态入口门直接覆盖第一个 staging 路径调用，再从四缓存、冻结工具、transport、水合、Installer/冷导入起完整重取证。当前 TaskKey 不得补写、重跑或消费任何下游预算。
 
+## 1.19 当前 `6d74` 索引保持 LFS 水合工具实现检查点 A0
+
+- `MIGRATION_READY` 只读闸门确认唯一 cwd `C:\Users\Administrator\.codex\worktrees\6d74\Framework` 位于系统 `.codex\worktrees`，detached HEAD 精确为 `32568b66057f4e98054731374a3ea0ebb9c6831b`，唯一父提交为 `104e28e99cd6c47bde032656d6f557bf08f659bb`，启动提交只包含 `DEVELOPMENT_STATUS.md`；三份新工具原先均不存在。当前 `FrameworkPathContracts.ps1` 返回唯一冻结路径并以命名 hashtable splatting 调用共享 helper，排除后状态为 0；相关进程与 8081/8082 监听为 0。没有运行普通、raw/wide Git status、宽泛 diff 或仓库根/Assets 宽泛搜索。
+- 冻结 Git `C:\Program Files\Git\cmd\git.exe` 为 46968 字节、SHA-256 `f668c4ba88417ecdf29470b3af92d576a701cc0f76dd083b13d032f4b3f1f247`、版本 `git version 2.47.1.windows.1`。便携 Git LFS exe/官方 ZIP SHA-256 分别为 `690f49b6aaa4d9dd707e08419d18f11ac2cb18051aa6779a6badff7d7c4ee95a`、`8683cdc3d6c029b49393dcebbaa6265bd6efd9abdcf837be855b4cd42e5e80b6`，版本为 `git-lfs/3.7.1 (GitHub; windows amd64; go 1.25.1; git b84b3384)`。版本与接入语义分别由 Git for Windows [v2.47.1.windows.1 官方发布页](https://github.com/git-for-windows/git/releases/tag/v2.47.1.windows.1)、Git LFS [v3.7.1 官方发布页](https://github.com/git-lfs/git-lfs/releases/tag/v3.7.1)、[smudge 文档](https://github.com/git-lfs/git-lfs/blob/v3.7.1/docs/man/git-lfs-smudge.adoc)及[实现](https://github.com/git-lfs/git-lfs/blob/v3.7.1/commands/command_smudge.go)核验；`File.Replace` 语义由 Microsoft Learn [官方文档](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.replace?view=net-9.0)核验。没有安装 Git LFS、修改真实 config/hooks/filter/index 或以 PATH 搜索工具。
+- 新增 `FrameworkIndexPreservingLfsHydration.ps1` 作为共享实现、`Invoke-FrameworkIndexPreservingLfsHydration.ps1` 作为正式入口、`Test-FrameworkIndexPreservingLfsHydration.ps1` 作为无第三方框架测试。实现以 `ProcessStartInfo.ArgumentList` 和异步 stdout/stderr 保持二进制 transport；正式入口显式接收项目、冻结工具、共享 LFS、HEAD、冻结路径和三项计数；路径包含函数只接受 `Root + RelativePath`，staging、backup、discard 使用独立根，不存在 `Suffix` 参数或调用。
+- `PreflightOnly` 在共享实现中先核验工具、ExpectedHead、唯一冻结排除、helper=0、真实 index/common config/18 hooks 与无 `index.lock`，随后在 `ls-tree`、`cat-file`、LFS、TaskRoot/临时 repo、smudge/staging、index 锁、工作读取与替换前返回全零结果。正式路径只从锁定 Git 的 `ls-tree -r -l --full-tree -z HEAD` 建清单，先精确跳过冻结路径再允许 `cat-file`；122 个共享对象按路径、长度、SHA/OID 验证，临时 repo 只显式设置 local `lfs.storage`，staging 全部验证后才进入真实 index `FileShare.Read` 锁内的原子事务。
+- 工作树前向只调用 `File.Replace(stage,destination,nonemptyBackup,true)`；成功返回后才登记。失败路径在同一 index 锁内逆序调用 `File.Replace(backup,destination,nonemptyDiscard,true)`，逐项验证 pointer 原字节、discard 实体、helper 与控制面身份；仅不完整回滚保留 Temp。全部实体与元数据门通过后才删除 backup/discard。若 backup 已删除后仅 TaskRoot 清理失败，明确报告“不完整回滚”并保留可用取证，禁止误标“未修改”。
+- 测试首轮在自身第 554 行以 `Unexpected token '-Right'` 停止，修复为先计算字节比较变量；第二轮因 0/1/2 尾分隔符的三次命令未逐项分组而出现 `TempPath` 字符串转换失败，修复为逐项括号调用；第三轮“非严格 pointer 必须被拒绝”经定向探针证明解析器已正确拒绝四类负例，实际是负例数组未逐项分组，修复测试构造而未放宽生产解析器。每次均只复验受影响的完整纯 Temp 门，没有进入真实 LFS 验证。
+- 最终纯 Temp 门输出 `[FRAMEWORK_INDEX_PRESERVING_LFS_TEST_READY]`：AST 3、正式参数 10、命名 helper splat 1、禁止片段 0、冻结先跳过 1、Suffix 参数/调用 0、transport 29 字节、memory 对象 1、to-file 输出 0、`VoidTaskResult` 0、Temp 尾分隔符 3、路径负例 5、前向替换 2、回滚 1、reparse point 0、`ls-tree` 合成记录 3、严格 pointer 1。实现审查后增加的冲突 OID size 与清理失败分类加固由同一完整门再次通过。
+- 冻结字体仅沿用协调外部身份：长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。本接力在 tree/status/事务与内容读取前精确排除该路径，没有读取内容、重新哈希、cat-file、写入、恢复、刷新 index、暂存、覆盖或提交。
+- 本实现检查点只允许提交三份新工具与本状态源，且不是 `AC6-D1`。正式入口 `PreflightOnly` 预算仍为 0/1，真实 123 路径、122 OID、33187108 字节水合预算仍为 0/1；Unity、HybridCLR Installer、TGF、AC-6 Development 正式链、Player、Stage 7、BuildReport、归档、回滚、Release、AC-7 与 Stage 9 均为 0。后续只能从本实现精确提交且 helper=0 的状态先消费一次 PreflightOnly，再消费至多一次真实水合；真实水合非零即冻结三工具且不重跑。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -521,9 +533,9 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 在本 `21cb` Worktree 完成 `MIGRATION_READY` 后开始计时，累计活跃执行未触达 90 分钟检查点或 4 小时强制边界；本任务上下文压缩 1/2，压缩后没有新增顶层目标，只执行既定首错收口与精简交接。
-- 用户明确禁止派生子代理；本任务直接子代理为 0，未创建、运行或遗留任何子代理。没有读取、复制或取证其他 Worktree 的文件与工件；CLI 诊断与上一完整前置仅通过 `read_thread` 接续。
-- 本轮从官方 Git 发布页核验冻结 Git for Windows `2.47.1.windows.1` 与 Git LFS `3.7.1`，并从 Git LFS 官方安全公告确认 `3.7.1` 修复状态；另以 Microsoft Learn 官方文档和本机纯 Temp 门验证 `File.Replace` 的非空同卷 backup/discard 事务。四缓存、Hydrator 动态前置、Temp 路径/兼容性/静态门与 transport 自测通过；水合唯一预算在首个 staging 路径空 Suffix 参数绑定处失败，随后严格冻结，没有修改或重跑三份临时脚本、水合或复用上一任务的 staging、水合与 Unity 证据。
-- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；Git 状态只使用共享排除 helper。仓库内容读取仅限 `DEVELOPMENT_STATUS.md` 与显式点名的合同入口；helper 只通过精确路径 dot-source。冻结字体只传递 tree/attribute 路径元数据并在 blob/工作内容访问前精确跳过，没有读取、重新哈希、cat-file、写入、恢复、刷新 index、暂存、覆盖或提交，因此 no-read/no-write/no-stage 可证明。
-- 本任务实际预算为四缓存迁移 1 次、Hydrator 动态前置 1/1、Temp `File.Replace` 首条 harness 1 次非零及权威门 1 次通过、transport 自测 1/1、水合器 1/1、便携 `git-lfs smudge` 0、staging 0/123、index 锁 0、工作读取 0/123、backup/discard 0、工作实体替换 0/123、回滚 0；Unity CLI 身份/纯帮助语法门 0、HybridCLR Installer/冷导入 0/1、实际 Unity Editor 0、正式链 0/1、回滚正向冒烟 0/1。TGF 环境合同审计、`tgfctl`、dev-generated、`.env.dev`、`PrepareOnly`、网络集成、Player、Stage 7、BuildReport、六包正式输出、Development ZIP、AC-5/Release、AC-7 与其他平台均为 0。
-- 提交边界固定为仅 `DEVELOPMENT_STATUS.md`，使用中文提交信息收口。唯一下一动作属于新的独立 AC-6 Development 正式链任务：从本状态提交创建新 Worktree，在消费新水合预算前修正其自有临时 Hydrator 的空 Suffix 参数合同，并让入口门覆盖第一个 staging 路径调用，然后从四缓存、冻结工具、transport、水合、Installer/冷导入起完整重取证；正式 Unity CLI 仍只能在子进程设置 `UNITY_NO_PAGER=1` 且不传 `--no-pager`。不得在本 TaskKey 消费任何下游预算。
+- 当前 TaskKey 在本 `6d74` Worktree 完成 `MIGRATION_READY` 后开始计时，累计活跃执行未触达 90 分钟检查点或 4 小时强制边界；本任务上下文压缩 1/2，压缩后没有新增顶层目标，只继续既定工具固化、两阶段提交与一次性真实验证。
+- 用户明确禁止派生子代理；本任务直接子代理为 0，未创建、运行或遗留任何子代理。没有读取、复制或取证其他 Worktree 的文件、缓存、脚本、日志或工件；连续三轮历史首错只通过三个 `read_thread` 交接与提交历史接续。
+- 本轮从官方发布页、标签文档与实现核验 Git for Windows `2.47.1.windows.1`、Git LFS `3.7.1` 与 smudge 二进制输入/输出语义，并以 Microsoft Learn 和纯 Temp 门验证 `File.Replace` 的非空同卷 backup/discard 事务。未安装或升级依赖，未修改真实 Git config/hooks/filter/index。
+- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；Git 状态只使用共享排除 helper。冻结字体只传递外部身份并在 tree/status/事务和内容读取前精确排除，没有读取、重新哈希、cat-file、写入、恢复、刷新 index、暂存、覆盖或提交，因此 no-read/no-write/no-stage 可证明。
+- 当前预算为纯 Temp 完整门多轮受影响复验并最终通过；正式入口 PreflightOnly 0/1、真实水合 0/1、便携 `git-lfs smudge` 0、staging 0/123、真实 index 锁 0、工作读取 0/123、工作替换 0/123、回滚 0。Unity、HybridCLR Installer、TGF、AC-6 Development 正式链、Player、Stage 7、BuildReport、六包正式输出、Development ZIP、回滚正向冒烟、AC-5/Release、AC-7 与其他平台均为 0。
+- 实现阶段提交边界固定为三份新工具与 `DEVELOPMENT_STATUS.md`，中文提交主题为“固化 Framework 索引保持 LFS 水合工具”。该提交只建立可复用工具检查点；后续真实验证无论成功或首错失败，都不得再修改三份工具，只能更新本状态源并完成第二个中文状态提交。
