@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T08:27:49+08:00
-任务结果：**当前 `A0/C2`“AC-6 Development 正式链三次续接”在独立 `3c7e` Worktree 完成 `MIGRATION_READY`、四缓存源/目标 239 个文件逐项一致与 `239/239` Git ignore、冻结 Git/LFS 身份、Temp 0/1/2 尾分隔符规范化门、transport 自测 `1/1` 和 index-preserving 水合器 `1/1`。水合严格得到 123 路径、122 OID、33187108 字节，冻结字体 blob/工作内容访问均为 0，真实 index/config/18 hooks 前后不变且 helper 为 0。随后按官方发布说明、本机签名身份、顶层帮助与 `run --help` 核验 Unity CLI `1.0.0-beta.5`：帮助虽把 `--no-pager` 列为顶层 Global Option，但同一二进制对冻结预期形态 `unity --no-pager run <当前项目> ... --help` 仍以退出码 2 报 `unknown option '--no-pager'`，形成声明与解析行为冲突。语法门未通过，因此 HybridCLR Installer/冷导入保持 `0/1`，`Unity.exe`、根工程、Library、HybridCLRData 与 Installer 日志均未启动或生成；五项 `TGF_*` 环境合同、正式链、Stage 7、Player、六包、BuildReport、归档和回滚均未开始。失败后 helper、真实 index/config/18 hooks、进程与 8081/8082 均保持清洁，本轮系统 Temp GUID 根已按精确边界删除。`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始，AC-6 Development 继续未完成；Release 继续受 AC-5 真实 Production HTTPS/WSS、签名、证书与可信时间戳材料阻塞，AC-7、Stage 9 与完整 Framework A1 均未完成。**
+更新时间：2026-08-29T08:39:58+08:00
+任务结果：**当前 `A0/C2`“Unity CLI `1.0.0-beta.5` `--no-pager` 解析诊断”在独立 `02f7` Worktree 已验证。锁定二进制长度、SHA-256、自报版本与 Authenticode 均符合预期，项目仍为 Unity `6000.5.10f1`；Unity 官方发布说明确认 `1.0.0-beta.4` 加入分页器、`--no-pager` 与 `UNITY_NO_PAGER`，`1.0.0-beta.5` 为当前锁定版本，英文 reference 明确安装版本的 `unity --help` 是权威选项来源，并把 `UNITY_NO_PAGER` 定义为等价于 `--no-pager`。一次性纯帮助矩阵中，基线 `unity --help` 与 `unity run --help` 均退出 0；参数候选 A `unity run --no-pager --help` 与 B `unity run --help --no-pager` 均退出 2 并报 `unknown option '--no-pager'`；仅在子进程设置 `UNITY_NO_PAGER=1` 的 C 与完整入口形态 D 均退出 0、stderr 为空，stdout SHA-256 均与基线 `run --help` 的 `dfb457e1695598551bf93b7b9289cf6c54824fb56c6f79ff814c366dddd35aa3` 完全一致。D 在 Editor passthrough `--` 前使用 `--help`，前后 `Unity.exe`、`UnityCrashHandler64.exe`、`UnityShaderCompiler.exe`、`bee_backend.exe` 均为 0，指定日志未创建，根工程、Library、HybridCLRData、Logs、Builds、Bundles 与 Artifacts 前后均不存在。因此后继正式入口唯一候选固定为子进程 `UNITY_NO_PAGER=1` 且不传 `--no-pager`；这是 Unity 官方同义控制面，不是分页质量降级。本诊断只解除 CLI 语法前置，HybridCLR Installer/冷导入、正式链、Stage 7、Player、六包、BuildReport、归档与回滚均未运行，`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 均未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 Development 正式归档闭环 + A0 + Stage 9`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只验收 `AC6-D1` 至 `AC6-D5` 的 Development 正式链、正式 ZIP 与隔离回滚，不进入 AC-5、Release、AC-7、Stage 9 顶层最终门、其他平台或完整 Framework A1 收口。
-- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\3c7e\Framework`，启动基线为 detached HEAD `92e9d450371a49e1e31c3ae0c97f093d93cd7430`，唯一父提交为 `e6a546fe79927050310ba715593fc57fac8191fb`。`MIGRATION_READY` 闸门确认 cwd、提交拓扑、分支、相关进程、8081/8082 与共享 helper 状态全部成立；本切片只从正式项目目录迁移四份锁定缓存，上一 `7aea` 任务只通过 `read_thread` 接续状态和流程证据，没有读取、复制或取证其缓存、脚本、Library、工程文件、水合实体、HybridCLRData、日志或工件。
+- 当前唯一 `TaskKey`：`Framework + Unity CLI 1.0.0-beta.5 --no-pager 解析诊断 + A0 + AC-6 Development 前置`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只诊断 AC-6 Development 冷导入入口前的 CLI 声明/解析冲突，不运行或替代 `AC6-D1` 至 `AC6-D5`、AC-5、Release、AC-7、Stage 9 顶层最终门、其他平台或完整 Framework A1 收口。
+- 本切片唯一正式 cwd 为 `C:\Users\Administrator\.codex\worktrees\02f7\Framework`，启动基线为 detached HEAD `8d563825777b5ed299d79efaf98c90bf39eb10b0`，唯一父提交为 `92e9d450371a49e1e31c3ae0c97f093d93cd7430`，启动提交文件集合仅 `DEVELOPMENT_STATUS.md`。`MIGRATION_READY` 闸门确认 cwd、提交拓扑、分支、相关进程、8081/8082 与共享 helper 状态全部成立；上一 `3c7e` 任务只通过 `read_thread` 接续状态和流程证据，没有读取、复制或取证其他 Worktree 的文件、缓存、脚本或工件。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -197,7 +197,7 @@
 - 冻结字体仅沿用协调外部记录：长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。本接力在 tree、blob、工作文件、status 与所有控制面动作前精确排除该路径，没有读取内容、重新哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read/no-write/no-stage 可证明。
 - 最终预算为：四缓存迁移 1 次通过、Temp 纯路径静态门通过、transport 自测 1/1 通过、水合器 1/1 通过、`git-lfs smudge` 123、HybridCLR Installer/冷导入入口调用 1/1 在 CLI 参数解析层失败、实际 Unity Editor 0；TGF 环境合同审计 0、AC-6 Development 正式链 0/1、Stage 7 0、Player 0、BuildReport 0、六包正式输出 0、Development ZIP 0、回滚正向冒烟 0/1。`tgfctl`、`.env.dev`、`PrepareOnly`、网络集成、AC-5/Release、AC-7 与其他平台均为 0。`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 未完成。
 
-## 1.14 当前 `3c7e` AC-6 Development Unity CLI 语法门首错收口 A0
+## 1.14 上一 `3c7e` AC-6 Development Unity CLI 语法门首错收口 A0
 
 - `MIGRATION_READY` 只读闸门确认唯一 cwd `C:\Users\Administrator\.codex\worktrees\3c7e\Framework` 位于系统 `.codex\worktrees`，detached HEAD 为 `92e9d450371a49e1e31c3ae0c97f093d93cd7430`，唯一父提交为 `e6a546fe79927050310ba715593fc57fac8191fb`；当前 `FrameworkPathContracts.ps1` 精确排除冻结字体后 helper 状态为 0，相关进程与 8081/8082 监听均为 0。没有运行普通、raw/wide Git status、宽泛 diff 或会扫描冻结字体的仓库内容搜索。
 - 迁移前根 `.csproj`、Library、根与参考服 `.env.dev`、两处 `credential.tmp`、HybridCLRData、Builds、Bundles、Artifacts 与 Logs 均不存在。只从正式项目目录 `E:\aiproject\UnityProject\Framework` 读取四个精确缓存源；源/目标逐文件身份分别为：`Assets/Packages` 58/2421533/`4264d1cedf8d32901a2401089fbe7bdca86e1d37ffd658b118ea0191ae4a3571`，`Tools/TGF/.cache/toolchain` 24/27833420/`d560cfb540f35fc12192541c38b4fa6c899a17019749367065aca5ff901b9c0a`，`Tools/Luban/.cache` 2/2230588/`20faae83ae65e71694ac51d884c7594adf040de57c0bb3a5f61ff8f3e4f99a8f`，`Tools/Luban/.runtime` 155/6002879/`5f1a31231c3702a6f2b7958ca642d1ee2c4b1886982eb60ac8946232ff1fa6e2`；239/239 个目标文件逐项受 Git 忽略，未从任何 Worktree 拼接来源。
@@ -211,6 +211,27 @@
 - 冻结字体仅沿用协调外部记录：长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`。本接力在 tree、blob、工作文件、status 与所有控制面动作前精确排除该路径，没有读取内容、重新哈希、写入、恢复、刷新 index、暂存、覆盖或提交，no-read/no-write/no-stage 可证明。
 - 最终预算为：四缓存迁移 1 次通过、Temp 纯路径静态门通过、transport 自测 1/1 通过、水合器 1/1 通过、`git-lfs smudge` 123；Unity CLI 只读身份/帮助门执行且冻结预期序列解析失败，HybridCLR Installer/冷导入 0/1、实际 Unity Editor 0、TGF 环境合同审计 0、AC-6 Development 正式链 0/1、Stage 7 0、Player 0、BuildReport 0、六包正式输出 0、Development ZIP 0、回滚正向冒烟 0/1。`tgfctl`、`.env.dev`、`PrepareOnly`、网络集成、AC-5/Release、AC-7 与其他平台均为 0。`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 未完成。
 
+## 1.15 当前 `02f7` Unity CLI `--no-pager` 解析诊断 A0
+
+- `MIGRATION_READY` 只读闸门确认唯一 cwd `C:\Users\Administrator\.codex\worktrees\02f7\Framework` 位于系统 `.codex\worktrees`，detached HEAD 为 `8d563825777b5ed299d79efaf98c90bf39eb10b0`，唯一父提交为 `92e9d450371a49e1e31c3ae0c97f093d93cd7430`，启动提交文件集合仅 `DEVELOPMENT_STATUS.md`；共享 helper 精确排除唯一冻结字体后状态为 0，四类 Unity Editor 相关进程与 8081/8082 监听均为 0。没有运行普通、raw/wide Git status、宽泛 diff 或仓库根/Assets 宽泛内容搜索。
+- 锁定 CLI `C:\Users\Administrator\AppData\Local\Unity\bin\unity.exe` 为 19232736 字节、SHA-256 `4b119a0d33688d78445a4705d193f19d92e8bbc5dbe4a0fc2d66e44910ceab71`，`--version` 退出 0 并自报 `1.0.0-beta.5`，stderr 为空；Authenticode 为 `Valid`，签名主体为 `Unity Technologies SF`。版本调用前后 `Unity.exe`、`UnityCrashHandler64.exe`、`UnityShaderCompiler.exe`、`bee_backend.exe` 均为 0。显式项目版本文件仍记录 `6000.5.10f1 (3bd4f66ad299)`，没有升级、替换、安装或修改 CLI/Unity。
+- Unity 官方[发布说明](https://docs.unity.com/en-us/unity-cli/release-notes)确认 `1.0.0-beta.4` 的 Output and integration 加入长人类可读输出分页器，并明确可用 `--no-pager` 或 `UNITY_NO_PAGER` 退出；同页顶部记录 `1.0.0-beta.5`，与本机锁定版本一致。Unity 官方英文 [CLI reference](https://docs.unity.com/en-us/unity-cli/unity-cli-reference)明确安装版本的 `unity --help` 是权威选项来源，并在环境变量表中明确 `UNITY_NO_PAGER` 与 `--no-pager` 具有相同的禁止分页效果。以上只记录 URL 与结论，没有采用非官方资料或长引文。
+- 解析前根 `.csproj` 为 0，Library、HybridCLRData、Logs、Builds、Bundles 与 Artifacts 均不存在。六个调用均使用同一精确 CLI、stdout/stderr 内存捕获和独立前后进程门；A/B 与基线子进程显式移除继承的 `UNITY_NO_PAGER`，C/D 只在各自子进程设置 `UNITY_NO_PAGER=1`，没有读取全局 CLI 日志或可能含凭据的内容。
+
+| 调用 | 子进程环境与 argv | 退出码 | stdout/stderr 摘要 | 关键选项与 Editor 进程 |
+| --- | --- | ---: | --- | --- |
+| 基线顶层 | `UNITY_NO_PAGER` 不存在；`unity --help` | 0 | stdout 5577 字符、61 行、SHA-256 `53c5ddf0394a950982f20db19a4044fd62fbe046387aedb8631c7496b3ac4ae1`；stderr 为空 | 列出 `--no-pager`、`--non-interactive`；调用前后四类进程均为 0 |
+| 基线 run | `UNITY_NO_PAGER` 不存在；`unity run --help` | 0 | stdout 3521 字符、64 行、SHA-256 `dfb457e1695598551bf93b7b9289cf6c54824fb56c6f79ff814c366dddd35aa3`；stderr 为空 | 列出 `--no-pager`、`--editor-version`、`--non-interactive`；调用前后四类进程均为 0 |
+| 候选 A | `UNITY_NO_PAGER` 不存在；`unity run --no-pager --help` | 2 | stdout 为空；stderr 63 字符、SHA-256 `3ccb5e3619c388cd7979c723c9b8665049e53663c93e45d2a546309e2fc02f26`，首错 `unknown option '--no-pager'` | 未打印帮助；调用前后四类进程均为 0 |
+| 候选 B | `UNITY_NO_PAGER` 不存在；`unity run --help --no-pager` | 2 | stdout 为空；stderr 与 A 逐字节同摘要，首错 `unknown option '--no-pager'` | 未打印帮助；调用前后四类进程均为 0 |
+| 候选 C | `UNITY_NO_PAGER=1`；`unity run --help` | 0 | stdout 与基线 run 逐字节同摘要；stderr 为空 | 列出三个关键选项；调用前后四类进程均为 0 |
+| 候选 D | `UNITY_NO_PAGER=1`；`unity run C:\Users\Administrator\.codex\worktrees\02f7\Framework --editor-version 6000.5.10f1 --non-interactive --help -- -nographics -quit -executeMethod TGF.Game.Editor.Stage0.Stage0DependencyInstaller.InstallHybridClr -logFile C:\Users\Administrator\.codex\worktrees\02f7\Framework\Logs\CLI-Diagnostic\help-short-circuit-must-not-exist.log` | 0 | 约 49.122 ms；stdout 与基线 run 逐字节同摘要；stderr 为空 | `--help` 位于 Editor passthrough `--` 前；调用前后四类进程均为 0，指定日志未创建 |
+
+- A/B 均不能解析，因此不存在受支持的参数位置。C 与 D 均退出 0，D 输出与基线帮助逐字节一致、Editor 始终为 0、指定日志和工程环境均未产生；后继正式入口的唯一候选因此固定为：只在 Unity CLI 子进程设置 `UNITY_NO_PAGER=1`，不传任何位置的 `--no-pager`。该合同直接采用 Unity 官方记录的同义控制面，保持“禁止分页”质量要求，不是绕过或降级。
+- 矩阵结束后根 `.csproj` 仍为 0，Library、HybridCLRData、Logs、Builds、Bundles 与 Artifacts 仍不存在；指定 D 日志不存在，helper 排除字体后为 0，四类 Editor 进程和 8081/8082 监听均为 0。冻结字体只沿用外部记录的长度 350200、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、working raw blob `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；本任务没有读取内容、重新哈希、cat-file、写入、恢复、刷新 index、暂存、覆盖或提交它。
+- 本诊断受影响门仅为 `AC6-D1` 的 CLI 语法前置：该前置已解除，但 Installer/冷导入仍为 `0/1`，实际 Unity Editor 为 0，故 `AC6-D1` 未通过；`AC6-D2` 至 `AC6-D5` 未开始。五项 `TGF_*` 环境合同、`tgfctl`、`.env.dev`、`PrepareOnly`、网络集成、正式链、Stage 7、Player、BuildReport、六包正式输出、Development ZIP、回滚、AC-5/Release、AC-7 与其他平台均未运行。本结论不代表 AC6-D1、AC-6、Stage 9 或完整 Framework A1 通过。
+- 唯一下一动作是由新的独立 AC-6 Development 正式链任务从本诊断提交创建新 Worktree，重新冻结 SourceRevision、完整环境前置和全部 1/1 预算；其唯一 Installer/冷导入入口必须只在 CLI 子进程设置 `UNITY_NO_PAGER=1` 且不传 `--no-pager`，先取得真实冷导入证据，再按原合同推进正式链。当前任务不分配或消费该预算。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -220,7 +241,7 @@
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 阻塞（Development Unity CLI 声明/解析语法门首错；Release 受 AC-5 阻塞） | `3c7e` 接力已完成四缓存、冻结工具、Temp 规范化、transport 自测与 index-preserving 水合；本轮 123/123 实体、122 个共享对象、真实 index/config/18 hooks 和 helper 回归均通过，冻结字体内容访问为 0。官方文档与本机顶层/`run` 帮助都把 `--no-pager` 列为 Global Option，但同一锁定 `1.0.0-beta.5` 二进制对冻结预期序列 `unity --no-pager run <当前项目> ... --help` 仍以退出码 2 报 unknown option；语法门未通过，故 Installer/冷导入与实际 Unity Editor 均保持 0，`AC6-D1` 未通过。五项 `TGF_*` 环境合同与 Development 正式链均未开始，没有生成本轮 Stage 7、Player、BuildReport、六包、正式 ZIP 或回滚证据，`AC6-D2` 至 `AC6-D5` 未开始。Release 归档继续受 `AC-5` 上游真实材料阻塞，故 AC-6 仍未完成。 |
+| `AC-6` | 阻塞（Development CLI 语法前置已解除但正式链未执行；Release 受 AC-5 阻塞） | `02f7` 诊断已确认同一锁定 `1.0.0-beta.5` 二进制在 `run` 子命令下拒绝 A/B 两个 `--no-pager` 参数位置，但 Unity 官方等价环境合同 `UNITY_NO_PAGER=1` 使 C 与完整入口帮助 D 均退出 0；D 与基线 `run --help` 输出逐字节一致，Editor、日志和工程环境始终为 0。因此后继唯一候选固定为 CLI 子进程设置 `UNITY_NO_PAGER=1` 且不传 `--no-pager`，Development CLI 语法前置已解除。该诊断未运行 Installer/冷导入，故 `AC6-D1` 仍未通过；五项 `TGF_*` 环境合同与 Development 正式链均未开始，没有生成本轮 Stage 7、Player、BuildReport、六包、正式 ZIP 或回滚证据，`AC6-D2` 至 `AC6-D5` 未开始。Release 归档继续受 `AC-5` 上游真实材料阻塞，故 AC-6 仍未完成。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告 Stage 9/A1 完成。 |
 
 ### 完成条件
@@ -252,16 +273,16 @@
 
 ### 允许写入
 
-- 当前 `3c7e` 切片只允许修改并提交 `DEVELOPMENT_STATUS.md`；四份获授权缓存与 LFS 工作区实体、Library、根工程、HybridCLRData、Builds、Bundles、Artifacts、Logs 仅可作为受忽略环境或运行工件。本轮完成四缓存、临时 transport 与 index-preserving 水合，Unity CLI 冻结语法门首错后禁止启动 Installer、修改产品代码、脚本、依赖、包清单、锁文件、冻结生成内容或 caller。
-- 本切片只从正式项目目录 `E:\aiproject\UnityProject\Framework` 复制四份锁定缓存；没有读取、复制或取证上一 `7aea` 或其他 Worktree 的缓存、脚本、Library、工程文件、水合实体、HybridCLRData、日志或工件。系统临时 GUID 根中的三脚本、临时 repo 与 staging 已在语法首错取证后按精确边界清理。
+- 当前 `02f7` 切片只允许修改并提交 `DEVELOPMENT_STATUS.md`；本轮没有创建 Library、根工程、HybridCLRData、Builds、Bundles、Artifacts、Logs 或其他运行工件。只允许执行指定 Unity CLI 的版本与纯帮助解析调用，禁止启动 Installer、Unity Editor、修改产品代码、脚本、依赖、包清单、锁文件、冻结生成内容或 caller。
+- 本切片没有读取、复制或取证其他 Worktree 的文件、缓存、脚本、Library、工程文件、水合实体、HybridCLRData、日志或工件；上一 `3c7e` 任务仅通过 `read_thread` 接续状态和流程证据。本轮没有创建系统 Temp 任务根，也没有运行 Git LFS、transport、水合、缓存迁移或项目脚本。
 - e730 no-read 与 6204162 helper 修复的历史 caller 归属均已由既有提交收口；本切片只调用当前 helper，不修改 CI、归档、回滚或 Stage 7 caller 文件。
 
 ### 禁止触碰
 
-- 上一 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 脚本修复切片曾仅对 `Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1`、`Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1` 与 `Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1` 三个状态门脚本授予窄修改权；该例外不延续到当前 `3c7e`。当前切片对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
+- 上一 `e730fedf6be9fe1e123e9e501595a7406620d6ee` 脚本修复切片曾仅对 `Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1`、`Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1` 与 `Tools/Stage7/Test-Stage7WindowsPlayerCaptureContract.ps1` 三个状态门脚本授予窄修改权；该例外不延续到当前 `02f7`。当前切片对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
 - `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：协调闸门外部记录其工作区长度为 350200 字节、SHA-256 为 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`、工作文件 blob 为 `0d896af609761b41a0a6519d8b7056f66d2b1d2c`、index/HEAD blob 为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；本切片不得读取内容、重新哈希、恢复、刷新索引、暂存、覆盖、提交或夹带。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 当前 `3c7e` 在 Unity CLI 冻结语法门首错后实际 Unity Editor、Installer、Player、AC-6 正式链、Stage 7、BuildReport、Development 归档与回滚正向冒烟均为 0。不得在本任务绕过或替换 `--no-pager` 合同来启动入口、重跑水合、运行 AC-5、Release、签名、AC-7 或其他平台验收，也不得升级依赖或工具。
+- 当前 `02f7` 只完成 Unity CLI 纯帮助解析诊断，实际 Unity Editor、Installer、Player、AC-6 正式链、Stage 7、BuildReport、Development 归档与回滚正向冒烟均为 0。不得在本任务使用已验证的 `UNITY_NO_PAGER=1` 候选启动真实入口、运行 AC-5、Release、签名、AC-7 或其他平台验收，也不得升级依赖或工具。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -449,9 +470,9 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 在本 `3c7e` Worktree 完成 `MIGRATION_READY` 后开始计时，累计活跃执行未达 90 分钟检查点，4 小时强制边界未触达；本任务上下文压缩 0/2，新增顶层子目标已冻结。
-- 用户明确禁止派生子代理；本任务直接子代理为 0，未创建、运行或遗留任何子代理。除获授权的正式项目四缓存和共享 LFS 对象外，没有读取、复制或取证上一 `7aea` 或其他 Worktree 的文件与工件；上一任务仅通过 `read_thread` 接续状态和流程证据。
-- `AC6-D1` 的四缓存、冻结工具、Temp 规范化、transport 自测、123/123 index-preserving 水合和真实 helper 回归已验证；Unity CLI 官方/本机帮助语法门发现同一 `1.0.0-beta.5` 二进制声明 `--no-pager` 但冻结预期序列仍以退出码 2 拒绝。本任务严格停止，Installer/Unity Editor/冷导入与工程闭包均未开始，没有删除、移动、替换参数或进入正式链，`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始。
-- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；Git 状态只使用共享排除 helper，提交对象与 index/config/hooks 只做精确只读身份核对。仓库文件读取仅限 `DEVELOPMENT_STATUS.md`、显式 helper 和四个获授权缓存目录；所有 tracked/LFS/status 动作均在内容访问前精确排除字体，因此 no-read/no-write/no-stage 可证明。
-- 本任务实际预算为四缓存迁移 1 次、Temp 纯路径静态门通过、transport 自测 1/1、水合器 1/1 通过、`git-lfs smudge` 123；Unity CLI 只读版本/帮助/预期序列语法门已执行并失败，HybridCLR Installer/冷导入 0/1、实际 Unity Editor 0、正式链 0/1、回滚 0/1；TGF 环境合同审计、`tgfctl`、dev-generated、`.env.dev`、`PrepareOnly`、网络集成、Player、Stage 7、BuildReport、六包正式输出、Development ZIP、AC-5/Release、AC-7 与其他平台均为 0。
-- 提交边界固定为仅 `DEVELOPMENT_STATUS.md`，使用中文提交信息收口。下一动作属于新的独立 AC-6 Development 正式链任务；必须重新冻结新的 SourceRevision、完整环境前置与预算，并先取得官方支持且实际解析 `unity --no-pager run <当前项目> ...` 的 Unity CLI 二进制/版本证据，或由用户明确变更冻结参数合同；不得在本 TaskKey 绕过语法门、重跑水合或消费任何下游预算。
+- 当前 TaskKey 在本 `02f7` Worktree 完成 `MIGRATION_READY` 后开始计时，累计活跃执行未达 90 分钟检查点，4 小时强制边界未触达；本任务上下文压缩 0/2，新增顶层子目标已冻结。
+- 用户明确禁止派生子代理；本任务直接子代理为 0，未创建、运行或遗留任何子代理。没有读取、复制或取证其他 Worktree 的文件与工件；上一 `3c7e` 任务仅通过 `read_thread` 接续状态和流程证据。
+- Unity 官方发布说明、英文 reference、本机锁定二进制与一次性六调用帮助矩阵均已验证。A/B 证明 `run` 子命令下不存在可解析的 `--no-pager` 参数位置；C/D 证明官方等价环境合同 `UNITY_NO_PAGER=1` 可使完整入口在 Editor passthrough 前纯帮助短路且不启动 Editor。因此本任务已解除 CLI 语法前置，但没有启动 Installer/Unity Editor/冷导入或进入正式链，`AC6-D1` 未通过，`AC6-D2` 至 `AC6-D5` 未开始。
+- 本接力没有运行普通 status、raw/wide Git 状态或宽泛 diff；Git 状态只使用共享排除 helper。仓库文件读取仅限 `DEVELOPMENT_STATUS.md` 与显式项目版本文件，helper 只通过精确路径 dot-source；冻结字体在所有状态动作前精确排除，没有读取、哈希、cat-file、写入、恢复、刷新 index、暂存、覆盖或提交，因此 no-read/no-write/no-stage 可证明。
+- 本任务实际预算为 Unity CLI `--version` 1 次、基线帮助 2 次、参数候选 A/B 各 1 次、环境候选 C/D 各 1 次；所有帮助调用均未启动 Editor。HybridCLR Installer/冷导入 0/1、实际 Unity Editor 0、四缓存迁移 0、Git LFS/transport/水合 0、正式链 0/1、回滚 0/1；TGF 环境合同审计、`tgfctl`、dev-generated、`.env.dev`、`PrepareOnly`、网络集成、Player、Stage 7、BuildReport、六包正式输出、Development ZIP、AC-5/Release、AC-7 与其他平台均为 0。
+- 提交边界固定为仅 `DEVELOPMENT_STATUS.md`，使用中文提交信息收口。唯一下一动作属于新的独立 AC-6 Development 正式链任务：从本诊断提交创建新 Worktree，重新冻结 SourceRevision、完整环境前置与全部预算，并仅在 Unity CLI 子进程设置 `UNITY_NO_PAGER=1`、不传 `--no-pager` 后执行唯一 Installer/冷导入入口；不得在本 TaskKey 消费任何下游预算。
