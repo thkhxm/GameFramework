@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T17:21:16.6105844+08:00
-任务结果：**当前 `A0/C2`“WebGL Playwright 1.62.1 / Chromium 1234 锁定本机前置闭环”已验证，由本提交及随后的锁释放执行安全收口。起点为 `main@e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d`；本任务冻结字体独占锁 PID `25592`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。项目 manifest/lock 与 HEAD 逐字节一致，npm lockfile v3 仍精确锁定 Playwright `1.62.1`；Microsoft 官方 `v1.62.1` 标签清单确认 Chromium revision `1234` / `151.0.7922.34`。精确 Node `24.19.0` / npm `11.12.1` 路径执行冻结 `npm ci` 和同包 CLI 安装成功，同项目 Playwright API 已完成 Chromium 启动、`about:blank` 可用、关闭与精确 PID 清理。本任务没有运行 Unity、WebGL build、完整 workflow、Production 服务或 Player 冒烟；WebGL 构建与 Production 验收均未开始，本前置不冒充 WebGL Stage 9 或完整 Framework A1 通过。**
+更新时间：2026-08-29T17:42:13.1722108+08:00
+任务结果：**当前 `A1/C2`“WebGL Development 构建与浏览器 Player 冒烟”在只读入口审计命中首个真实阻塞，任务未完成。起点精确为 `main@22577734bb6f6914eac469b7c21cf35927582eb5`，共享排除 helper=0，真实 index 前后身份一致且无 `index.lock`；本任务字体独占锁 PID `30804` 的第二个 Read 句柄以 `0x80070020` 被拒绝。仓库不存在 `development-webgl` Profile、workflow 或统一 CI 参数；唯一 WebGL 正式入口是 `webgl-minigame`，其固定为 `WebPlayMode + Production` 并强制 Production HTTPS 资源根与 WSS 服务。按冻结停止条件，本任务没有把 Production 政名、改参或手工拼接为 Development，也没有运行 Unity、npm ci、浏览器安装、WebGL build、完整 workflow、Player 冒烟或归档；唯一完整门预算保持 `0/1`，不存在本轮 BuildManifest、BuildReport、Player、浏览器、HTTP 或 ZIP 通过证据。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + WebGL Playwright1.62.1 Chromium1234 锁定本机前置闭环 + A1 + WebGL Stage 9`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只闭合 Playwright/Chromium 锁定本机前置，不修改依赖、manifest、lockfile、构建或产品代码；不运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、其他平台或最终质量门。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d`，启动共享 helper 精确排除冻结字体后为 0；上一失败任务的锁不作为证据，本任务只由 PID `25592` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁。没有创建或切换 Worktree，没有从其他 Worktree 读取或复制文件和证据。
+- 当前唯一 `TaskKey`：`Framework + WebGL Development 构建与浏览器 Player 冒烟 + A1 + WebGL Stage 9`。
+- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-webgl`、唯一 BuildNumber/PackageVersion 的正式生成、WebGL Development Player、真实本机 Chromium 冒烟与归档证据；Production、Windows/Android/iOS、AC-5/AC-6/AC-7 和商业资产均不进入本任务。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `22577734bb6f6914eac469b7c21cf35927582eb5`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `30804` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -432,6 +432,32 @@
 - `WGL-P5` 的提交前门已验证：字体锁仍独占、helper=0、manifest/lock 与 HEAD 一致、index 身份不变且无锁。只允许本状态源进入中文提交，提交后再精确释放 PID `25592` 并复核 helper、暂存区、index 与目标进程。
 - 本切片明确不运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、其他平台或顶层最终门。因此 WebGL 构建、WebGL Player 浏览器冒烟、Production HTTPS/WSS 和完整 WebGL Stage 9 验收均为“未开始”，不得由本地空白页前置替代。
 
+## 1.26 当前主干 WebGL Development 正式入口首阻收口 A1
+
+### 冻结验收合同、预算与四态
+
+- `WGL-D1` 为“已验证”：cwd、`main`、HEAD、共享排除状态、字体独占锁、第二读拒绝和真实 index 起点均成立；index 在身份命令和 helper 前后保持 `161387` 字节、UTC mtime `2026-08-29T09:28:27.3668772Z`、SHA-256 `2de455f01fc147ccf4ff4dc7482382005dfd5f68ff380bc3d934a4eb8bff3fbf`，且无 `index.lock`。
+- `WGL-D2` 为“阻塞”：必须存在正式 `development-webgl` Profile/workflow，且 Development 本地 HTTP 或未配置网络分支不得被 Production HTTPS/WSS 替代；当前仓库不满足该入口合同。
+- `WGL-D3` 为“未开始”：唯一完整门必须保持包锁、生成、全量 EditMode/PlayMode、HybridCLR、六包 YooAsset、发布相容校验、当前 HEAD WebGL Player、BuildReport 和归档闭包，且不运行其他平台；预算为 `0/1`，未被本次只读审计消费。
+- `WGL-D4` 为“未开始”：真实 Chromium 必须验证 BuildManifest/源码身份、MessagePack IL2CPP AOT、完整就绪、安全关闭、WebGL 冒烟参数与页面状态，记录本轮 HTTP 请求并精确清理 Node/HTTP/Chromium PID 和端口；空白页或工具启动均不能替代 Player 冒烟。
+- `WGL-D5` 为“待验证”：只有 D1 至 D4 全部有本轮证据、事务与 Git/index/锁成立，并且本状态源完成中文提交，才能报告 WebGL Development 节点完成。本次 D2 阻塞，因此该完成条件未成立。
+- 文件所有权始终只有 `DEVELOPMENT_STATUS.md`。完整门唯一预算 `0/1`；npm ci/浏览器安装预算 `0/1` 且因输入未变化保持未消费；上下文压缩 `0/2`；直接且不得派生的子代理使用 `2/3`。首次真实阻塞即停止，不增加 Profile、修改 workflow、拼接 Production 参数或执行局部门冒充完整门。
+
+### 入口、Production 与 Stage 7 直接证据
+
+- `FrameworkBuildProfileCatalog` 只定义六个 Profile，唯一 WebGL 项是 `webgl-minigame`；它的输出为 `Builds/Release/WebGL`，`resourceMode=WebPlayMode`、`serverEnvironment=Production`、`developmentBuild=false`。`Invoke-FrameworkCI.ps1`、`Invoke-FrameworkWorkflowGate.ps1` 与 `Invoke-FrameworkBuild.ps1` 的 `ValidateSet`、目标映射和 Player 根也都没有 `development-webgl`。
+- `.github/workflows/framework-ci.yml` 的唯一 WebGL job 是 `webgl-chromium`，绑定 `framework-release-webgl` 与 `production-fixture`，注入 Production 资源根和服务器端点后以 `-ProfileId webgl-minigame -RequireComplete -RequirePlatformSmoke` 调用正式门。
+- `FrameworkBuildManifestGenerator` 对 Production 强制主资源根使用 HTTPS、服务器端点使用 WSS；`Invoke-WebGLPlayerSmoke.ps1` 的 `http://127.0.0.1:<port>/` 只承载浏览器页面，不会也不得放宽 Player 内嵌 BuildManifest 的 Production 合同。共享运行时确实允许 Development 使用 HTTP 或未配置服务器分支，但当前没有可选择该分支的 WebGL Development Profile/workflow。
+- WebGL job 没有传入 `-RunStage7WindowsPlayerCapture`，统一 CI 也只允许该开关用于 `development-windows`，所以已知 Windows Stage 7 三快照阻塞没有硬耦合 WebGL；本次停止原因不是 Stage 7，而是 Development WebGL 正式入口缺失并且现有 WebGL 入口强制 Production。
+- 把 `webgl-minigame` 政名、临时改参或手工构造 Development 清单会降低冻结验收；新增正式 Development Profile 则会修改 Catalog、Build Profile 资产、三个入口 `ValidateSet`、目标/归档映射、workflow 和相应静态合同，属于新的构建链交付结果。当前任务已命中用户明确的“要求 Production HTTPS/WSS 即停止”条件，因此未实施该变化。
+
+### 工具、旧工件与直接 smoke/归档审计
+
+- 1.25 输入未变化：`package.json` / `package-lock.json` 仍为 `274` / `1781` 字节，SHA-256 仍为 `6531082ef92849dd3f78cd8031907c808c8add51bdc20ff36310b80e22b431cb` / `0e78b50749be0330b0c75562b2f4d4c95924dacda2a402f32816cd98adce065e`，lockfile v3 与已安装包均为 Playwright `1.62.1`；本地 `browsers.json` 仍为 Chromium revision `1234` / `151.0.7922.34`，两份 `1234` 缓存存在，Node/npm 仍为 `24.19.0` / `11.12.1`。因此未重复 `npm ci`、浏览器安装或空白页启动证据。
+- `Builds/Development/WebGL`、`Builds/Release/WebGL`、两种 WebGL BuildReport、构建日志以及 `development-webgl.zip` / `webgl-minigame.zip` 均不存在；没有旧 WebGL Player、BuildReport、日志或 ZIP 可被误用。本任务没有删除其他平台或历史工件。
+- 现有 smoke 会要求产物与预期 BuildManifest 全字段一致，并验证身份日志、MessagePack IL2CPP AOT、完整就绪、安全关闭、首页 HTTP 2xx、canvas 和一秒 Chromium 稳定窗；但服务端没有记录每个请求的 method/path/status，浏览器 `requestfailed` 也未进入终态失败集合，HTTP PID 强制停止后的退出结果未 fail closed。现有归档在暂存目录生成 schema 2 清单后直接压缩并置成功，没有在成功前重开新 ZIP 逐项复核闭包。以上都是用户当前验收的直接缺口，本任务在首阻后未继续修复或运行。
+- 本轮 Unity、完整 workflow、测试、HybridCLR、YooAsset、Player、Chromium、HTTP 服务和归档调用均为 0；没有生成本轮 BuildNumber/PackageVersion、BuildManifest、BuildReport、测试统计、浏览器日志、HTTP 请求日志或 ZIP。历史 1.25 空白页和任何旧清单都没有作为本轮通过证据。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -463,8 +489,8 @@
 
 ## 3. 明确非目标
 
-- 不进入 Android、iOS、四平台最终汇总 CI 或其他顶层里程碑；当前只完成 WebGL 本机浏览器前置，不运行 WebGL 构建、Player 浏览器冒烟或 Production 验收。
-- 已结束的 AC-4 TaskKey 不重跑 Stage 7；该运行禁令只属于本任务范围。有权后继可按新的明确 TaskKey 执行冻结的 Stage 7 合同，但仍不得修改其 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试或判定语义，也不得把单快照冒充同进程三快照。
+- 不进入 Production WebGL、Windows、Android、iOS、四平台汇总 CI、AC-5、AC-6、AC-7 或其他顶层里程碑；本地 HTTP 或 Mock 不得冒充 Production HTTPS/WSS。
+- 不重跑或修改 Stage 7；仍不得修改其 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试或判定语义，也不得把单快照冒充同进程三快照。
 - 不启用 Entities，不升级 Unity、包、CLI、仓库依赖或系统级工具，不重构架构。Git LFS `3.7.1` 仅作为经官方安全公告要求的仓库外任务级便携工具，不安装到系统、不修改仓库依赖或版本锁、不提交工具文件。
 - 不接入新的服务、平台、原生代码、通用框架、安全边界或持久状态机。
 - 不伪造真实 TGF 服务、Production 资源、授权资产、签名材料或外部设备证据。
@@ -473,15 +499,15 @@
 
 ### 允许写入
 
-- 当前 WebGL 本机前置任务只允许修改并提交 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者；本任务没有创建子代理。
-- 只允许已被 Git 忽略的 `Tools/Build/WebGLSmoke/node_modules`、Playwright 官方 `%LOCALAPPDATA%\ms-playwright` 缓存和必要日志作为环境产物；manifest、lockfile、产品源码、脚本与其他受跟踪文件均不得改写或提交。
+- 当前 WebGL Development 任务只允许修改并提交 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者；两个直接子代理只执行互不重叠的只读合同审计，均未派生代理。
+- 1.25 已存在且被忽略的 `Tools/Build/WebGLSmoke/node_modules` 与 Playwright 官方 `%LOCALAPPDATA%\ms-playwright` 缓存只读复用；本任务没有改写 manifest、lockfile、产品源码、脚本或其他受跟踪文件。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `25592` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `30804` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 本任务不得运行 Unity、WebGL build、完整 workflow、Production 服务或 Player 冒烟，不得使用旧 Chromium revision 1228，不得升降 Playwright、修改 npm 依赖、lockfile 或恢复脚本。真实 index 只用于可审计的前后身份检查，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
+- 首阻之后不得运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、npm ci 或浏览器安装，不得使用旧 Chromium revision 1228，不得升降 Playwright、修改 npm 依赖、lockfile 或恢复脚本。真实 index 只用于可审计的身份检查，状态查询必须使用共享排除 helper，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -670,8 +696,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d` 基线开始累计活跃执行约 25 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
-- 本任务使用 0/3 个直接子代理；主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者。该安排保持 npm 缓存、Chromium 进程、真实 index 和长驻字体锁的单一责任边界。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；所有 Git 子进程均通过共享 helper 使用 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `25592` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：官方 Playwright 标签/npm 注册表核验 1 次；冻结 `npm ci` 与同包 Chromium 安装 1/1 成功；同项目最小 API 冒烟 1/1 成功，Node 与四个 Chromium 后代 PID 全部清零。Unity、WebGL build、完整 workflow、Production 服务、Player、Stage 7、ZIP、回滚与其他平台调用均为 0。
-- 当前唯一下一动作是本状态源的精确暂存、中文提交及提交后共享 helper/暂存区/index 复核；任何额外受跟踪文件立即阻塞提交。随后精确释放 PID `25592` 并复核 helper 与目标进程。下一 `TaskKey` 为 `Framework + WebGL Development 构建与浏览器 Player 冒烟 + A1 + WebGL Stage 9`，必须在新任务中执行，不得由本前置继续扩张。
+- 当前 TaskKey 从读取全局规范后的 `main@22577734bb6f6914eac469b7c21cf35927582eb5` 基线开始累计活跃执行约 30 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
+- 本任务使用 `2/3` 个直接且未派生的只读子代理；主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者。两个审计分别负责 workflow/profile/Stage 7/Production 与 smoke/归档/进程合同，职责不重叠且均已结束。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径，Git 身份命令的子进程清除继承 `GIT_*` 后只设置 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `30804` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 当前预算为：WebGL Development 唯一完整 workflow `0/1`，npm ci/Chromium 安装 `0/1`，Player/浏览器/HTTP/归档 `0/1`；Unity、WebGL build、测试、HybridCLR、YooAsset、Production 服务、Stage 7、ZIP、回滚与其他平台调用均为 0。
+- 当前唯一下一动作是本状态源的精确暂存、中文提交及提交后共享 helper/暂存区/index/锁复核；任何额外受跟踪文件立即阻塞提交。随后精确释放 PID `30804` 并复核目标进程。下一唯一 `TaskKey` 为 `Framework + development-webgl 正式入口及 WebGL smoke/归档闭包修复 + A1 + WebGL Stage 9`；它必须先补齐可独立验收的 Development WebGL 构建链合同，再由后续任务消费唯一完整门，不得把本轮首阻收口冒充 WebGL Development 节点完成。
