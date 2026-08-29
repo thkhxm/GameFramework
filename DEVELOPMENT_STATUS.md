@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T16:28:56.8192578+08:00
-任务结果：**当前 `A0/C2`“AC-6 D5 真实 index 身份漂移根因闭环”已完成根因复现、后继控制面修复与受影响验证，本提交及其后的锁释放执行安全收口。起点为 `main@c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307`；本任务冻结字体独占锁 PID `22836`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。1.22 正式链内确实执行了 Stage 7 Editor C# 裸 `git status`，未排除冻结路径且没有 `GIT_OPTIONAL_LOCKS=0`；官方 Git `2.47.1.windows.1` 语义和临时隔离仓库均证明该入口可因普通文件 stat 变化改写真实 index，而 `GIT_OPTIONAL_LOCKS=0` 保持临时 index 长度、mtime 与 SHA-256 不变。门禁现已把可信 Git 与 optional-locks=0 传入 CI 后代并精确恢复父环境，动态合同、3 文件 AST、相邻归档合同和限定 `diff --check` 均通过。既有转录没有命令级 index 检查点，历史整份 index 漂移仍不能证明冻结条目已经刷新，故 1.22 的 `AC6-D5` 保持阻塞；本修复不冒充 D5、D2、AC-6、Stage 9 或完整 Framework A1 通过。**
+更新时间：2026-08-29T17:21:16.6105844+08:00
+任务结果：**当前 `A0/C2`“WebGL Playwright 1.62.1 / Chromium 1234 锁定本机前置闭环”已验证，由本提交及随后的锁释放执行安全收口。起点为 `main@e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d`；本任务冻结字体独占锁 PID `25592`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。项目 manifest/lock 与 HEAD 逐字节一致，npm lockfile v3 仍精确锁定 Playwright `1.62.1`；Microsoft 官方 `v1.62.1` 标签清单确认 Chromium revision `1234` / `151.0.7922.34`。精确 Node `24.19.0` / npm `11.12.1` 路径执行冻结 `npm ci` 和同包 CLI 安装成功，同项目 Playwright API 已完成 Chromium 启动、`about:blank` 可用、关闭与精确 PID 清理。本任务没有运行 Unity、WebGL build、完整 workflow、Production 服务或 Player 冒烟；WebGL 构建与 Production 验收均未开始，本前置不冒充 WebGL Stage 9 或完整 Framework A1 通过。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只诊断 1.22 的真实 index 漂移并修复可证实的后继控制面缺口，不重跑完整 workflow，不进入 D2/D3/D4、归档、回滚、AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或工具链升级，不运行或修改 Stage 7、Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307`，启动共享 helper 精确排除冻结字体后为 0；上一锁 PID `24140` 已退出，本任务只由 PID `22836` 持有新锁。没有创建或切换 Worktree，没有启动 Unity、构建、workflow、Player、归档或回滚，也没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
+- 当前唯一 `TaskKey`：`Framework + WebGL Playwright1.62.1 Chromium1234 锁定本机前置闭环 + A1 + WebGL Stage 9`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只闭合 Playwright/Chromium 锁定本机前置，不修改依赖、manifest、lockfile、构建或产品代码；不运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、其他平台或最终质量门。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d`，启动共享 helper 精确排除冻结字体后为 0；上一失败任务的锁不作为证据，本任务只由 PID `25592` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁。没有创建或切换 Worktree，没有从其他 Worktree 读取或复制文件和证据。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -420,6 +420,18 @@
 - Git for Windows `v2.47.1.windows.1` 官方文档明确说明 `GIT_OPTIONAL_LOCKS=0` 会阻止 `git status` 作为副作用刷新 index；同版本 `builtin/commit.c` 在 `cmd_status` 中先 `refresh_index`，仅在 `use_optional_locks()` 时持锁并 `repo_update_index_if_able`。本任务临时隔离仓库动态证明：裸 status 在普通文件只有 mtime 变化时把 index SHA-256 从 `3638cf69040696d47449a015b4d261e76f5df639f076d3ffdd5817a3ee51d40b` 改为 `82b4b05b8be096431af43e6b22194375587eba6341bdb92beb0a38d614ba57f7`；随后同样输入在 optional locks 为 0 时长度、mtime 和摘要均不变，冻结夹具条目不变、第二读取句柄被拒绝且读取字节为 0。临时证据只证明机制，不替代 1.22 真实 index 的历史逐条目证据。
 - 当前最小修复在 workflow gate 通过可信 Git 检查后，只在 CI 子进程执行窗口把可信 Git 目录置于 `PATH` 首位并设置 `GIT_OPTIONAL_LOCKS=0`，`finally` 恢复原进程环境并运行时断言恢复身份；安全值 0 可由嵌套门禁继承，值 1 和其他重定向 `GIT_*` 仍被拒绝。动态门禁合同覆盖 16 个 CLI 用例并通过，其中安全继承 0 与七个原接受用例成功，unsafe=1、Git 重定向及六个原失败用例被拒绝；3 文件 AST、`Test-ReleaseArchiveContracts.ps1` 和四文件限定 `diff --check` 通过。`D5-R1` 至 `D5-R4` 已验证，`D5-R5` 由本提交和随后锁释放收口；1.22 `AC6-D5` 在缺少历史冻结条目证明时继续阻塞。
 
+## 1.25 当前主干 WebGL Playwright/Chromium 锁定本机前置闭环 A0
+
+### 单一结果、编号验收与边界
+
+- 唯一结果是为后续 WebGL Stage 9 建立可重复的本机浏览器工具前置：`WGL-P1` 独占字体锁与精确 Git/index 起点；`WGL-P2` 本地 manifest/lock 与官方版本组合；`WGL-P3` 冻结恢复脚本；`WGL-P4` 最小 Chromium API 启动/空白页/关闭/进程清理；`WGL-P5` 单状态源、Git 与锁释放收口。
+- `WGL-P1` 已验证：专属 PID `25592` 以 `FileMode.Open + FileAccess.Read + FileShare.None` 持有冻结字体，不读取字节；第二个 Read 句柄以 `0x80070020` 被拒绝。共享排除 helper 返回 0，且只通过 `GIT_OPTIONAL_LOCKS=0` 子进程确认 `E:/aiproject/UnityProject/Framework` / `main` / `e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d`。恢复前后真实 `.git/index` 均为 161387 字节、mtime `2026-08-29T08:31:30.9334535Z`、SHA-256 `a0aca8a6eef9f8eb9936db92db8918d3d8177e5175c299594fcee30acbbd557c`，无 `index.lock`。
+- `WGL-P2` 已验证：`Tools/Build/WebGLSmoke/package.json` 与 `package-lock.json` 分别为 274/1781 字节，SHA-256 为 `6531082ef92849dd3f78cd8031907c808c8add51bdc20ff36310b80e22b431cb` / `0e78b50749be0330b0c75562b2f4d4c95924dacda2a402f32816cd98adce065e`，与 HEAD 逐字节一致；lockfileVersion 仍为 3。Microsoft Playwright 官方 `v1.62.1` 标签 `packages/playwright-core/browsers.json` 确认 Chromium revision `1234`、browserVersion `151.0.7922.34`；npm 官方注册表的 `playwright@1.62.1` integrity 与锁文件一致，并要求 Node `>=20`。
+- `WGL-P3` 已验证：精确 Node 路径 `C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe` 自报 `v24.19.0`，精确 npm 路径 `C:\Users\Administrator\AppData\Roaming\npm\npm.cmd` 自报 `11.12.1`；临时把该 Node 目录置于 PATH 首位后，冻结 `Restore-WebGLSmokeTool.ps1` 按原参数完成 `npm ci --ignore-scripts --no-audit --no-fund` 和同包 CLI `install chromium`，输出 `[FRAMEWORK_WEBGL_SMOKE_TOOL_READY]`。官方缓存新增/复用 `chromium-1234` 与 `chromium_headless_shell-1234`；旧 `1228` 缓存是启动前已存目录，本任务的 executablePath 和进程集均零命中 1228，且不将其作为本轮证据。
+- `WGL-P4` 已验证：同项目 `require('playwright')` API 启动的浏览器自报 `151.0.7922.34`，普通 Chromium executablePath 指向 `chromium-1234`，实际 headless shell 后代进程全部指向 `chromium_headless_shell-1234`；`about:blank` URL、`document.readyState=complete` 与空标题全部通过。任务 Node PID `25448` 及 Chromium PID `22980,23080,27964,34080` 在 `browser.close()` 后全部退出，revision 1234 进程计数从基线 0 恢复为 0。
+- `WGL-P5` 的提交前门已验证：字体锁仍独占、helper=0、manifest/lock 与 HEAD 一致、index 身份不变且无锁。只允许本状态源进入中文提交，提交后再精确释放 PID `25592` 并复核 helper、暂存区、index 与目标进程。
+- 本切片明确不运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、其他平台或顶层最终门。因此 WebGL 构建、WebGL Player 浏览器冒烟、Production HTTPS/WSS 和完整 WebGL Stage 9 验收均为“未开始”，不得由本地空白页前置替代。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -451,7 +463,7 @@
 
 ## 3. 明确非目标
 
-- 不进入 Android、WebGL、iOS、四平台最终汇总 CI 或其他顶层里程碑。
+- 不进入 Android、iOS、四平台最终汇总 CI 或其他顶层里程碑；当前只完成 WebGL 本机浏览器前置，不运行 WebGL 构建、Player 浏览器冒烟或 Production 验收。
 - 已结束的 AC-4 TaskKey 不重跑 Stage 7；该运行禁令只属于本任务范围。有权后继可按新的明确 TaskKey 执行冻结的 Stage 7 合同，但仍不得修改其 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试或判定语义，也不得把单快照冒充同进程三快照。
 - 不启用 Entities，不升级 Unity、包、CLI、仓库依赖或系统级工具，不重构架构。Git LFS `3.7.1` 仅作为经官方安全公告要求的仓库外任务级便携工具，不安装到系统、不修改仓库依赖或版本锁、不提交工具文件。
 - 不接入新的服务、平台、原生代码、通用框架、安全边界或持久状态机。
@@ -461,15 +473,15 @@
 
 ### 允许写入
 
-- 当前 D5 根因任务只允许修改并提交 `Tools/CI/FrameworkWorkflowGate.ps1`、`Tools/CI/Test-FrameworkWorkflowGate.ps1`、`Tools/CI/Invoke-FrameworkCI.ps1` 与 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、测试运行者、合并者和判断者；三个只读子代理均没有文件、测试或进程权限。
-- `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 与 `Artifacts/BuildReports/tracked-file-transaction-development-windows.json` 只作为失败控制面输入，不恢复、不改写、不提交；仓库外临时 Git 夹具只验证官方 status/optional-locks 机制，已精确清理且不得冒充真实 index 证据。
+- 当前 WebGL 本机前置任务只允许修改并提交 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者；本任务没有创建子代理。
+- 只允许已被 Git 忽略的 `Tools/Build/WebGLSmoke/node_modules`、Playwright 官方 `%LOCALAPPDATA%\ms-playwright` 缓存和必要日志作为环境产物；manifest、lockfile、产品源码、脚本与其他受跟踪文件均不得改写或提交。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `22836` 的 `FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `25592` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 1.22 的完整 `development-windows` workflow 预算已经 1/1 失败，本任务不得重跑、不得重建 Player，也不得进入归档或回滚；不得读取、哈希、刷新、重建或用 alternate index 替代当前真实 index。不得修改或绕过 sourceRevision、Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
+- 本任务不得运行 Unity、WebGL build、完整 workflow、Production 服务或 Player 冒烟，不得使用旧 Chromium revision 1228，不得升降 Playwright、修改 npm 依赖、lockfile 或恢复脚本。真实 index 只用于可审计的前后身份检查，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -658,8 +670,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307` 基线开始累计活跃执行约 40 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
-- 本任务使用 3/3 个直接且未派生的只读子代理，分别完成历史转录/事务 JSON、脚本调用链及官方 Git/index 行为核验，均已结束且无写入、测试、构建、服务或遗留进程。主代理是唯一写入者、测试运行者、合并者和验收判断者；不得再创建子代理。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；真实仓库状态只使用共享冻结排除 helper。冻结字体由 PID `22836` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：1.22 转录与事务报告各只读审计 1 次；既有源码调用链只读审计 1 次；官方 Git 固定版本核验 1 次；仓库外临时隔离夹具首次因 racy-clean 前置得到非空状态后停止，按新证据完成 1 次定向复验并通过，夹具已精确清理。门禁动态合同首次复验只暴露多 Git PATH 下测试观测拼接问题，修正为首个实际解析命令后通过；补充安全继承和父环境恢复断言后的受影响复验继续通过。新增正式 workflow、Unity、Player、构建、Stage 7、ZIP 与回滚均为 0；正式 workflow 保持既有 1/1 失败、正式 ZIP 0、回滚 0/1。
-- 当前唯一下一动作是四文件精确暂存、中文提交及提交后共享 helper/暂存区复核；任何额外文件立即阻塞提交。随后精确释放 PID `22836` 并复核 helper 与目标进程；D5 的历史证据缺口不得因控制面修复而改写为已验证。
+- 当前 TaskKey 从读取全局规范后的 `main@e5b6f2ccf6e3f89c2b3a34466df0797067b7f82d` 基线开始累计活跃执行约 25 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
+- 本任务使用 0/3 个直接子代理；主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者。该安排保持 npm 缓存、Chromium 进程、真实 index 和长驻字体锁的单一责任边界。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；所有 Git 子进程均通过共享 helper 使用 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `25592` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 当前预算为：官方 Playwright 标签/npm 注册表核验 1 次；冻结 `npm ci` 与同包 Chromium 安装 1/1 成功；同项目最小 API 冒烟 1/1 成功，Node 与四个 Chromium 后代 PID 全部清零。Unity、WebGL build、完整 workflow、Production 服务、Player、Stage 7、ZIP、回滚与其他平台调用均为 0。
+- 当前唯一下一动作是本状态源的精确暂存、中文提交及提交后共享 helper/暂存区/index 复核；任何额外受跟踪文件立即阻塞提交。随后精确释放 PID `25592` 并复核 helper 与目标进程。下一 `TaskKey` 为 `Framework + WebGL Development 构建与浏览器 Player 冒烟 + A1 + WebGL Stage 9`，必须在新任务中执行，不得由本前置继续扩张。
