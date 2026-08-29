@@ -1,16 +1,16 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T17:42:13.1722108+08:00
-任务结果：**当前 `A1/C2`“WebGL Development 构建与浏览器 Player 冒烟”在只读入口审计命中首个真实阻塞，任务未完成。起点精确为 `main@22577734bb6f6914eac469b7c21cf35927582eb5`，共享排除 helper=0，真实 index 前后身份一致且无 `index.lock`；本任务字体独占锁 PID `30804` 的第二个 Read 句柄以 `0x80070020` 被拒绝。仓库不存在 `development-webgl` Profile、workflow 或统一 CI 参数；唯一 WebGL 正式入口是 `webgl-minigame`，其固定为 `WebPlayMode + Production` 并强制 Production HTTPS 资源根与 WSS 服务。按冻结停止条件，本任务没有把 Production 政名、改参或手工拼接为 Development，也没有运行 Unity、npm ci、浏览器安装、WebGL build、完整 workflow、Player 冒烟或归档；唯一完整门预算保持 `0/1`，不存在本轮 BuildManifest、BuildReport、Player、浏览器、HTTP 或 ZIP 通过证据。**
+更新时间：2026-08-29T18:23:29.8033872+08:00
+任务结果：**当前 `A1/C2`“Android Development APK 构建与 build-only 身份闭环”命中唯一 IL2CPP 构建失败，任务未完成。起点精确为 `main@f22dfb3d78128c64b47d486c3cdd17704d432371`；直接 Player smoke 合同、Android HybridCLR Generate All、唯一 BuildManifest、带符号六包 SBP 和发布相容校验均已验证，但 Unity 生成的 Gradle 工程无法从 Plugin Portal、Google 或 Maven 解析 `com.android.application` `9.0.0`，BuildReport 为 `Failed`，APK 不存在。因而 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]`、APK 内嵌清单、设备安装和四段 Player 就绪证据均为 0，不能宣称 build-only 或设备冒烟通过。受跟踪事务已把构建期 132 个普通跟踪变化按原始字节恢复；本轮生成的 5 个未跟踪 Performance Test 设置文件、空目录和唯一 Gradle daemon 已精确清理，ADB 进程与 5037 监听始终为 0。Unity 原始日志中的进程环境块已整体脱敏；排除冻结字体后的工作区恢复为 0，真实 index 与起点身份一致且无 `index.lock`。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + WebGL Development 构建与浏览器 Player 冒烟 + A1 + WebGL Stage 9`。
-- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-webgl`、唯一 BuildNumber/PackageVersion 的正式生成、WebGL Development Player、真实本机 Chromium 冒烟与归档证据；Production、Windows/Android/iOS、AC-5/AC-6/AC-7 和商业资产均不进入本任务。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `22577734bb6f6914eac469b7c21cf35927582eb5`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `30804` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
-- AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
+- 当前唯一 `TaskKey`：`Framework + Android Development APK 构建与 build-only 身份闭环 + A1 + Android Stage 9`。
+- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-android`、`OfflinePlayMode` 与唯一 BuildNumber/PackageVersion 的 Android ARM64 Development APK，以及现有 Android smoke 入口的 build-only 结构和身份闭环。物理设备安装与完整启动、Release AAB、AC-7 和完整项目完成均不是本任务完成条件，也不得被本地或 build-only 证据替代。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `f22dfb3d78128c64b47d486c3cdd17704d432371`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `30976` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄以 `0x80070020` 被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
+- AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、通用 EditMode/PlayMode 和架构证据继续作为冻结前置复用；本轮只运行 Android 直接必要链和现有直接 smoke 合同。用户最新优先级将 WebGL 作为延期且仍未验证的平台，本 Android 任务不删除总合同范围，也不创建任何 WebGL 后继任务。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
 
@@ -458,6 +458,24 @@
 - 现有 smoke 会要求产物与预期 BuildManifest 全字段一致，并验证身份日志、MessagePack IL2CPP AOT、完整就绪、安全关闭、首页 HTTP 2xx、canvas 和一秒 Chromium 稳定窗；但服务端没有记录每个请求的 method/path/status，浏览器 `requestfailed` 也未进入终态失败集合，HTTP PID 强制停止后的退出结果未 fail closed。现有归档在暂存目录生成 schema 2 清单后直接压缩并置成功，没有在成功前重开新 ZIP 逐项复核闭包。以上都是用户当前验收的直接缺口，本任务在首阻后未继续修复或运行。
 - 本轮 Unity、完整 workflow、测试、HybridCLR、YooAsset、Player、Chromium、HTTP 服务和归档调用均为 0；没有生成本轮 BuildNumber/PackageVersion、BuildManifest、BuildReport、测试统计、浏览器日志、HTTP 请求日志或 ZIP。历史 1.25 空白页和任何旧清单都没有作为本轮通过证据。
 
+## 1.27 当前主干 Android Development APK 与 build-only 唯一构建失败收口 A1
+
+### 冻结验收、入口与预算
+
+- `AND-D1` 为“已验证”：唯一 cwd、`main@f22dfb3d78128c64b47d486c3cdd17704d432371`、共享排除 helper=0、冻结字体独占锁 PID `30976`、第二读拒绝、真实 index/config/hooks 基线及无 `index.lock` 均成立。起点 index 为 161387 字节、UTC mtime `2026-08-29T09:46:45.5992789Z`、SHA-256 `f853d0b207695dff20f86adbc4d27c55cd0fef13fe2c7a43d8712d419a11eecc`。
+- `AND-D2` 为“已验证”：现有 `Invoke-FrameworkBuild.ps1` 是 Stage 9 唯一 Player Build 入口，`development-android` 固定为 Android APK、`OfflinePlayMode`、Development、ARM64 和 Unity 调试签名；现有 `Invoke-AndroidPlayerSmoke.ps1` 在未传 `DeviceSerial` 且未要求设备冒烟时，会先验证 APK、唯一 ARM64 ABI 和预期 BuildManifest 全字段身份，再输出 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]` 并在解析 ADB 前返回。`Test-PlayerSmokeContracts.ps1` 本轮一次通过，日志 SHA-256 为 `334162ff6a42d7e75ce47dc560377b7175b0d0a983ffa243b65298f594e78962`。
+- `AND-D3` 为“阻塞”：唯一身份冻结为 BuildNumber/PackageVersion `stage9-android-dev-f22dfb3d-20260829-175747`、sourceRevision `f22dfb3d78128c64b47d486c3cdd17704d432371`、`SOURCE_DATE_EPOCH=1787996805`。Android HybridCLR Generate All、清单生成、带符号六包 SBP 和发布相容校验均一次通过；唯一 IL2CPP APK 构建在 Gradle 解析 Android Gradle Plugin `9.0.0` 时失败，不允许在本任务重跑或改参。
+- `AND-D4` 为“未开始”：`Builds/Development/Android/TGFFramework.apk` 不存在，Android smoke build-only 实物分支未被调用，build-only 成功标记、APK 内唯一 BuildManifest、APK 结构和最终 ABI 证据均为 0。物理设备参数、ADB、install、uninstall、logcat、Player 启动和四段有序就绪标记也全部为 0。
+- `AND-D5` 为“已验证的失败收口”：正式 Build 预算 `1/1`、直接合同预算 `1/1`、build-only 实物验证 `0/1`。受跟踪事务在任何普通文件内容访问前排除冻结字体，记录 132 个构建期变化并恢复 1241 个普通跟踪文件；本轮 5 个额外未跟踪文件、空 `Assets/Resources` 目录和唯一 Gradle daemon 已精确清理。排除字体后的状态恢复为 0，index 身份与起点完全一致且无 `index.lock`；这只证明安全收口，不证明 APK 或本任务完成。
+
+### 首错、清单与失败工件
+
+- 首错精确位于 `Library/Bee/Android/Prj/IL2CPP/Gradle/build.gradle:6`：`Plugin [id: 'com.android.application', version: '9.0.0', apply: false] was not found`；Gradle 已搜索 Plugin Portal、Google 和 Maven，11 秒后失败。Unity BuildReport 仍准确绑定 Android、Development BuildOptions、当前 HEAD、唯一 BuildNumber 和输出路径，但 `result=Failed`、`totalErrors=3`、APK 不存在，不能把报告中的平台和身份字段冒充构建通过。
+- 构建期 Gradle `unityLibrary` 清单已作为失败证据保存到 `Artifacts/BuildReports/development-android-build-only-stage9-android-dev-f22dfb3d-20260829-175747.manifest.json`，文件 SHA-256 为 `eee06bd0f7b7aa25a934ff4a2dffe9a0ab9af4e08679bfc676c8f005182174a1`，内部 `manifestSha256=92e3fb65ad7c5ee5f992f4e12464096336ded577eb261f40301f211f3c04056f`；其字段绑定 `development-android / Android / OfflinePlayMode / Development / f22dfb3d... / 唯一版本`。该文件只证明预 Gradle 清单，不是 APK 内嵌清单证据。
+- BuildReport `Artifacts/BuildReports/development-android.json` 为 1381 字节、SHA-256 `28481f6cfd8240b73ba0764c4ce52de37502473fde86c4462fd3459be91af622`；发布相容报告 SHA-256 为 `f42f6669cc831553b84a483583378f9c3b9aadf46541e1aeff96cb987cdbc87f`；事务报告 SHA-256 为 `7eb9513060dba986de1280fbd0f2b2aa443eb1503bc1074acfd0a06ef501e882`。
+- Unity 构建日志因原始 Gradle 失败输出包含整段进程环境，已在安全收口中整体替换为单一脱敏标记；脱敏后 `Logs/Build/development-android.log` 为 1385852 字节、SHA-256 `340f089ce1953b0f525e467075aaee5ff7a9fb1a7952305cfc4daf4a69864e9c`，凭据型环境赋值为 0，首错文本仍可复核。HybridCLR、manifest、SBP、相容和总控日志 SHA-256 依次为 `438b7881ef531223b110a5249e7a809068a33a3d8ae39321542a1435a73453b1`、`620df44d4c12d2f58364bd7fe311c33429e88f69142c09ebacf5bd3ee265ad0d`、`050264fc8f9decab40d95a63268171c5804dd8288ccc816d2b0b6f28f84b5eab`、`73843f1030ca43716faa19f6fd976cb219377a1edf621ebe40c2a7f8d3ee28e1`、`0426d466dc47ba04305e55ae2bbf0e136a1dc0c38b0f3e47193762dfe0c01ab0`。
+- 安全收口后 Unity、Java、ADB 均为 0，5037 监听为 0；部分输出只剩 `Builds/Development/Android/Framework_BurstDebugInformation_DoNotShip`，其中没有 APK。物理设备安装与完整启动保持阻塞；WebGL 按用户最新优先级仅延期且仍未验证，不进入下一 Android 任务。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -489,25 +507,24 @@
 
 ## 3. 明确非目标
 
-- 不进入 Production WebGL、Windows、Android、iOS、四平台汇总 CI、AC-5、AC-6、AC-7 或其他顶层里程碑；本地 HTTP 或 Mock 不得冒充 Production HTTPS/WSS。
-- 不重跑或修改 Stage 7；仍不得修改其 Player/C#、schema 4、CaptureFlags、矩阵、等待、重试或判定语义，也不得把单快照冒充同进程三快照。
-- 不启用 Entities，不升级 Unity、包、CLI、仓库依赖或系统级工具，不重构架构。Git LFS `3.7.1` 仅作为经官方安全公告要求的仓库外任务级便携工具，不安装到系统、不修改仓库依赖或版本锁、不提交工具文件。
-- 不接入新的服务、平台、原生代码、通用框架、安全边界或持久状态机。
-- 不伪造真实 TGF 服务、Production 资源、授权资产、签名材料或外部设备证据。
+- 本 Android 任务不要求也不宣称物理设备安装、完整 Player 启动、Release AAB、签名、AC-7 或完整项目完成；没有 APK 时更不得用 BuildReport、预 Gradle 清单、Mock 或部分目录替代 build-only 实物证据。
+- 不运行或选择 ADB/USB 候选、模拟器、install、uninstall、logcat，不传入 `DeviceSerial`、`RequireDeviceSmoke` 或 `CleanInstall`；真实设备仍是后续独立外部门禁。
+- 不重跑唯一失败构建，不修改 Gradle、AGP、Unity、HybridCLR、YooAsset、包锁、CLI、仓库依赖、网络代理或系统级工具。后继必须先从官方来源核验 Unity `6000.5.10f1` 随附 Gradle/AGP 合同和解析方式，再决定最小修复。
+- 不重跑或修改 Stage 7，不进入 Windows、Release、iOS 或多平台完整门。WebGL 按用户最新优先级仅延期且仍未验证，不删除总合同范围，也不创建 WebGL 后继任务。
 
 ## 4. 文件与环境归属
 
 ### 允许写入
 
-- 当前 WebGL Development 任务只允许修改并提交 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者；两个直接子代理只执行互不重叠的只读合同审计，均未派生代理。
-- 1.25 已存在且被忽略的 `Tools/Build/WebGLSmoke/node_modules` 与 Playwright 官方 `%LOCALAPPDATA%\ms-playwright` 缓存只读复用；本任务没有改写 manifest、lockfile、产品源码、脚本或其他受跟踪文件。
+- 当前 Android 任务唯一受跟踪所有权为 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者；两个直接子代理只执行互不重叠的只读 CI/Build 与 Android smoke 合同审计，均未运行 Git、构建或派生代理。
+- `Builds/Development/Android`、`Bundles/Stage3/SBP/Android`、`HybridCLRData`、`Artifacts/BuildReports` 和 `Logs/Build` 只允许保存本轮可重现构建或失败证据；没有修改功能代码、脚本、Profile、包清单、锁文件或其他受跟踪文件。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `30804` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `30976` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄以 `0x80070020` 被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终提交后复核并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 首阻之后不得运行 Unity、WebGL build、完整 workflow、Production 服务、Player 冒烟、npm ci 或浏览器安装，不得使用旧 Chromium revision 1228，不得升降 Playwright、修改 npm 依赖、lockfile 或恢复脚本。真实 index 只用于可审计的身份检查，状态查询必须使用共享排除 helper，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
+- 唯一 Android 构建失败后不得重跑 Unity、HybridCLR、YooAsset、相容、APK 或 build-only smoke，不得修改 AGP/Gradle/代理并继续消费本任务预算。真实 index 只用于可审计的身份检查，状态查询必须使用共享排除 helper，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -696,8 +713,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@22577734bb6f6914eac469b7c21cf35927582eb5` 基线开始累计活跃执行约 30 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
-- 本任务使用 `2/3` 个直接且未派生的只读子代理；主代理是唯一写入者、恢复和测试运行者、合并者和验收判断者。两个审计分别负责 workflow/profile/Stage 7/Production 与 smoke/归档/进程合同，职责不重叠且均已结束。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径，Git 身份命令的子进程清除继承 `GIT_*` 后只设置 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `30804` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：WebGL Development 唯一完整 workflow `0/1`，npm ci/Chromium 安装 `0/1`，Player/浏览器/HTTP/归档 `0/1`；Unity、WebGL build、测试、HybridCLR、YooAsset、Production 服务、Stage 7、ZIP、回滚与其他平台调用均为 0。
-- 当前唯一下一动作是本状态源的精确暂存、中文提交及提交后共享 helper/暂存区/index/锁复核；任何额外受跟踪文件立即阻塞提交。随后精确释放 PID `30804` 并复核目标进程。下一唯一 `TaskKey` 为 `Framework + development-webgl 正式入口及 WebGL smoke/归档闭包修复 + A1 + WebGL Stage 9`；它必须先补齐可独立验收的 Development WebGL 构建链合同，再由后续任务消费唯一完整门，不得把本轮首阻收口冒充 WebGL Development 节点完成。
+- 当前 TaskKey 从读取全局规范后的 `main@f22dfb3d78128c64b47d486c3cdd17704d432371` 基线累计活跃执行约 40 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
+- 本任务使用 `2/3` 个直接且未派生的只读子代理；主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者。两个审计分别负责统一 CI/Build 入口与 Android smoke/build-only 合同，职责不重叠且均已结束。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。受跟踪事务和正式构建子进程清除继承的 `GIT_*` 后只设置 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `30976` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 当前预算为：Android 直接 smoke 合同 `1/1` 已通过，Android 正式 Build `1/1` 已失败，build-only 实物 smoke `0/1`，设备冒烟 `0/1`；ADB、install、logcat、Player、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。失败后只执行事务恢复、失败工件取证、凭据环境块脱敏和精确进程/未跟踪文件清理。
+- 本状态源只允许由本轮中文失败收口提交承载；最终交付必须复核共享 helper、暂存区、index/config/hooks、锁和目标进程，任何额外受跟踪文件都使该提交无效。复核完成后精确释放 PID `30976`。下一唯一 `TaskKey` 为 `Framework + Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验 + A1 + Android Stage 9`；它必须先核验官方 Unity/Gradle/AGP 合同与当前解析失败边界，再以新的唯一构建预算重验原 Android build-only AC。物理设备安装与完整启动仍是其后的独立任务，WebGL 保持延期且仍未验证。
