@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T18:23:29.8033872+08:00
-任务结果：**当前 `A1/C2`“Android Development APK 构建与 build-only 身份闭环”命中唯一 IL2CPP 构建失败，任务未完成。起点精确为 `main@f22dfb3d78128c64b47d486c3cdd17704d432371`；直接 Player smoke 合同、Android HybridCLR Generate All、唯一 BuildManifest、带符号六包 SBP 和发布相容校验均已验证，但 Unity 生成的 Gradle 工程无法从 Plugin Portal、Google 或 Maven 解析 `com.android.application` `9.0.0`，BuildReport 为 `Failed`，APK 不存在。因而 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]`、APK 内嵌清单、设备安装和四段 Player 就绪证据均为 0，不能宣称 build-only 或设备冒烟通过。受跟踪事务已把构建期 132 个普通跟踪变化按原始字节恢复；本轮生成的 5 个未跟踪 Performance Test 设置文件、空目录和唯一 Gradle daemon 已精确清理，ADB 进程与 5037 监听始终为 0。Unity 原始日志中的进程环境块已整体脱敏；排除冻结字体后的工作区恢复为 0，真实 index 与起点身份一致且无 `index.lock`。**
+更新时间：2026-08-29T18:53:00+08:00
+任务结果：**当前 `A1/C2`“Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验”已完成官方兼容、本机生成链和唯一隔离 Gradle 解析诊断。AGP `9.0.0` 及其 plugin marker 在 Google Maven 正式存在，官方基线 Gradle `9.1.0` + JDK `17` 与 Unity `6000.5.10f1` 随附工具一致，生成 `settings.gradle` 也已在 `pluginManagement` 中正确声明 `google()`。同一生成工程使用全新隔离 `GRADLE_USER_HOME` 后 `help` 解析成功，排除了版本、官方仓库、Unity 默认模板、Gradle 和 JDK 不兼容；上轮首责被锁定为继承的用户级 Gradle home 解析状态，本轮不改 AGP/Gradle/JDK 版本、不改模板、不读取或输出代理值。修复后唯一 Android ARM64 Development APK 构建与 build-only 实物验证仍待执行，物理设备与 WebGL 仍不在本任务。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + Android Development APK 构建与 build-only 身份闭环 + A1 + Android Stage 9`。
+- 当前唯一 `TaskKey`：`Framework + Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验 + A1 + Android Stage 9`。
 - 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-android`、`OfflinePlayMode` 与唯一 BuildNumber/PackageVersion 的 Android ARM64 Development APK，以及现有 Android smoke 入口的 build-only 结构和身份闭环。物理设备安装与完整启动、Release AAB、AC-7 和完整项目完成均不是本任务完成条件，也不得被本地或 build-only 证据替代。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `f22dfb3d78128c64b47d486c3cdd17704d432371`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `30976` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄以 `0x80070020` 被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `aca20b859ce49a60b1c909991970eca0c0af17a7`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `34244` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
 - AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、通用 EditMode/PlayMode 和架构证据继续作为冻结前置复用；本轮只运行 Android 直接必要链和现有直接 smoke 合同。用户最新优先级将 WebGL 作为延期且仍未验证的平台，本 Android 任务不删除总合同范围，也不创建任何 WebGL 后继任务。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -476,6 +476,25 @@
 - Unity 构建日志因原始 Gradle 失败输出包含整段进程环境，已在安全收口中整体替换为单一脱敏标记；脱敏后 `Logs/Build/development-android.log` 为 1385852 字节、SHA-256 `340f089ce1953b0f525e467075aaee5ff7a9fb1a7952305cfc4daf4a69864e9c`，凭据型环境赋值为 0，首错文本仍可复核。HybridCLR、manifest、SBP、相容和总控日志 SHA-256 依次为 `438b7881ef531223b110a5249e7a809068a33a3d8ae39321542a1435a73453b1`、`620df44d4c12d2f58364bd7fe311c33429e88f69142c09ebacf5bd3ee265ad0d`、`050264fc8f9decab40d95a63268171c5804dd8288ccc816d2b0b6f28f84b5eab`、`73843f1030ca43716faa19f6fd976cb219377a1edf621ebe40c2a7f8d3ee28e1`、`0426d466dc47ba04305e55ae2bbf0e136a1dc0c38b0f3e47193762dfe0c01ab0`。
 - 安全收口后 Unity、Java、ADB 均为 0，5037 监听为 0；部分输出只剩 `Builds/Development/Android/Framework_BurstDebugInformation_DoNotShip`，其中没有 APK。物理设备安装与完整启动保持阻塞；WebGL 按用户最新优先级仅延期且仍未验证，不进入下一 Android 任务。
 
+## 1.28 当前主干 AGP 9.0.0 解析根因与构建前检查点 A1
+
+### 官方合同、本机生成链与唯一诊断
+
+- Android Developers 的 AGP `9.0.0` 正式发布说明确认最低/默认 Gradle 均为 `9.1.0`、JDK 均为 `17`；Google Maven 的 `com.android.application:com.android.application.gradle.plugin:9.0.0` marker POM 和 `com.android.tools.build:gradle:9.0.0` POM/JAR/module 当前均可访问。Plugin Portal 与 Maven Central 不持有该 marker 是正常分布边界，不能解释 Google Maven 失败。
+- Unity Hub 的实际安装根为 `E:\unity\Editor`。Unity `6000.5.10f1` 的默认 `baseProjectTemplate.gradle` 是 AGP `9.0.0` 的唯一来源；随附 Gradle 为 `9.1.0`，OpenJDK 为 Temurin `17.0.18+8`。仓库没有 `Assets/Plugins/Android`，`ProjectSettings.asset` 的五个 Android 自定义模板开关均为 0；生成 `settings.gradle` 已把 `gradlePluginPortal()`、`google()`、`mavenCentral()` 按官方方式放在首个 `pluginManagement` 块。
+- 用户级 `.gradle` 没有 `init.d` 脚本，但 `gradle.properties` 只含 HTTP/HTTPS proxy host/port 四个键；本任务未读取或输出它们的值。上轮构建使用该用户级 Gradle home 并报 marker 无法解析，无 Gradle 环境变量或 init script 重写证据。
+- 唯一允许的非 Unity/Player 网络 Gradle 诊断在同一生成工程上使用全新任务隔离 `GRADLE_USER_HOME`、同一 Unity JDK 与 `gradle-launcher-9.1.0.jar` 执行 `help`；退出码 0，`BUILD SUCCESSFUL` 恰好 1 次，Google Maven 下载命中 87 次，失败与敏感赋值命中均为 0。日志 `Logs/Build/android-gradle-plugin-resolution-aca20b-20260829-104730.log` 为 333562 字节，SHA-256 为 `1f6fcc52d1338581be0b7b067bde583e44a53d6daacee3c26d575adb7d30be3f`。
+- 因此直接根因边界为上轮构建继承的用户级 Gradle home 解析状态，而非 AGP 版本、官方仓库、仓库模板、Gradle 或 JDK 缺陷。受唯一诊断预算约束，不再用第二个 Gradle 诊断拆分代理键与旧缓存的内部贡献；最小修复是唯一正式构建使用已验证的任务隔离 Gradle home，不修改用户代理、不新增镜像、不自建仓库、不改任何依赖版本或受跟踪模板。
+
+### 当前 AC、所有权与预算
+
+- `AGP-R1` 已验证：`main@aca20b859ce49a60b1c909991970eca0c0af17a7`、共享 helper=0、暂存区=0、冻结字体 PID `34244` 独占读锁与第二读拒绝均成立。
+- `AGP-R2` 已验证：官方兼容、Unity 本机工具链、生成仓库配置和唯一隔离 Gradle 解析均通过。当前仓库不存在版本/仓库/模板缺陷，因此没有制造自定义 Gradle 模板或变更开关；本检查点唯一受跟踪所有权为本状态源。
+- `AGP-R3` 待验证：本检查点中文提交后，以新 HEAD 和唯一 BuildNumber/PackageVersion 建立新事务，复用输入未变的前置证据，仅运行 Android 直接必要链和 1/1 Development ARM64 APK 构建。
+- `AGP-R4` 未开始：唯一 APK 成功后验证其内嵌唯一 BuildManifest、ARM64 ABI、BuildReport 与本轮身份，并取得 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]`；不解析或启动 ADB。
+- `AGP-R5` 未开始：更新本状态源，核对 index/config/hooks、共享 helper、进程、锁、日志、报告、APK 与清单身份，精确清理任务 Gradle 临时目录并释放字体锁。
+- 诊断预算 `1/1` 已成功；修复后正式构建 `0/1`，build-only 实物验证 `0/1`，设备冒烟 `0`。首次真实外部阻塞、唯一构建失败或长任务边界即安全收口，不机械重跑。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -509,22 +528,22 @@
 
 - 本 Android 任务不要求也不宣称物理设备安装、完整 Player 启动、Release AAB、签名、AC-7 或完整项目完成；没有 APK 时更不得用 BuildReport、预 Gradle 清单、Mock 或部分目录替代 build-only 实物证据。
 - 不运行或选择 ADB/USB 候选、模拟器、install、uninstall、logcat，不传入 `DeviceSerial`、`RequireDeviceSmoke` 或 `CleanInstall`；真实设备仍是后续独立外部门禁。
-- 不重跑唯一失败构建，不修改 Gradle、AGP、Unity、HybridCLR、YooAsset、包锁、CLI、仓库依赖、网络代理或系统级工具。后继必须先从官方来源核验 Unity `6000.5.10f1` 随附 Gradle/AGP 合同和解析方式，再决定最小修复。
+- 不修改 Gradle、AGP、Unity、HybridCLR、YooAsset、包锁、CLI、仓库依赖、网络代理或系统级工具。已完成的官方兼容与唯一隔离 Gradle 诊断不重跑；后续只运行绑定新 HEAD 的 1/1 Android 直接必要构建与 build-only 实物验证。
 - 不重跑或修改 Stage 7，不进入 Windows、Release、iOS 或多平台完整门。WebGL 按用户最新优先级仅延期且仍未验证，不删除总合同范围，也不创建 WebGL 后继任务。
 
 ## 4. 文件与环境归属
 
 ### 允许写入
 
-- 当前 Android 任务唯一受跟踪所有权为 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者；两个直接子代理只执行互不重叠的只读 CI/Build 与 Android smoke 合同审计，均未运行 Git、构建或派生代理。
+- 当前 Android 任务初始允许 Android Gradle 直接模板/测试与 `DEVELOPMENT_STATUS.md`；审计证明仓库没有直接模板缺陷后，本检查点受跟踪所有权精确收窄为 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者；三个直接子代理只执行互不重叠的官方兼容、失败日志和 Unity/本地 Gradle 链只读调查，均未运行 Git、Gradle、Unity、构建或派生代理。
 - `Builds/Development/Android`、`Bundles/Stage3/SBP/Android`、`HybridCLRData`、`Artifacts/BuildReports` 和 `Logs/Build` 只允许保存本轮可重现构建或失败证据；没有修改功能代码、脚本、Profile、包清单、锁文件或其他受跟踪文件。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `30976` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄以 `0x80070020` 被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终提交后复核并由本任务精确释放，任何隔离失效立即阻塞提交。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `34244` 的 `FileMode.Open + FileAccess.Read + FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终提交后复核并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 唯一 Android 构建失败后不得重跑 Unity、HybridCLR、YooAsset、相容、APK 或 build-only smoke，不得修改 AGP/Gradle/代理并继续消费本任务预算。真实 index 只用于可审计的身份检查，状态查询必须使用共享排除 helper，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
+- 本轮修复后唯一 Android 构建如失败，不得重跑 Unity、HybridCLR、YooAsset、相容、APK 或 build-only smoke，不得修改 AGP/Gradle/代理并继续消费本任务预算。真实 index 只用于可审计的身份检查，状态查询必须使用共享排除 helper，所有 Git 子进程必须设置 `GIT_OPTIONAL_LOCKS=0`。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -713,8 +732,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@f22dfb3d78128c64b47d486c3cdd17704d432371` 基线累计活跃执行约 40 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
-- 本任务使用 `2/3` 个直接且未派生的只读子代理；主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者。两个审计分别负责统一 CI/Build 入口与 Android smoke/build-only 合同，职责不重叠且均已结束。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。受跟踪事务和正式构建子进程清除继承的 `GIT_*` 后只设置 `GIT_OPTIONAL_LOCKS=0`。冻结字体由 PID `30976` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：Android 直接 smoke 合同 `1/1` 已通过，Android 正式 Build `1/1` 已失败，build-only 实物 smoke `0/1`，设备冒烟 `0/1`；ADB、install、logcat、Player、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。失败后只执行事务恢复、失败工件取证、凭据环境块脱敏和精确进程/未跟踪文件清理。
-- 本状态源只允许由本轮中文失败收口提交承载；最终交付必须复核共享 helper、暂存区、index/config/hooks、锁和目标进程，任何额外受跟踪文件都使该提交无效。复核完成后精确释放 PID `30976`。下一唯一 `TaskKey` 为 `Framework + Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验 + A1 + Android Stage 9`；它必须先核验官方 Unity/Gradle/AGP 合同与当前解析失败边界，再以新的唯一构建预算重验原 Android build-only AC。物理设备安装与完整启动仍是其后的独立任务，WebGL 保持延期且仍未验证。
+- 当前 TaskKey 从读取全局规范后的 `main@aca20b859ce49a60b1c909991970eca0c0af17a7` 基线累计活跃执行约 20 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
+- 本任务使用 `3/3` 个直接且未派生的只读子代理；主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者。三个调查分别负责官方 AGP/Gradle/JDK 兼容、上轮失败日志/生成工程以及 Unity/本地模板与仓库链，职责不重叠且均已结束。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。冻结字体由 PID `34244` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。一次限定路径文本检索尝试打开冻结字体时被独占锁以系统错误 32 拒绝，内容读取仍为 0，之后未重复宽泛检索。
+- 当前预算为：官方与静态审计已验证，唯一隔离 Gradle 解析诊断 `1/1` 已通过，修复后 Android 正式 Build `0/1`，build-only 实物 smoke `0/1`，设备冒烟为 0；ADB、install、logcat、Player、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。
+- 本检查点只允许精确提交 `DEVELOPMENT_STATUS.md`。提交后以该新 HEAD 和唯一 BuildNumber/PackageVersion 重建事务，唯一正式构建继承已验证的任务隔离 Gradle home；任务结束必须复核共享 helper、暂存区、index/config/hooks、锁和目标进程，任何额外受跟踪文件都使提交无效。物理设备安装与完整启动仍是后续独立 TaskKey，WebGL 保持延期且仍未验证。
