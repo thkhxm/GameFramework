@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T15:44:45.2636759+08:00
-任务结果：**当前 `A0/C2`“AC-6 Stage 7 shutdown 后第三快照超时根因闭环”已在首个真实阻塞处安全收口，未完成。起点为 `main@6c9e459f7d1d98d5b3df887762b0f94b10468521`；冻结字体独占锁 PID `24140`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。失败转录与不完整快照的摘要、大小和 120 秒超时字段均闭合；Player 日志精确结束于 sequence 3 原生 MemoryCapture 的 `Managed Stacks : 17 ms`，没有第三张完成、最终化、崩溃、内存不足或文件竞争证据。既有 9/9 诊断矩阵仍支持 `same-process-third-snapshot-stall`：三快照有无 shutdown 均为 0/3，shutdown 后单快照为 3/3，因此历史证据支持 shutdown 不是该稳定模式的直接充分原因。managed 状态机未发现可解释该稳定模式的重置或并发缺陷；Unity `6000.5` 的 `Unity.Profiling.Memory.MemoryProfiler` 公开快照 API 与本机 `6000.5.10f1` 对应公共类型也没有快照级 cancel/reset 方法，但现有工件不能继续定位闭源原生实现内部原因。唯一一次既有诊断入口调用在启动 Player 前因当前 HEAD `6c9e459f...` 与 BuildReport/内嵌清单 `88969dc9...` 身份不一致而 fail closed，退出码 1、目标 Player 前后均为 0、诊断输出目录未创建；本任务没有绕过身份门、重建 Player、运行 3x3 矩阵、重跑 workflow 或修改 Stage 7。`AC6-D1` 仍已验证，`AC6-D2` 与 `AC6-D5` 仍阻塞，`AC6-D3`、`AC6-D4` 未开始；正式 workflow 保持既有 `1/1` 失败、正式 ZIP 0、回滚 `0/1`，AC-6、AC-7、Stage 9 与完整 Framework A1 均未完成。**
+更新时间：2026-08-29T16:28:56.8192578+08:00
+任务结果：**当前 `A0/C2`“AC-6 D5 真实 index 身份漂移根因闭环”已完成根因复现、后继控制面修复与受影响验证，本提交及其后的锁释放执行安全收口。起点为 `main@c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307`；本任务冻结字体独占锁 PID `22836`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。1.22 正式链内确实执行了 Stage 7 Editor C# 裸 `git status`，未排除冻结路径且没有 `GIT_OPTIONAL_LOCKS=0`；官方 Git `2.47.1.windows.1` 语义和临时隔离仓库均证明该入口可因普通文件 stat 变化改写真实 index，而 `GIT_OPTIONAL_LOCKS=0` 保持临时 index 长度、mtime 与 SHA-256 不变。门禁现已把可信 Git 与 optional-locks=0 传入 CI 后代并精确恢复父环境，动态合同、3 文件 AST、相邻归档合同和限定 `diff --check` 均通过。既有转录没有命令级 index 检查点，历史整份 index 漂移仍不能证明冻结条目已经刷新，故 1.22 的 `AC6-D5` 保持阻塞；本修复不冒充 D5、D2、AC-6、Stage 9 或完整 Framework A1 通过。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 Stage 7 shutdown 后第三快照超时根因闭环 + A0 + Windows Stage 9`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只诊断并尝试闭合 1.22 唯一正式 workflow 的 Stage 7 直接失败，不重跑完整 workflow，不进入 D3/D4、D5 修复、AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或工具链升级，不修改 Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `6c9e459f7d1d98d5b3df887762b0f94b10468521`，启动共享 helper 精确排除冻结字体后为 0；没有创建或切换 Worktree，没有启动 Unity、构建、workflow、Player、归档或回滚，也没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
+- 当前唯一 `TaskKey`：`Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只诊断 1.22 的真实 index 漂移并修复可证实的后继控制面缺口，不重跑完整 workflow，不进入 D2/D3/D4、归档、回滚、AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或工具链升级，不运行或修改 Stage 7、Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307`，启动共享 helper 精确排除冻结字体后为 0；上一锁 PID `24140` 已退出，本任务只由 PID `22836` 持有新锁。没有创建或切换 Worktree，没有启动 Unity、构建、workflow、Player、归档或回滚，也没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -405,6 +405,21 @@
 - `AC6-D1` 继续复用 1.22 已验证状态；`AC6-D2` 仍因缺失 Stage 7 Windows 完整成功证据而阻塞；`AC6-D3`、`AC6-D4` 未开始；`AC6-D5` 的 `0d9498...` 到 `86d9a3...` 真实 index 漂移保持独立阻塞，本任务没有读取、哈希或修复真实 index。正式 workflow 保持既有 1/1 失败，正式 ZIP 0、回滚 0/1。
 - 若继续第三快照内部根因，必须在新的独立 TaskKey 先冻结并批准供应商级最小复现或原生调试所需的新增执行边界；本任务不擅自引入调试器、原生代码、工具链升级或第二个 Player。当前可独立推进的下一唯一 C2 边界为 `Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`，只能处理 D5，不能把它冒充 D2 或 AC-6 完成。
 
+## 1.24 当前主干 AC-6 D5 真实 index 身份漂移根因闭环 A0
+
+### 单一结果、编号验收与边界
+
+- 本任务只闭合 1.22 `AC6-D5` 的控制面根因：`D5-R1` 启动身份与冻结隔离；`D5-R2` 历史转录、事务报告和调用链闭包；`D5-R3` 官方语义与临时隔离仓库可证伪复现；`D5-R4` 后继 workflow 子进程 no-index-refresh 最小修复及直接合同；`D5-R5` 状态、Git 与锁进程安全收口。历史证据不能追溯证明冻结条目未刷新时，必须保持 D5 阻塞。
+- 唯一允许修改的受跟踪文件为 `Tools/CI/FrameworkWorkflowGate.ps1`、`Tools/CI/Test-FrameworkWorkflowGate.ps1`、`Tools/CI/Invoke-FrameworkCI.ps1` 与本状态源。修复只允许把门禁已经验证的 Git 身份和 `GIT_OPTIONAL_LOCKS=0` 传入 CI 后代，并在子进程结束后精确恢复门禁进程环境；不修改 Stage 7 或扩大产品范围。
+- 完整 workflow、Unity、Player、构建、Stage 7、D2/D3/D4、ZIP、回滚、真实 index 读取/哈希/刷新/重建、LFS checkout、其他 Worktree 与其他平台均为非目标。首次需要破坏性 index 操作、需要修改冻结范围、发生环境串扰或同根因达到协议尝试上限时立即阻塞收口。
+
+### 历史根因证据与当前修复
+
+- 1.22 的真实 index D1 身份为 161387 字节、mtime `2026-08-29T06:46:10.1680371Z`、SHA-256 `0d9498e3918d10b2657280a6a1fd7f69529133086ddc96e5ce0e528a03f2f5cc`；正式链后为同长度、mtime `2026-08-29T07:17:58.4453867Z`、SHA-256 `86d9a30f1ab00da298a1dc55f17b1a7a66964b1bd8b9281001227a1a7d8cb311`。workflow 转录只记录事务快照、恢复和最终状态，事务 JSON 只记录 1241 文件、114 项恢复前变化、`restored=true` 与最终状态 0；二者均没有真实 index 的命令级检查点或冻结条目 stat 前后值。
+- 正式链确实在 `07:06` 执行 `Assets/Game/Editor/Stage7/Stage7BenchmarkRunner.cs` 的裸 `git status --porcelain --untracked-files=all`；该 C# 入口没有冻结 pathspec，也没有 `GIT_OPTIONAL_LOCKS=0`。共享 PowerShell helper 的三个 CI 状态门均已正确设置 optional locks 并在文件访问前排除冻结路径，事务也在读取、哈希或恢复工作文件前跳过冻结项，因此不能把共享 helper 或恢复入口错误定责为已证明写入者。
+- Git for Windows `v2.47.1.windows.1` 官方文档明确说明 `GIT_OPTIONAL_LOCKS=0` 会阻止 `git status` 作为副作用刷新 index；同版本 `builtin/commit.c` 在 `cmd_status` 中先 `refresh_index`，仅在 `use_optional_locks()` 时持锁并 `repo_update_index_if_able`。本任务临时隔离仓库动态证明：裸 status 在普通文件只有 mtime 变化时把 index SHA-256 从 `3638cf69040696d47449a015b4d261e76f5df639f076d3ffdd5817a3ee51d40b` 改为 `82b4b05b8be096431af43e6b22194375587eba6341bdb92beb0a38d614ba57f7`；随后同样输入在 optional locks 为 0 时长度、mtime 和摘要均不变，冻结夹具条目不变、第二读取句柄被拒绝且读取字节为 0。临时证据只证明机制，不替代 1.22 真实 index 的历史逐条目证据。
+- 当前最小修复在 workflow gate 通过可信 Git 检查后，只在 CI 子进程执行窗口把可信 Git 目录置于 `PATH` 首位并设置 `GIT_OPTIONAL_LOCKS=0`，`finally` 恢复原进程环境并运行时断言恢复身份；安全值 0 可由嵌套门禁继承，值 1 和其他重定向 `GIT_*` 仍被拒绝。动态门禁合同覆盖 16 个 CLI 用例并通过，其中安全继承 0 与七个原接受用例成功，unsafe=1、Git 重定向及六个原失败用例被拒绝；3 文件 AST、`Test-ReleaseArchiveContracts.ps1` 和四文件限定 `diff --check` 通过。`D5-R1` 至 `D5-R4` 已验证，`D5-R5` 由本提交和随后锁释放收口；1.22 `AC6-D5` 在缺少历史冻结条目证明时继续阻塞。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -446,16 +461,15 @@
 
 ### 允许写入
 
-- 当前 Stage 7 根因任务唯一允许修改并提交的受跟踪文件为 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者；两个只读子代理没有文件所有权、测试或进程权限。
-- `Artifacts/Stage7/Windows/stage9-ac6-dev-88969dc9-development-windows`、既有 `Artifacts/Stage7/Diagnostics` 与 `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 只作为失败诊断输入，不恢复、不改写、不提交，也不冒充成功证据。
-- 唯一诊断入口的预期输出目录因身份门拒绝而未创建；本任务不生成 Player、Stage 7 成功证据、正式 ZIP 或回滚工件。
+- 当前 D5 根因任务只允许修改并提交 `Tools/CI/FrameworkWorkflowGate.ps1`、`Tools/CI/Test-FrameworkWorkflowGate.ps1`、`Tools/CI/Invoke-FrameworkCI.ps1` 与 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者、测试运行者、合并者和判断者；三个只读子代理均没有文件、测试或进程权限。
+- `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 与 `Artifacts/BuildReports/tracked-file-transaction-development-windows.json` 只作为失败控制面输入，不恢复、不改写、不提交；仓库外临时 Git 夹具只验证官方 status/optional-locks 机制，已精确清理且不得冒充真实 index 证据。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `24140` 的 `FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `22836` 的 `FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 1.22 的完整 `development-windows` workflow 预算已经 1/1 失败，本任务不得重跑、不得重建 Player，也不得进入归档或回滚。唯一既有诊断入口已经在身份门处 fail closed，不得修改或绕过 sourceRevision、Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
+- 1.22 的完整 `development-windows` workflow 预算已经 1/1 失败，本任务不得重跑、不得重建 Player，也不得进入归档或回滚；不得读取、哈希、刷新、重建或用 alternate index 替代当前真实 index。不得修改或绕过 sourceRevision、Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -644,8 +658,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@6c9e459f7d1d98d5b3df887762b0f94b10468521` 基线开始累计活跃执行约 15 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
-- 本任务使用 2/3 个直接且未派生的只读子代理，分别完成失败工件时间线与 managed/native 状态机审计，均已结束且无写入、测试、构建、服务或遗留进程。主代理是唯一写入者、运行者、合并者和验收判断者；第三个额度未使用。
-- 本任务没有运行普通/raw/wide Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只使用共享冻结排除 helper，提交差异只显式限定本状态源。冻结字体由 PID `24140` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：既有失败输入只读复核 1 次；官方 Unity `6000.5` API 与本机 `6000.5.10f1` 程序集只读核验 1 次；既有诊断入口身份预检 1/1，退出 1 且 Player 0、输出目录 0、矩阵有效轮次 0/9。新增正式 workflow 0，累计仍为既有 1/1 失败；新增 Player/构建/Stage 7/ZIP/回滚均为 0，正式 ZIP 0、回滚保持 0/1。
-- 安全收口只提交本状态源，随后精确释放 PID `24140` 并复核 helper 与目标进程。下一独立 TaskKey 为 `Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`；它只处理 D5，不修复或替代 D2，也不得运行 Stage 7、workflow、归档、回滚或刷新冻结字体 index。
+- 当前 TaskKey 从读取全局规范后的 `main@c72a05cc9c1c3fdd38e8a2156ebd384afe1cc307` 基线开始累计活跃执行约 40 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
+- 本任务使用 3/3 个直接且未派生的只读子代理，分别完成历史转录/事务 JSON、脚本调用链及官方 Git/index 行为核验，均已结束且无写入、测试、构建、服务或遗留进程。主代理是唯一写入者、测试运行者、合并者和验收判断者；不得再创建子代理。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；真实仓库状态只使用共享冻结排除 helper。冻结字体由 PID `22836` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 当前预算为：1.22 转录与事务报告各只读审计 1 次；既有源码调用链只读审计 1 次；官方 Git 固定版本核验 1 次；仓库外临时隔离夹具首次因 racy-clean 前置得到非空状态后停止，按新证据完成 1 次定向复验并通过，夹具已精确清理。门禁动态合同首次复验只暴露多 Git PATH 下测试观测拼接问题，修正为首个实际解析命令后通过；补充安全继承和父环境恢复断言后的受影响复验继续通过。新增正式 workflow、Unity、Player、构建、Stage 7、ZIP 与回滚均为 0；正式 workflow 保持既有 1/1 失败、正式 ZIP 0、回滚 0/1。
+- 当前唯一下一动作是四文件精确暂存、中文提交及提交后共享 helper/暂存区复核；任何额外文件立即阻塞提交。随后精确释放 PID `22836` 并复核 helper 与目标进程；D5 的历史证据缺口不得因控制面修复而改写为已验证。

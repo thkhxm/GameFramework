@@ -180,7 +180,8 @@ function Invoke-FrameworkWorkflowGate {
     [void]$allowedGitEnvironmentNames.Add('GIT_TERMINAL_PROMPT')
     $forbiddenGitEnvironmentNames = @(Get-ChildItem Env: | Where-Object {
             $_.Name -like 'GIT_*' -and
-            -not $allowedGitEnvironmentNames.Contains($_.Name)
+            -not $allowedGitEnvironmentNames.Contains($_.Name) -and
+            -not ($_.Name -ieq 'GIT_OPTIONAL_LOCKS' -and [string]$_.Value -ceq '0')
         } | ForEach-Object { $_.Name } | Sort-Object -Unique)
     if ($forbiddenGitEnvironmentNames.Count -ne 0) {
         throw (
@@ -288,13 +289,62 @@ function Invoke-FrameworkWorkflowGate {
         }
     }
 
-    $ciOutput = @(& $powerShellPath -NoProfile -File $ciScript @ciArguments 2>&1 |
-        ForEach-Object {
-            $line = [string]$_
-            Write-Host $line
-            $line
-        })
-    $ciExitCode = $LASTEXITCODE
+    $gitOptionalLocksSnapshot = [Environment]::GetEnvironmentVariable(
+        'GIT_OPTIONAL_LOCKS',
+        [EnvironmentVariableTarget]::Process)
+    $pathSnapshot = [Environment]::GetEnvironmentVariable(
+        'PATH',
+        [EnvironmentVariableTarget]::Process)
+    $trustedGitDirectory = Split-Path -Parent $gitExecutable
+    $ciPath = if ([string]::IsNullOrEmpty($pathSnapshot)) {
+        $trustedGitDirectory
+    }
+    else {
+        $trustedGitDirectory + [IO.Path]::PathSeparator + $pathSnapshot
+    }
+    try {
+        [Environment]::SetEnvironmentVariable(
+            'GIT_OPTIONAL_LOCKS',
+            '0',
+            [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable(
+            'PATH',
+            $ciPath,
+            [EnvironmentVariableTarget]::Process)
+        $ciOutput = @(& $powerShellPath -NoProfile -File $ciScript @ciArguments 2>&1 |
+            ForEach-Object {
+                $line = [string]$_
+                Write-Host $line
+                $line
+            })
+        $ciExitCode = $LASTEXITCODE
+    }
+    finally {
+        [Environment]::SetEnvironmentVariable(
+            'GIT_OPTIONAL_LOCKS',
+            $gitOptionalLocksSnapshot,
+            [EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable(
+            'PATH',
+            $pathSnapshot,
+            [EnvironmentVariableTarget]::Process)
+    }
+    $gitOptionalLocksRestored = [Environment]::GetEnvironmentVariable(
+        'GIT_OPTIONAL_LOCKS',
+        [EnvironmentVariableTarget]::Process)
+    $pathRestored = [Environment]::GetEnvironmentVariable(
+        'PATH',
+        [EnvironmentVariableTarget]::Process)
+    if (-not [string]::Equals(
+            $gitOptionalLocksSnapshot,
+            $gitOptionalLocksRestored,
+            [StringComparison]::Ordinal) -or
+        -not [string]::Equals(
+            $pathSnapshot,
+            $pathRestored,
+            [StringComparison]::Ordinal)) {
+        throw '框架 CI 子进程结束后 Git optional-locks 或 PATH 环境没有精确恢复。'
+    }
 
     Assert-FrameworkWorkflowGateResult `
         -OutputLines $ciOutput `

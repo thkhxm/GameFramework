@@ -161,6 +161,9 @@ function New-FakeFrameworkCiScript {
             '    [switch]$RequireComplete,',
             '    [switch]$RequirePlatformSmoke',
             ')',
+            '$fakeGitCommand = @(Get-Command -Name git -CommandType Application -ErrorAction Stop)[0]',
+            'Write-Output ("[FAKE_FRAMEWORK_CI_GIT] optionalLocks=$env:GIT_OPTIONAL_LOCKS " +',
+            '    "executable=$($fakeGitCommand.Source)")',
             'Write-Output (',
             '    "[FAKE_FRAMEWORK_CI_ARGS] profile=$ProfileId node=$RequiredNodeMajor package=$PackageVersion " +',
             '    "source=$env:TGF_SOURCE_REVISION " +',
@@ -283,13 +286,37 @@ function Assert-CopiedCliAccepted {
     $forwardingLineCount = @($Result.output | Where-Object {
             [string]$_ -ceq $ExpectedForwardingLine
         }).Count
+    $gateGitLines = @($Result.output | Where-Object {
+            [string]$_ -cmatch '^\[FRAMEWORK_WORKFLOW_GIT_READY\](?:\s|$)'
+        })
+    $childGitLines = @($Result.output | Where-Object {
+            [string]$_ -cmatch '^\[FAKE_FRAMEWORK_CI_GIT\](?:\s|$)'
+        })
+    $gitContractMatches = $false
+    if ($gateGitLines.Count -eq 1 -and $childGitLines.Count -eq 1) {
+        $gateGitMatch = [Regex]::Match(
+            [string]$gateGitLines[0],
+            '^\[FRAMEWORK_WORKFLOW_GIT_READY\] executable=(.+) sourceRevision=[0-9a-f]{40} trust=.+$')
+        $childGitMatch = [Regex]::Match(
+            [string]$childGitLines[0],
+            '^\[FAKE_FRAMEWORK_CI_GIT\] optionalLocks=0 executable=(.+)$')
+        if ($gateGitMatch.Success -and $childGitMatch.Success) {
+            $gateGitPath = [IO.Path]::GetFullPath($gateGitMatch.Groups[1].Value)
+            $childGitPath = [IO.Path]::GetFullPath($childGitMatch.Groups[1].Value)
+            $gitContractMatches = [string]::Equals(
+                $gateGitPath,
+                $childGitPath,
+                [StringComparison]::OrdinalIgnoreCase)
+        }
+    }
     if ([int]$Result.exitCode -ne 0 -or
         $gateMarkerCount -ne 1 -or
-        $forwardingLineCount -ne 1) {
+        $forwardingLineCount -ne 1 -or
+        -not $gitContractMatches) {
         throw (
-            "$Description 本应通过真实 CLI 入口，但退出码、参数转发或包装器标记无效：" +
+            "$Description 本应通过真实 CLI 入口，但退出码、Git 子进程、参数转发或包装器标记无效：" +
             "exitCode=$($Result.exitCode) forwarding=$forwardingLineCount " +
-            "gateMarkers=$gateMarkerCount。")
+            "gateMarkers=$gateMarkerCount gitContract=$gitContractMatches。")
     }
 }
 
@@ -498,6 +525,24 @@ try {
             accepted = $false
         },
         [PSCustomObject]@{
+            name = 'git-optional-locks-safe'
+            output = @($completeMarker)
+            exitCode = 0
+            completion = 'Complete'
+            profile = 'development-windows'
+            switches = @('-RequireComplete', '-RequirePlatformSmoke')
+            accepted = $true
+        },
+        [PSCustomObject]@{
+            name = 'git-optional-locks-unsafe'
+            output = @($completeMarker)
+            exitCode = 0
+            completion = 'Complete'
+            profile = 'development-windows'
+            switches = @('-RequireComplete', '-RequirePlatformSmoke')
+            accepted = $false
+        },
+        [PSCustomObject]@{
             name = 'git-environment-redirect'
             output = @($completeMarker)
             exitCode = 0
@@ -521,6 +566,16 @@ try {
             @{
                 git_dir = $resolvedTemporaryRoot
                 git_work_tree = $resolvedTemporaryRoot
+            }
+        }
+        elseif ($case.name -ceq 'git-optional-locks-safe') {
+            @{
+                GIT_OPTIONAL_LOCKS = '0'
+            }
+        }
+        elseif ($case.name -ceq 'git-optional-locks-unsafe') {
+            @{
+                GIT_OPTIONAL_LOCKS = '1'
             }
         }
         else {

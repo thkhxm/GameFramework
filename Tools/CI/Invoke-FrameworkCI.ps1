@@ -2156,6 +2156,8 @@ $expectedWorkflowGateContractOutput = @(
     "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=wrong-profile result=rejected",
     "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=lower-case result=rejected",
     "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=source-mismatch result=rejected",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=git-optional-locks-safe result=accepted",
+    "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=git-optional-locks-unsafe result=rejected",
     "[FRAMEWORK_WORKFLOW_GATE_CLI_CASE_READY] nonce=$workflowGateVerificationNonce case=git-environment-redirect result=rejected",
     "[FRAMEWORK_WORKFLOW_GATE_CONTRACT_READY] nonce=$workflowGateVerificationNonce")
 $workflowGateContractMatches = $workflowGateContractOutput.Count -eq
