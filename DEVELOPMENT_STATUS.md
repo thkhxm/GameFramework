@@ -1,7 +1,7 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T14:37:03.1567629+08:00
-任务结果：**当前 `A0/C2`“AC-6 Development workflow 失败输出合同修复与正式链重跑”正在唯一主干工作区执行。起点已核验为 `main@7e210234b16ba184819aefc70c3e77266f161ca0`，冻结字体独占锁 PID `824` 与共享排除 helper=0 已动态证明，未读取字节或计算摘要。第一实现切片只允许失败输出数组包含空字符串，红测准确复现参数绑定次生错误，最终直接合同 16 个断言与 15 个动态 CLI 正负用例全部通过；Stage 7、Player/C#、schema 4、CaptureFlags、等待、重试和判定语义均未修改。本切片进入阶段提交边界后才冻结新的正式执行 HEAD 与 `stage9-ac6-dev-<8位HEAD>`；当前正式水合、完整 workflow、Player、Stage 7、六包、schema 2 BuildReport、ZIP 和回滚均为 0。`AC6-D1` 待新 HEAD 状态复核，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 仍未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
+更新时间：2026-08-29T14:44:16.7150894+08:00
+任务结果：**当前 `A0/C2`“AC-6 Development workflow 失败输出合同修复与正式链重跑”已在首个真实阻塞处安全收口，未完成。起点为 `main@7e210234b16ba184819aefc70c3e77266f161ca0`；冻结字体独占锁 PID `824` 与共享排除 helper=0 已动态证明，未读取字节或计算摘要。第一实现切片只允许失败输出数组包含空字符串，红测准确复现参数绑定次生错误，最终直接合同 16 个断言与 15 个动态 CLI 正负用例全部通过，并由中文提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 固化。随后官方版本闸门确认冻结 Git for Windows `2.47.1.windows.1` 虽为正式版，但官方 `2.47.1.windows.2` 已明确修复多项 Git/GCM/Git LFS CVE；继续接受旧版本风险或升级均未获批准，因此在 D1 复核前停止。正式水合、完整 workflow、Player、Stage 7、六包、schema 2 BuildReport、ZIP 和回滚均为 0。`AC6-D1` 阻塞，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 仍未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
 
 ## 1. 当前任务与单一目标
 
@@ -9,7 +9,7 @@
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
 - 当前唯一 `TaskKey`：`Framework + AC-6 Development workflow 失败输出合同修复与正式链重跑 + A0 + Windows Stage 9`。
 - 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只闭合 `AC6-D1` 至 `AC6-D5`，不进入 AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或其他顶层里程碑，不修改 Stage 7 schema 4、CaptureFlags、等待、重试或判定语义。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `7e210234b16ba184819aefc70c3e77266f161ca0`。第一实现切片提交后才以新的执行前 HEAD 冻结 Profile `development-windows` 与 BuildNumber/PackageVersion `stage9-ac6-dev-<8位HEAD>`。启动共享 helper 精确排除冻结字体后为 0；没有创建或切换 Worktree，也没有读取或恢复系统 Temp 中隔离的旧 Player，没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `7e210234b16ba184819aefc70c3e77266f161ca0`。第一实现切片提交为 `1c952f9aef6cfd06f03fcd0322f9090cf2797922`；因官方版本闸门随后阻塞，候选 `stage9-ac6-dev-1c952f9a` 未进入 D1、未被冻结为正式运行身份且未消费。启动共享 helper 精确排除冻结字体后为 0；没有创建或切换 Worktree，也没有读取或恢复系统 Temp 中隔离的旧 Player，没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -342,7 +342,10 @@
 - 红测只修改直接合同：含普通失败日志、空字符串和伪成功标记的退出码 7 必须精确保留“框架 CI 子进程失败，退出码：7。”，原实现以参数绑定次生错误退出 1。最小生产修复只给 `OutputLines` 增加 `AllowEmptyString`，没有过滤输出或改变退出码/标记判定；最终直接测试输出 `[FRAMEWORK_WORKFLOW_GATE_ASSERT_CASES_READY] cases=16`、15 个动态 CLI 正负结果和 `[FRAMEWORK_WORKFLOW_GATE_CONTRACT_READY]`，退出码为 0。两份脚本 AST 解析和限定 `git diff --check` 通过。
 - 直接测试预算实际为红测 1 次、初始绿测 1 次、受影响复验 2 次；前两次绿测失败均只来自自加跨进程中文 stderr 精确比较的夹具编码，生产同进程精确断言已经通过。最终移除该冗余跨进程文本比较，保留动态空行路径的拒绝与无成功标记合同；没有修改生产修复或扩大验收范围。
 - 正式水合预算 `0/1`，当前 123/123 实体终态不得破坏性退回 pointer，也不得把 `PreflightOnly` 或终态审计记作实际水合。完整 workflow `0/1`；回滚 `0/1` 且只有唯一 ZIP 成功后可启动。首次真实阻塞、正式链失败、来源不明变化、冻结隔离失效、运行预算或治理边界命中时立即安全收口，不机械重跑。
-- 当前四态：`AC6-D1` 待验证；`AC6-D2`、`AC6-D3`、`AC6-D4`、`AC6-D5` 未开始。第一实现切片已验证但不代表任何 D 项或 AC-6 完成。
+- 第一实现切片已由中文提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 固化，提交只包含三份拥有文件；这只验证 wrapper 失败输出合同，不代表任何 D 项或 AC-6 完成。
+- 官方版本闸门在 D1 前确认 Git for Windows `v2.47.1.windows.1` 为 2024-11-25 的正式非预发布版本；官方 `v2.47.1.windows.2` 于 2025-01-14 明确修复 `CVE-2024-50338`、`CVE-2024-53263`、`CVE-2024-50349`、`CVE-2024-52005` 与 `CVE-2024-52006`。官方来源分别为 `https://github.com/git-for-windows/git/releases/tag/v2.47.1.windows.1` 与 `https://github.com/git-for-windows/git/releases/tag/v2.47.1.windows.2`。项目冻结旧版本的继续使用风险尚未获接受，升级又属于工具与安全边界变化，故不得启动 D1 或正式链。
+- 其余本轮实际计划调用的冻结工具均从官方来源确认版本存在且当前接入无强制升级：Git LFS `3.7.1`、Unity CLI `1.0.0-beta.5`（官方仍标 experimental）、Unity `6000.5.10f1`、HybridCLR `8.14.1`、TGF/tgfctl `v2.2.0`、Node `24.19.0`、Python `3.13.15`、NuGetForUnity `4.5.0` 与 Luban `4.11.0`。该版本审计不是 D1 或正式链通过证据。
+- 当前四态：`AC6-D1` 阻塞；`AC6-D2`、`AC6-D3`、`AC6-D4`、`AC6-D5` 未开始。正式水合 `0/1`、完整 workflow `0/1`、回滚 `0/1`，没有生成本轮正式命令日志、Player、BuildReport、ZIP 或回滚报告。
 
 ## 2. 冻结验收合同 A1
 
@@ -353,7 +356,7 @@
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 阻塞（本任务前置实现已验证；D1 待验证，D2-D5 未开始；Release 受 AC-5 阻塞） | 当前主干任务已动态重建冻结隔离并完成失败输出空行合同的红测、最小实现与直接绿测，尚未以阶段提交形成的新 HEAD 重新取得 D1 状态证据。正式水合、唯一 `development-windows` 完整 workflow、Player、Stage 7、六包、schema 2 BuildReport、ZIP 与回滚均为 0；局部脚本合同不得冒充 AC-6 通过。Release 归档继续受 `AC-5` 上游真实材料阻塞，AC-6 仍未完成。 |
+| `AC-6` | 阻塞（本任务前置实现已验证；D1 阻塞，D2-D5 未开始；Release 受 AC-5 阻塞） | 当前主干任务已动态重建冻结隔离并以提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 完成失败输出空行合同。D1 前官方版本闸门确认冻结 Git for Windows `2.47.1.windows.1` 的后继同线版本已修复多项 CVE；旧版本风险接受或安全升级均未获批准，因此没有启动 D1、正式水合、唯一 `development-windows` workflow、Player、Stage 7、六包、schema 2 BuildReport、ZIP 或回滚。局部脚本合同不得冒充 AC-6 通过；Release 归档继续受 `AC-5` 上游真实材料阻塞。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告 Stage 9/A1 完成。 |
 
 ### 完成条件
@@ -394,7 +397,7 @@
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
 - `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `824` 的 `FileShare.None` 句柄重新建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口，任何隔离失效立即阻塞 D1/D5 与正式链。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- 第一实现切片提交与新 HEAD 的 D1 状态复核完成前，不得运行正式链。之后完整 `development-windows` workflow 只能运行一次；只有它成功生成唯一 ZIP 后才允许运行一次既有 Development 回滚入口。任何失败立即安全收口，不修改 Stage 7、Player/C#、schema 4、CaptureFlags、等待、重试或判定语义，不进入 AC-5、Release、签名、AC-7 或其他平台验收，也不安装或升级依赖。
+- Git for Windows 安全版本决策获得明确批准并在后继任务重新核验前，不得启动 D1、正式水合或正式链。批准后完整 `development-windows` workflow 仍只能运行一次；只有它成功生成唯一 ZIP 后才允许运行一次既有 Development 回滚入口。任何失败立即安全收口，不修改 Stage 7、Player/C#、schema 4、CaptureFlags、等待、重试或判定语义，不进入 AC-5、Release、签名、AC-7 或其他平台验收，也不擅自安装或升级依赖。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -582,8 +585,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的主干基线开始累计活跃执行，第一提交边界约 35 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩为 0/2，未新增顶层目标。下一 90 分钟检查点到期前的唯一动作是提交第一切片、复核 D1 并在前置全部成立时启动一次正式 workflow。
-- 本任务已创建 3/3 个直接且不得派生的只读子代理：失败输出合同审计与正式链/回滚入口审计均已完成、无写入或遗留进程；冻结工具官方版本审计正在收口。主代理是唯一写入者、运行者、合并者和验收判断者，不再创建子代理。
+- 当前 TaskKey 从读取全局规范后的主干基线开始累计活跃执行，安全收口约 45 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩为 0/2，未新增顶层目标。官方版本闸门命中首个真实阻塞后已冻结新动作，没有启动 D1 或任何正式运行预算。
+- 本任务已使用 3/3 个直接且未派生的只读子代理，分别完成失败输出合同、正式链/回滚入口和官方版本审计；三者均无写入、测试、构建或遗留进程。主代理是唯一写入者、运行者、合并者和验收判断者，不再创建子代理。
 - 本任务没有运行普通/raw/wide Git status、宽泛 diff、`git-lfs checkout`、alternate index、index refresh 或其他 Worktree 取证；状态只使用共享冻结排除 helper，差异只显式限定拥有文件。冻结字体由 PID `824` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 当前预算为：失败输出红测 1 次；初始绿测及 2 次受影响复验后直接合同通过；正式水合 0/1，完整 workflow 0/1，Player 0、Stage 7 0、六包 0、schema 2 BuildReport 0、Development ZIP 0、回滚 0/1、AC-5/Release 0、AC-7 0、其他平台 0。
-- 第一阶段提交待完成，只允许三份拥有文件并使用中文主题与正文。提交后以新 HEAD 冻结 BuildNumber/PackageVersion，重新取得当前 checkout 的 D1 状态证据；若任何前置失败，则保持 D1-D5 原状态并安全交接，不消费正式链预算。
+- 最终预算为：失败输出红测 1 次；初始绿测及 2 次受影响复验后直接合同通过；正式水合 0/1，完整 workflow 0/1，Player 0、Stage 7 0、六包 0、schema 2 BuildReport 0、Development ZIP 0、回滚 0/1、AC-5/Release 0、AC-7 0、其他平台 0。
+- 第一阶段中文提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 只包含三份拥有文件。安全收口只更新本状态源；下一 TaskKey 为 `Framework + AC-6 Development Git for Windows 安全版本决策与正式链续跑 + A0 + Windows Stage 9`，必须先取得“继续使用冻结版本并接受风险”或“批准安全升级及相应复核”的明确选择，再从新的最终 HEAD 重新建立动态隔离与 D1 证据。
