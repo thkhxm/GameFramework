@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T19:19:14.4581000+08:00
-任务结果：**当前 `A1/C2`“Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验”已解除原 AGP 解析阻塞，但修复后唯一 Android 构建 `1/1` 在 ARM64 CMake/Ninja 阶段命中 Windows 260 字符路径上限，任务未完成。AGP `9.0.0` 已从 Google Maven 解析并进入 `:unityLibrary:buildCMakeDebug[arm64-v8a]`；新首错是本轮任务隔离 Gradle home 绝对路径过长，使 `jetified-games-activity-4.4.0` 的 prefab 静态库路径超过 260 字符，Ninja `Stat(...)` 失败。BuildReport 为 `Failed`，APK 不存在，`[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]` 为 0；132 个普通跟踪变化已恢复，本轮 CMake/Performance Test/partial Android 与隔离 Gradle 临时根已精确清理，共享排除状态、Unity/Java/ADB 进程和 5037 监听均为 0。按唯一构建预算停止，不在本任务换短路径重跑；物理设备与 WebGL 仍未验证。**
+更新时间：2026-08-29T20:00:57.3593722+08:00
+任务结果：**当前 `A1/C2`“短路径隔离 Gradle home 与 Android Development APK build-only 重验”已验证。脱敏失败日志中的最长 Ninja 路径为 298 字符；任务专属 `C:\g\a9e8\h` 将该结构投影为 205 字符，最小 Gradle help 的实际缓存最长路径为 218 字符，均低于 260 上限。唯一 Android build `1/1` 已生成绑定 `e8360c9a9ea82a5f22cad134fef0801ee4d274ce` 与唯一版本的 ARM64 Development APK，BuildReport 为 `Succeeded`、0 error；同一事务内的无设备 smoke `1/1` 验证 APK 必需条目、唯一 `arm64-v8a` IL2CPP ABI 与唯一内嵌 BuildManifest，恰好输出一次 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]`。普通跟踪字节恢复、`.utmp` 与短 Gradle home/daemon 精确清理、共享排除状态与暂存区归零、index/config/hooks 不变，Unity/Java/ADB/5037 均为 0。物理设备安装与完整启动仍阻塞，Release AAB、AC-7、WebGL 和完整项目均未完成。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + Android Gradle Plugin 9.0.0 解析阻塞修复与 Development APK build-only 重验 + A1 + Android Stage 9`。
+- 当前唯一 `TaskKey`：`Framework + 短路径隔离 Gradle home 与 Android Development APK build-only 重验 + A1 + Android Stage 9`。
 - 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-android`、`OfflinePlayMode` 与唯一 BuildNumber/PackageVersion 的 Android ARM64 Development APK，以及现有 Android smoke 入口的 build-only 结构和身份闭环。物理设备安装与完整启动、Release AAB、AC-7 和完整项目完成均不是本任务完成条件，也不得被本地或 build-only 证据替代。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `aca20b859ce49a60b1c909991970eca0c0af17a7`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `34244` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `e8360c9a9ea82a5f22cad134fef0801ee4d274ce`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `2728` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
 - AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、通用 EditMode/PlayMode 和架构证据继续作为冻结前置复用；本轮只运行 Android 直接必要链和现有直接 smoke 合同。用户最新优先级将 WebGL 作为延期且仍未验证的平台，本 Android 任务不删除总合同范围，也不创建任何 WebGL 后继任务。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -504,6 +504,29 @@
 - `AGP-R5` 已验证失败收口：132 个普通受跟踪变化恢复，本轮未跟踪/partial/临时输出精确清理，共享 helper=0、暂存区=0、无 `index.lock`，config/hooks 不变，Unity/Java/ADB/5037 为 0。本状态提交后只运行同样复核和 PID `34244` 锁精确释放。
 - 最终预算：诊断 `1/1` 已成功，修复后正式构建 `1/1` 已失败，build-only 实物验证 `0/1`，设备冒烟 `0`。下一唯一 `TaskKey`：`Framework + 短路径隔离 Gradle home 与 Android Development APK build-only 重验 + A1 + Android Stage 9`；本任务不创建后继任务。
 
+## 1.29 当前主干短路径 Android Development APK build-only 验证 A1
+
+### 冻结验收合同、路径所有权与预算
+
+- `SP-1` 已验证：起点为 `main@e8360c9a9ea82a5f22cad134fef0801ee4d274ce`，共享 helper 状态与暂存区为 0；PID `2728` 对冻结字体保持 `Open + Read + FileShare.None`，第二读取被拒绝。受跟踪文件所有权只有本状态源；没有修改 AGP `9.0.0`、Gradle `9.1.0`、JDK 17、模板、仓库、用户/系统代理或 Windows long-path 策略。
+- `SP-2` 已验证：上一脱敏日志 `Logs/Build/development-android.log` 的失败路径长 298，旧 Gradle home 长 104，固定后缀长 193。启动时 `C:\g` 与 `C:\g\a9e8` 均不存在，本任务创建普通目录 `C:\g\a9e8\h` 且只取得精确子树所有权；已知失败结构投影长 205、余量 55。唯一 help `1/1` 退出码为 0、`BUILD SUCCESSFUL` 恰好一次，实际缓存最长路径长 218、余量 42，home 内始终没有 `gradle.properties`，未使用 subst、junction、symlink 或全局 Gradle home。
+- `SP-3` 已验证：唯一 Android build `1/1` 使用 `development-android`、BuildNumber/PackageVersion `stage9-android-dev-e8360c9-20260829-193342`、`SOURCE_DATE_EPOCH=1788003222` 与源码 `e8360c9...`。HybridCLR Generate All、BuildManifest、带符号六包 SBP、发布相容校验和 IL2CPP APK 均通过；主日志 `[FRAMEWORK_PLAYER_BUILD_SUCCEEDED]` 恰好一次，旧 `Filename longer than 260 characters` 与 AGP marker not found 均为 0。
+- `SP-4` 已验证：同一普通跟踪文件事务内只调用一次 `Invoke-AndroidPlayerSmoke.ps1`，未传 `DeviceSerial`、`RequireDeviceSmoke`、`CleanInstall` 或 `AdbPath`。脚本先验证 APK、四个非空必需条目、唯一 `arm64-v8a` IL2CPP ABI 及唯一内嵌清单，再在解析 ADB 前返回；`[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]` 恰好一次，ADB/install/uninstall/logcat/设备/模拟器调用均为 0。
+- `SP-5` 已验证：事务记录 1241 个普通跟踪文件、冻结排除 1 项和构建期变化 132 项，普通跟踪字节恢复且 index/config/18 个 hooks 身份前后一致。编排初次在事务恢复后、任务临时项清理前把 55 个 `.utmp` 文件误判为最终非空并返回 1；该原始非零状态完整保留在事务报告，没有重跑 build 或 smoke。随后精确删除 `.utmp` 55 文件/4606848 字节，Gradle `--stop` 为 0，并删除短 home 7421 文件/544165317 字节及空的任务父目录；最终 helper=0、暂存区=0、无 `index.lock`，Unity/Java/ADB/Ninja 和 5037 监听均为 0。
+
+### 命令与工件身份
+
+- 路径门命令为 Unity JDK `java.exe -classpath <Unity Gradle 9.1.0 launcher> org.gradle.launcher.GradleMain --no-daemon --console=plain --info help`，子进程 `GRADLE_USER_HOME=C:\g\a9e8\h`。正式构建命令为 `pwsh -NoProfile -File Tools/Build/Invoke-FrameworkBuild.ps1 -ProfileId development-android -ProjectPath E:\aiproject\UnityProject\Framework -PackageVersion stage9-android-dev-e8360c9-20260829-193342 -TimeoutSeconds 7200`。build-only 命令为 `pwsh -NoProfile -File Tools/Build/Invoke-AndroidPlayerSmoke.ps1 -ApkPath Builds/Development/Android/TGFFramework.apk -ExpectedManifestPath Assets/StreamingAssets/tgf/BuildManifest.json -ProjectPath E:\aiproject\UnityProject\Framework`。
+- `Builds/Development/Android/TGFFramework.apk` 为 210888568 字节，SHA-256 `48f0ebb525bd4bc4c5c03e89264ad5132134263ab7bc2c0961f131c9c853575e`。APK 中 `AndroidManifest.xml`、`classes.dex`、`lib/arm64-v8a/libil2cpp.so` 与 `lib/arm64-v8a/libunity.so` 均非空；唯一 `assets/tgf/BuildManifest.json` 与证据文件逐字节一致，文件 SHA-256 `282f1307176b2a8013ae9cd3fe8143681295bc1a5ba0a71265a3d01707b8598a`、内部摘要 `576147b7e88109c74029e302c2e1871a600394aebab667e4a031253ba8b16541`，绑定 `development-android / Android / OfflinePlayMode / Development / 唯一版本 / e8360c9...`。
+- `Artifacts/BuildReports/development-android.json` 为 schema 2、`Succeeded`、实际 Android、平台与输出路径匹配、Development/AllowDebugging/IL2CPP、0 error、5 warning、总构建字节 `1993167602`、`267.8567354` 秒，文件 SHA-256 `d744c87fd0532164425526e7eb9ac3cefb9442109a7b0e07fa90ba50ddd5128e`。
+- 脱敏主日志 `Logs/Build/development-android.log` 为 1367609 字节、SHA-256 `194d45f8ed8fe62aff86eb99b9bcc0dc09b40de5d8693a0a80120b2437503a01`，敏感赋值命中为 0；编排日志 SHA-256 `4a0f0eb1354c4d46cc538230c931e52cc52cddd36f5bd841d3358c8282b9f633`；help 日志 SHA-256 `58352f3971e81746fe760e0279f8b069d5ba4a9729df77d8b9d71286665de75e`。
+- 路径预算、事务、清理与 build-only 汇总报告分别为 `Artifacts/BuildReports/development-android-build-only-stage9-android-dev-e8360c9-20260829-193342.{path-budget,transaction,cleanup,build-only}.json`，SHA-256 依次为 `8248795dc6351fd3e48c87fa472a4d17a5732b3be546b25bb3139b0668727fc2`、`4eed61fe3f24b6dd5b8ac208c7d93bc433800727ea165fd262a8716e93df5594`、`b8a6d04cffb943f9e9bcf28bc33c1793990a6ad89a07635e450cbf14e26294a9`、`8c93e6686f51b0c6a634e2f157f319d1035252f58520b9ebf3a854180165a032`。
+
+### 当前边界与下一任务
+
+- 本节点只证明当前 HEAD 的 Android ARM64 Development APK 可构建且 build-only 结构/身份闭合。没有物理设备序列号，也没有运行 ADB、安装、完整 Player 启动、四段有序就绪/关闭、Release AAB 或签名；这些不能由 APK 结构证据替代。
+- 下一唯一 `TaskKey` 为 `Framework + Android Development APK 物理设备安装与完整启动冒烟 + A1 + Android Stage 9`。它必须使用本轮 APK/清单身份与明确在线、已授权的物理设备序列号执行既有设备合同；若设备前置仍不可用则保持真实阻塞。WebGL 继续延期且未验证，本任务不创建后继任务。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -741,9 +764,9 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@aca20b859ce49a60b1c909991970eca0c0af17a7` 基线累计活跃执行约 50 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
-- 本任务使用 `3/3` 个直接且未派生的只读子代理；主代理是唯一写入者、事务恢复者、构建运行者、合并者和验收判断者。三个调查分别负责官方 AGP/Gradle/JDK 兼容、上轮失败日志/生成工程以及 Unity/本地模板与仓库链，职责不重叠且均已结束。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。冻结字体由 PID `34244` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。一次限定路径文本检索尝试打开冻结字体时被独占锁以系统错误 32 拒绝，内容读取仍为 0，之后未重复宽泛检索。
-- 最终预算为：官方与静态审计已验证，唯一隔离 Gradle 解析诊断 `1/1` 已通过，修复后 Android 正式 Build `1/1` 在 CMake/Ninja 路径上限处失败，build-only 实物 smoke `0/1`，设备冒烟为 0；ADB、install、logcat、Player、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。
-- 本失败收口只允许精确提交 `DEVELOPMENT_STATUS.md`。提交前 branch=`main`、HEAD=`09e08b96181613b2ed8e7a7fe98872ee6961ad28`、helper=0、暂存区=0；index 为 161387 字节、SHA-256 `d3037d8fded7859f41f75d894e2976192ce16ac4fba3e3ee56adc31f3f7ccd5e`，无 `index.lock`；config SHA-256 仍为 `5abcaa2d35f58ac8dc49372dcbdbb091635d03f6c53f59c7943758abe2eedd52`，四个 Git LFS hooks 身份未变。最终提交后只执行同样复核与字体锁精确释放，不再运行 Git、构建或测试。
-- 下一唯一 `TaskKey` 为 `Framework + 短路径隔离 Gradle home 与 Android Development APK build-only 重验 + A1 + Android Stage 9`。它必须以本失败收口提交为起点，先对短隔离根加已知最长 prefab 后缀执行静态小于 260 的路径预算门，再以新 HEAD/唯一版本和 1/1 构建预算重验原 Android build-only AC；不改 AGP/Gradle/JDK/仓库，不创建 WebGL 任务。物理设备安装与完整启动仍是其后的独立 TaskKey，WebGL 保持延期且仍未验证。
+- 当前 TaskKey 从读取全局规范后的 `main@e8360c9a9ea82a5f22cad134fef0801ee4d274ce` 基线累计活跃执行约 41 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
+- 本任务使用 `0/3` 个直接子代理；主代理是唯一写入者、事务恢复者、构建运行者、清理者、合并者和验收判断者。没有共享主干、短 Gradle home、Unity、端口或工件资源的并行执行者。
+- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。冻结字体由 PID `2728` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 最终预算为：短路径静态门已验证，最小 Gradle help `1/1`、Android 正式 Build `1/1`、build-only smoke `1/1` 均通过；设备冒烟、ADB、install、uninstall、logcat、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。编排清理顺序造成一次退出码 1，但没有重跑 build/smoke，原始状态和最终清理均已保留。
+- 本成功收口只允许精确提交 `DEVELOPMENT_STATUS.md`。提交前 branch=`main`、HEAD=`e8360c9a9ea82a5f22cad134fef0801ee4d274ce`、helper=0、暂存区=0；index 为 161387 字节、SHA-256 `3bdeca6375d7bffccd4c01cf8ae13e813fdf83d69a189c4edc27698db985783f`，无 `index.lock`；config SHA-256 仍为 `5abcaa2d35f58ac8dc49372dcbdbb091635d03f6c53f59c7943758abe2eedd52`，18 个 hooks 及四个 Git LFS hooks 身份未变。最终提交后只执行同样复核和 PID `2728` 锁精确释放，不再运行 Git、构建或测试。
+- 下一唯一 `TaskKey` 为 `Framework + Android Development APK 物理设备安装与完整启动冒烟 + A1 + Android Stage 9`；它仍受真实设备序列号、在线授权状态与既有设备 smoke 合同约束。本任务不创建后继任务，WebGL 保持延期且未验证。
