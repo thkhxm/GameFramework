@@ -1,15 +1,15 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T14:44:16.7150894+08:00
-任务结果：**当前 `A0/C2`“AC-6 Development workflow 失败输出合同修复与正式链重跑”已在首个真实阻塞处安全收口，未完成。起点为 `main@7e210234b16ba184819aefc70c3e77266f161ca0`；冻结字体独占锁 PID `824` 与共享排除 helper=0 已动态证明，未读取字节或计算摘要。第一实现切片只允许失败输出数组包含空字符串，红测准确复现参数绑定次生错误，最终直接合同 16 个断言与 15 个动态 CLI 正负用例全部通过，并由中文提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 固化。随后官方版本闸门确认冻结 Git for Windows `2.47.1.windows.1` 虽为正式版，但官方 `2.47.1.windows.2` 已明确修复多项 Git/GCM/Git LFS CVE；继续接受旧版本风险或升级均未获批准，因此在 D1 复核前停止。正式水合、完整 workflow、Player、Stage 7、六包、schema 2 BuildReport、ZIP 和回滚均为 0。`AC6-D1` 阻塞，`AC6-D2` 至 `AC6-D5` 未开始；AC-6 Development、AC-7、Stage 9 与完整 Framework A1 仍未完成，Release 继续受 AC-5 真实 Production 材料阻塞。**
+更新时间：2026-08-29T15:44:45.2636759+08:00
+任务结果：**当前 `A0/C2`“AC-6 Stage 7 shutdown 后第三快照超时根因闭环”已在首个真实阻塞处安全收口，未完成。起点为 `main@6c9e459f7d1d98d5b3df887762b0f94b10468521`；冻结字体独占锁 PID `24140`、第二读取句柄被拒绝与共享排除 helper=0 已动态证明，字体字节读取和摘要均为 0。失败转录与不完整快照的摘要、大小和 120 秒超时字段均闭合；Player 日志精确结束于 sequence 3 原生 MemoryCapture 的 `Managed Stacks : 17 ms`，没有第三张完成、最终化、崩溃、内存不足或文件竞争证据。既有 9/9 诊断矩阵仍支持 `same-process-third-snapshot-stall`：三快照有无 shutdown 均为 0/3，shutdown 后单快照为 3/3，因此历史证据支持 shutdown 不是该稳定模式的直接充分原因。managed 状态机未发现可解释该稳定模式的重置或并发缺陷；Unity `6000.5` 的 `Unity.Profiling.Memory.MemoryProfiler` 公开快照 API 与本机 `6000.5.10f1` 对应公共类型也没有快照级 cancel/reset 方法，但现有工件不能继续定位闭源原生实现内部原因。唯一一次既有诊断入口调用在启动 Player 前因当前 HEAD `6c9e459f...` 与 BuildReport/内嵌清单 `88969dc9...` 身份不一致而 fail closed，退出码 1、目标 Player 前后均为 0、诊断输出目录未创建；本任务没有绕过身份门、重建 Player、运行 3x3 矩阵、重跑 workflow 或修改 Stage 7。`AC6-D1` 仍已验证，`AC6-D2` 与 `AC6-D5` 仍阻塞，`AC6-D3`、`AC6-D4` 未开始；正式 workflow 保持既有 `1/1` 失败、正式 ZIP 0、回滚 `0/1`，AC-6、AC-7、Stage 9 与完整 Framework A1 均未完成。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + AC-6 Development workflow 失败输出合同修复与正式链重跑 + A0 + Windows Stage 9`。
-- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只闭合 `AC6-D1` 至 `AC6-D5`，不进入 AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或其他顶层里程碑，不修改 Stage 7 schema 4、CaptureFlags、等待、重试或判定语义。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `7e210234b16ba184819aefc70c3e77266f161ca0`。第一实现切片提交为 `1c952f9aef6cfd06f03fcd0322f9090cf2797922`；因官方版本闸门随后阻塞，候选 `stage9-ac6-dev-1c952f9a` 未进入 D1、未被冻结为正式运行身份且未消费。启动共享 helper 精确排除冻结字体后为 0；没有创建或切换 Worktree，也没有读取或恢复系统 Temp 中隔离的旧 Player，没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
+- 当前唯一 `TaskKey`：`Framework + AC-6 Stage 7 shutdown 后第三快照超时根因闭环 + A0 + Windows Stage 9`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本任务只诊断并尝试闭合 1.22 唯一正式 workflow 的 Stage 7 直接失败，不重跑完整 workflow，不进入 D3/D4、D5 修复、AC-5/Release、AC-7、Android、WebGL、iOS、Stage 8 或工具链升级，不修改 Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
+- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `6c9e459f7d1d98d5b3df887762b0f94b10468521`，启动共享 helper 精确排除冻结字体后为 0；没有创建或切换 Worktree，没有启动 Unity、构建、workflow、Player、归档或回滚，也没有从其他 Worktree 复制源码、Library、工程文件、缓存、工件、日志或秘密。
 - AC-1 至 AC-4 作为冻结前置继续有效：AC-4 根因与收口提交分别为 `8135b5a9339b523418c686802603be3f6e6a0d0e`、`0400ecff257bce7ac4f24fce59179e908b8a30c9`；`f834190efd8e8980fe87e208780dff245cd7991b` 只是历史治理祖先，上一正式归档切片真实起点为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。上一脚本修复切片真实起点为 `90edc04225f1dcb3367b97ddc620a0b889593097`，父提交为 `486297b83e31007a3d8fb909602fe61a4fe3c930`。同一 Player 摘要 SHA-256 为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。本切片不得重跑 AC-4、重建其 Player 或把旧 AC-4 工件迁入当前证据。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
@@ -347,7 +347,7 @@
 - 其余本轮实际计划调用的冻结工具均从官方来源确认版本存在且当前接入无强制升级：Git LFS `3.7.1`、Unity CLI `1.0.0-beta.5`（官方仍标 experimental）、Unity `6000.5.10f1`、HybridCLR `8.14.1`、TGF/tgfctl `v2.2.0`、Node `24.19.0`、Python `3.13.15`、NuGetForUnity `4.5.0` 与 Luban `4.11.0`。该版本审计不是 D1 或正式链通过证据。
 - 当前四态：`AC6-D1` 阻塞；`AC6-D2`、`AC6-D3`、`AC6-D4`、`AC6-D5` 未开始。正式水合 `0/1`、完整 workflow `0/1`、回滚 `0/1`，没有生成本轮正式命令日志、Player、BuildReport、ZIP 或回滚报告。
 
-## 1.22 当前主干 AC-6 Development 正式链 Stage 7 首错与安全收口 A0
+## 1.22 上一主干 AC-6 Development 正式链 Stage 7 首错与安全收口 A0
 
 ### AC6-D1 当前 checkout 新鲜证据
 
@@ -364,7 +364,7 @@
 - 唯一正式身份为 Profile `development-windows`、SourceRevision `88969dc9fbfc2e3bf1f51fa20476dff5d2f7dc31`，BuildNumber/PackageVersion/`TGF_RESOURCE_VERSION`/`TGF_CODE_VERSION` 均为 `stage9-ac6-dev-88969dc9`，并固定 `TGF_CONNECT_PROFILER=1`。唯一包装器命令保持 `RequiredNodeMajor 24`、NuGet clean restore、真实 TGF 联调、Stage 7 Windows、同 Player 演示、`RequireComplete`、`RequirePlatformSmoke` 与 `ExpectedCompletion Complete` 全部开启，没有 partial、跳过、Release 或其他平台参数。
 - 正式链从 `2026-08-29T07:02:32.1643219Z` 运行至 `2026-08-29T07:25:42.3236127Z`，退出码 1。可信 Git 门、16 项 wrapper 动态合同、冻结事务自测、1241 文件正式事务、包锁、版本绑定、归档合同、四平台冒烟合同、NuGet clean restore、Luban 负例、确定性双生成、正式输出逐文件复核、协议同步、四个生成器、Stage 7 Editor、全部静态验证、TGF 静态编译、六包 EditorSimulate、EditMode `288/288`、PlayMode `26/27` 且合同允许跳过 1、HybridCLR Generate All、BuildManifest、六包 SBP、发布相容校验及真实 TGF 联调 `3/3` 均通过。
 - Development IL2CPP Player 构建成功，schema 2 BuildReport 绑定同一身份、`StandaloneWindows64`、0 error、`connectWithProfiler=true` 与 manifest SHA-256 `a300a79352f018181ac671299a4773226249fb1919820111a0523c6fc9c817d5`；`Builds/Development/Windows/TGFFramework.exe` 为 667648 字节、SHA-256 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`，标准 Windows 完整启动冒烟通过。这些是失败前的部分工件，不代表 D2、D3 或 AC-6 完成。
-- 首个直接失败来自冻结 Stage 7 采集入口：同一 Player 已完成 `memory-steady.snap`、`memory-peak.snap`、raw Profiler 和 shutdown；sequence 3 的 `memory-after-shutdown.snap` 在既定 120 秒内未收到 callback，脚本终止 PID `28132`。`snapshot-timeout.json` 记录实际观察 `120.4691112` 秒、总耗时 `120.5041324` 秒；不完整 `memory-after-shutdown.tmpsnap` 为 49225728 字节、SHA-256 `1ea37289c974861085270dea8ef9c058b18abe54bedfd360fdebceaef228f2d8`，最终 `.snap`、Stage 7 Windows 成功标记和性能证据均不存在。本任务没有修改 C#/schema 4/CaptureFlags/等待/重试/判定语义，也没有重跑失败项或完整 workflow。
+- 首个直接失败来自冻结 Stage 7 采集入口：同一 Player 已完成 `memory-steady.snap`、`memory-peak.snap`、raw Profiler 和 shutdown；sequence 3 的 `memory-after-shutdown.snap` 在既定 120 秒内未形成 callback/finalization 持久化证据，第三张未完成，脚本终止 PID `28132`。`snapshot-timeout.json` 记录实际观察 `120.4691112` 秒、总耗时 `120.5041324` 秒；不完整 `memory-after-shutdown.tmpsnap` 为 49225728 字节、SHA-256 `1ea37289c974861085270dea8ef9c058b18abe54bedfd360fdebceaef228f2d8`，最终 `.snap`、Stage 7 Windows 成功标记和性能证据均不存在。本任务没有修改 C#/schema 4/CaptureFlags/等待/重试/判定语义，也没有重跑失败项或完整 workflow。
 - 完整转录 `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 为 31485 字节、SHA-256 `cf2b1c5a6d9a4c428544d614ee0f638981f839026e5f8e5c6b4997fcaee562ba`。正式事务报告 `Artifacts/BuildReports/tracked-file-transaction-development-windows.json` 为 53795 字节、SHA-256 `b54a87ceed79ed8aaca40a8dce757a384a4b9d9e320366d17b9a44f1c5557964`；它记录初始工作区清洁、114 个构建期受跟踪变化、`restored=true`、无恢复错误且恢复后状态 0。
 
 ### AC6-D2 至 AC6-D5 四态、安全边界与下一动作
@@ -376,6 +376,35 @@
 - 当前 AC-6 Development 仍未完成，正式水合 `0/1`、完整 workflow `1/1` 失败、正式 ZIP 0、回滚 `0/1`。下一独立 C2 TaskKey 应只诊断并闭合本轮 Stage 7 shutdown 后第三快照超时的可复现根因，复用本轮 `snapshot-progress.json`、`snapshot-timeout.json` 与 Player 日志作为失败输入；不得机械重跑完整 workflow，不得修改冻结的 Stage 7 C#/schema 4/CaptureFlags/等待/重试/判定语义。index 控制面漂移作为 D5 独立未完成项原样保留，不能在 Stage 7 诊断中顺带扩张修复。
 - 本任务治理账本：累计活跃执行约 43 分钟，未到 90 分钟检查点；上下文压缩 0/2；直接且不得派生的只读子代理 2/3，均已结束；正式 workflow 1/1、回滚 0/1。首个真实失败已触发安全收口，不进入 AC-5/Release、AC-7、Android/WebGL/iOS、Stage 8 或工具链升级。
 
+## 1.23 当前主干 Stage 7 shutdown 后第三快照根因诊断首阻收口 A0
+
+### 单一结果、非目标与启动隔离
+
+- 当前 `TaskKey`、单一结果和非目标见第 1 节。本任务编号验收为：`S7-R1` 启动身份与冻结隔离；`S7-R2` 失败输入闭包；`S7-R3` 第三快照可证伪根因边界；`S7-R4` 既有最小诊断入口受影响验证；`S7-R5` 状态、Git 与锁进程安全收口。任何局部诊断均不得冒充 `AC6-D2`、D3/D4、AC-6 或 Windows Stage 9 完成。
+- 启动时 `main@6c9e459f7d1d98d5b3df887762b0f94b10468521` 与共享 helper=0 精确成立。PID `24140` 只以 `[IO.File]::Open(..., FileAccess.Read, FileShare.None)` 持有冻结字体；第二读取句柄被系统拒绝，未读取字体字节、未计算摘要、未恢复、未刷新 index、未暂存或提交。`S7-R1` 已验证。
+- 任务只允许读取 1.22 的失败工件、当前 Stage 7 合同、本机锁定 Unity 程序集和官方 Unity `6000.5` API 文档；唯一允许写入的受跟踪文件为本状态源。正式 workflow、构建、Player 运行、3x3 矩阵、ZIP、回滚、D5 index 漂移修复和其他里程碑均不属于本任务。
+
+### 失败输入闭包与可证伪根因边界
+
+- `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 实测为 31485 字节、SHA-256 `cf2b1c5a6d9a4c428544d614ee0f638981f839026e5f8e5c6b4997fcaee562ba`；Player 日志为 459786 字节、SHA-256 `bc28c8df49e5e18af66c753f6b6d77998e050fd029ebaa86b801c2af501caf1c`；`memory-after-shutdown.tmpsnap` 为 49225728 字节、SHA-256 `1ea37289c974861085270dea8ef9c058b18abe54bedfd360fdebceaef228f2d8`。这些与 `snapshot-timeout.json` 和 1.22 转录闭合，但仍只是失败输入。
+- steady 与 peak 分别在约 992 ms、854 ms 完成；shutdown 于 `2026-08-29T07:23:20.3659141Z` 完成且持久容器从 3 降为 0，sequence 3 在 120 帧和约 2.052 秒后于 `07:23:22.4176434Z` 请求。部分文件只写至 `07:23:22.8861942Z`，Player 日志最后一行为第三次 `MemoryCapture: Managed Stacks : 17 ms`；随后没有 `Managed Metadata`、`MemoryCapture took` 或第三张 ready。现有 Player 日志未记录异常或自然退出；外部 watchdog 在 120.4691112 秒单调观察超时后终止 PID `28132`。
+- `snapshot-progress.json` 保持 `state=started`、`completedUtc=""`、`callbackReceivedUtc=""`，`callbackPlayerLoopSequence`、`finalizationPlayerLoopSequence` 与 `deferredPlayerLoopCount` 均为 0。当前 schema 只在 PlayerLoop 最终化时把 callback 字段持久化，因此该工件严格证明“没有完成或最终化”，不能单独证明 callback 从未进入内存中的 latch；Player 日志和不完整快照支持原生采集未闭合，但不足以定位闭源引擎内部的具体线程或函数。
+- managed 调用链在请求前完成防重入、requestId、latch reset、进度落盘和路径清理；callback 只登记到线程安全 latch，下一 PlayerLoop 才最终化。现有测试源码覆盖重复、过期、失败和关闭后 callback，本任务未执行这些测试；代码审计未发现能解释“同进程第三张稳定挂起”的 reset、顺序或 shutdown 并发缺陷。managed 帧超时依赖 PlayerLoop 继续执行，原生采集阻塞时只能由外部 watchdog 恢复进程。
+- 既有有效 9/9 矩阵在同一 Unity `6000.5.10f1`、同一 `TGFFramework.exe` SHA-256 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492` 和同一 `UnityPlayer.dll` SHA-256 `7483f0b30a959825634a984c750851ef5dc8e26d06e062582a8653108532c614` 上得到 production baseline 0/3、three-no-shutdown 0/3、single-after-shutdown 3/3，分类 `same-process-third-snapshot-stall`。历史矩阵的 GameAssembly 与 controller 摘要不同，因此它只提供 shutdown 因果隔离，以及相同 `UnityPlayer.dll` 下同一 MemoryCapture 阶段的复现证据，不能冒充当前 `88969dc9...` BuildReport 或正式成功证据。
+- [Unity 官方 `6000.5` `MemoryProfiler.TakeSnapshot` 文档](https://docs.unity3d.com/6000.5/Documentation/ScriptReference/Unity.Profiling.Memory.MemoryProfiler.TakeSnapshot.html)规定下一张只能在前一张 `finishCallback` 后请求；本机锁定 `6000.5.10f1` 的 `UnityEngine.CoreModule.dll` 为 2150912 字节、SHA-256 `3756c8ccfb0237f0dfd74f313363f7d83f58994f6f52c7bced5cfb577fe5f878`，对应公共类型只有两个 `TakeSnapshot`、一个 `TakeTempSnapshot` 与 metadata 事件，没有公开的快照级 cancel/reset 方法。当前授权范围内未发现可在进程内取消该采集的公开入口，只能由外部 watchdog 终止挂起 Player；`S7-R2` 与可观测边界内的 `S7-R3` 已验证，闭源原生内部原因和可验证修复仍阻塞。
+
+### 唯一既有诊断入口与首个真实阻塞
+
+- 本任务只调用一次 `Tools/Stage7/Invoke-Stage7SnapshotDiagnosticMatrix.ps1`，保持 `PlayerTimeoutSeconds=900`、`SnapshotTimeoutSeconds=120`、`AttemptsPerMode=3`，输入为现存 `Builds/Development/Windows/TGFFramework.exe` 与 `Artifacts/BuildReports/development-windows.json`。调用前后目标 Player 进程均为 0。
+- 入口先取得当前 HEAD 并要求 BuildReport 与 Player 内嵌 BuildManifest 的 `sourceRevision` 精确相等。当前 HEAD 为 `6c9e459f7d1d98d5b3df887762b0f94b10468521`，两份构建身份都为 `88969dc9fbfc2e3bf1f51fa20476dff5d2f7dc31`；入口在第 386 行以“阶段7诊断 Player、BuildReport、当前源码或 Profiler 构建身份不一致”退出 1，未创建输出目录、未启动 Player、未消费 9 轮矩阵。
+- 该拒绝是有效的来源身份门，不得因两提交之间只有状态文件变化而绕过。重建 Player、修改身份合同、切换 checkout、接受历史 Player 为当前 HEAD 证据或运行自制 probe 均超出 A0，且不能提供闭源原生内部定位。首次真实阻塞已触发停止；`S7-R4` 只验证入口 fail closed，不代表根因修复或矩阵通过。
+
+### 验收四态、AC-6 影响与下一边界
+
+- `S7-R1`、`S7-R2` 已验证；`S7-R3` 在可观测边界内已把直接失败收窄为同进程第三次 MemoryCapture 停滞，历史矩阵支持 shutdown 不是该稳定模式的直接充分原因，但闭源原生内部原因与修复阻塞；`S7-R4` 已验证严格身份拒绝，真实矩阵未开始；`S7-R5` 以本状态提交和锁进程精确释放收口。任务结果为“未完成待续”，不得写成根因已经修复。
+- `AC6-D1` 继续复用 1.22 已验证状态；`AC6-D2` 仍因缺失 Stage 7 Windows 完整成功证据而阻塞；`AC6-D3`、`AC6-D4` 未开始；`AC6-D5` 的 `0d9498...` 到 `86d9a3...` 真实 index 漂移保持独立阻塞，本任务没有读取、哈希或修复真实 index。正式 workflow 保持既有 1/1 失败，正式 ZIP 0、回滚 0/1。
+- 若继续第三快照内部根因，必须在新的独立 TaskKey 先冻结并批准供应商级最小复现或原生调试所需的新增执行边界；本任务不擅自引入调试器、原生代码、工具链升级或第二个 Player。当前可独立推进的下一唯一 C2 边界为 `Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`，只能处理 D5，不能把它冒充 D2 或 AC-6 完成。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -385,7 +414,7 @@
 | `AC-3` | 已验证 | `development-windows` 真实 IL2CPP Player 构建成功；schema 2 BuildReport 的实际平台、输出路径、内嵌清单、源码提交均匹配且为 0 error，Player SHA-256 为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`；本机启动严格得到身份、MessagePack AOT、完整就绪和安全关闭标记，未配置 TGF 端点只出现两次预期分支，进程正常退出。 |
 | `AC-4` | 已验证 | Luban `4.11.0` 在 `.codex` worktree 下误过滤 sibling schema 目录的生产根因已通过精确 `game.xml` 与清单 LF 最小修复；正式输出为 8 个 C#、3 个 `.bytes`。迁移后续建只重建 data-v2 ConfigPackage/ContentPackage，ConfigPackage 清单列出 4 个资产、2 个 bundle 和三张运行时表；同一既有 EXE 已完成 v1/v2/data-v2 三轮运行，三份绑定、loopback HTTP 请求、正向摘要、live 恢复、缓存清理、端口与进程归零均通过，Player 未重建且 SHA-256 保持 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`。 |
 | `AC-5` | 阻塞 | 当前进程未配置 Production HTTPS 资源根、WSS TGF 服务、Windows 签名钩子、受信证书 SHA-256 或时间戳 URL，因此未执行 `release-windows` 构建、外部 Authenticode 与签名后冒烟；保留全部原验收项，不使用示例地址、Mock、fallback 或未签名 Player 冒充通过。 |
-| `AC-6` | 阻塞（D1 已验证；D2 与 D5 阻塞；D3、D4 未开始；Release 受 AC-5 阻塞） | 协调层已按用户授权批准冻结 Git for Windows `2.47.1.windows.1` 仅用于当前本地受信正式链；本轮执行 `main@88969dc9fbfc2e3bf1f51fa20476dff5d2f7dc31` 的状态型 D1 已通过。唯一 `development-windows` workflow 1/1 在 Player 构建、标准冒烟和前置门均通过后，因 Stage 7 同一 Player 的第三份 `memory-after-shutdown.snap` 超过既定 120 秒未完成而失败；正式 ZIP 0、回滚 0/1。事务恢复成功且 helper=0，但真实 index 身份漂移，不能证明 no-index-refresh。局部成功、Player 或历史工件不得冒充 AC-6 通过；Release 归档继续受 `AC-5` 上游真实材料阻塞。 |
+| `AC-6` | 阻塞（D1 已验证；D2 与 D5 阻塞；D3、D4 未开始；Release 受 AC-5 阻塞） | `main@88969dc9fbfc2e3bf1f51fa20476dff5d2f7dc31` 的状态型 D1 已通过；唯一 `development-windows` workflow 1/1 在 Player 构建、标准冒烟和前置门均通过后，因 Stage 7 同一 Player 第三次原生 MemoryCapture 超过既定 120 秒未完成而失败。1.23 已把可观测根因边界收窄为 `same-process-third-snapshot-stall`；历史矩阵支持 shutdown 不是该稳定模式的直接充分原因，但闭源原生内部原因与修复仍阻塞。当前 HEAD 与失败 Player 的严格身份不一致，既有诊断入口在 Player 启动前 fail closed。正式 ZIP 0、回滚 0/1；真实 index 身份漂移仍不能证明 no-index-refresh。局部诊断、历史矩阵、Player 或前置成功不得冒充 D2、D3 或 AC-6 通过；Release 归档继续受 `AC-5` 上游真实材料阻塞。 |
 | `AC-7` | 待验证 | 只执行一次本 Windows 里程碑冻结的最终完整质量门；结果、真实阻塞、工件哈希、Git 状态和下一动作写回本文件。只有全部 A1 验收项有有效证据、最终门通过、阻塞清零且存在对应提交时才可报告 Stage 9/A1 完成。 |
 
 ### 完成条件
@@ -417,16 +446,16 @@
 
 ### 允许写入
 
-- 当前主干任务唯一允许修改并提交的受跟踪文件为 `Tools/CI/FrameworkWorkflowGate.ps1`、`Tools/CI/Test-FrameworkWorkflowGate.ps1` 与 `DEVELOPMENT_STATUS.md`。第一阶段提交只包含这三份文件；正式执行后只允许再次提交本状态源，除非正式链按既有事务临时修改后又完整恢复受跟踪生成内容。
-- 四缓存、Library、HybridCLRData、Builds、Bundles、Artifacts、Logs 与工具验证目录均为当前 checkout 自有且受忽略的可重建环境/运行输出；只接受本轮新执行证据，不从其他 Worktree 或系统 Temp 复制、恢复或取证。
-- 正式链转录、Installer 日志、事务报告、Player、包与归档均不提交；本轮唯一 ZIP 和回滚证据只在 A0 规定的忽略目录生成并以身份、摘要与成功标记验收。
+- 当前 Stage 7 根因任务唯一允许修改并提交的受跟踪文件为 `DEVELOPMENT_STATUS.md`。主代理是唯一写入者；两个只读子代理没有文件所有权、测试或进程权限。
+- `Artifacts/Stage7/Windows/stage9-ac6-dev-88969dc9-development-windows`、既有 `Artifacts/Stage7/Diagnostics` 与 `Logs/CI/stage9-ac6-dev-88969dc9-workflow-gate.log` 只作为失败诊断输入，不恢复、不改写、不提交，也不冒充成功证据。
+- 唯一诊断入口的预期输出目录因身份门拒绝而未创建；本任务不生成 Player、Stage 7 成功证据、正式 ZIP 或回滚工件。
 
 ### 禁止触碰
 
 - 当前任务对整个 `Tools/Stage7/`、`Assets/Game/AOT/Performance/Jobs/`、`Assets/Game/Editor/Stage7/` 及 Stage 7 Player/C#、schema 4、CaptureFlags、矩阵行为、等待、重试、判定语义均禁止写入，实施提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 的既有语义继续冻结。
-- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `824` 的 `FileShare.None` 句柄重新建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口，任何隔离失效立即阻塞 D1/D5 与正式链。
+- `Assets/TextMesh Pro/Fonts/LiberationSans.ttf`：本任务已用 PID `24140` 的 `FileShare.None` 句柄建立动态隔离，第二读取句柄被拒绝且共享排除 helper=0；不读取、哈希、恢复、刷新 index、暂存、覆盖、提交或夹带。该锁必须保持到最终安全收口并由本任务精确释放，任何隔离失效立即阻塞提交。
 - 三个历史 stash 不得应用：`9c4152bd7035a861ebbaaf045bf98cf4656a4862`、`7b90c95e63d60f2d7a420e95c2ff008bdeaab788`、`294bdf7f67e2adaade9c606e388f9d257ce5d300`。
-- Git for Windows 安全版本决策获得明确批准并在后继任务重新核验前，不得启动 D1、正式水合或正式链。批准后完整 `development-windows` workflow 仍只能运行一次；只有它成功生成唯一 ZIP 后才允许运行一次既有 Development 回滚入口。任何失败立即安全收口，不修改 Stage 7、Player/C#、schema 4、CaptureFlags、等待、重试或判定语义，不进入 AC-5、Release、签名、AC-7 或其他平台验收，也不擅自安装或升级依赖。
+- 1.22 的完整 `development-windows` workflow 预算已经 1/1 失败，本任务不得重跑、不得重建 Player，也不得进入归档或回滚。唯一既有诊断入口已经在身份门处 fail closed，不得修改或绕过 sourceRevision、Stage 7 Player/C#、schema 4、CaptureFlags、120 秒等待、重试或判定语义。
 - 不读取或写入其他 worktree，不复制其他 worktree 的 `.csproj`、Player、包、日志、报告或运行工件，也不把同机其他任务进程和文件当作本轮证据。
 
 ### 上一 `c25f` 环境验证切片迁移身份（历史事实）
@@ -611,11 +640,12 @@
 - Stage 7 唯一正式矩阵 9/9 轮有效，分类为 `same-process-third-snapshot-stall`。
 - Unity `6000.5.10f1` 同进程第三次原生 MemoryCapture 外部阻塞已经正式记录；schema 4 和提交 `136cff4cc5ca4e87ee7f815df4184c547a0eb0fd` 必须保留。
 - 本任务不得通过重跑、增加等待/重试、改变 Player/C# 或复制旧产物重新解释该结论。
+- 1.23 只把本轮直接失败收窄到闭源原生边界，并确认 `Unity.Profiling.Memory.MemoryProfiler` 公共类型无快照级 cancel/reset 方法；这不是原生内部根因或修复完成证据。历史矩阵只用于因果隔离，不替代当前构建身份。
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的主干基线开始累计活跃执行，安全收口约 45 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩为 0/2，未新增顶层目标。官方版本闸门命中首个真实阻塞后已冻结新动作，没有启动 D1 或任何正式运行预算。
-- 本任务已使用 3/3 个直接且未派生的只读子代理，分别完成失败输出合同、正式链/回滚入口和官方版本审计；三者均无写入、测试、构建或遗留进程。主代理是唯一写入者、运行者、合并者和验收判断者，不再创建子代理。
-- 本任务没有运行普通/raw/wide Git status、宽泛 diff、`git-lfs checkout`、alternate index、index refresh 或其他 Worktree 取证；状态只使用共享冻结排除 helper，差异只显式限定拥有文件。冻结字体由 PID `824` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 最终预算为：失败输出红测 1 次；初始绿测及 2 次受影响复验后直接合同通过；正式水合 0/1，完整 workflow 0/1，Player 0、Stage 7 0、六包 0、schema 2 BuildReport 0、Development ZIP 0、回滚 0/1、AC-5/Release 0、AC-7 0、其他平台 0。
-- 第一阶段中文提交 `1c952f9aef6cfd06f03fcd0322f9090cf2797922` 只包含三份拥有文件。安全收口只更新本状态源；下一 TaskKey 为 `Framework + AC-6 Development Git for Windows 安全版本决策与正式链续跑 + A0 + Windows Stage 9`，必须先取得“继续使用冻结版本并接受风险”或“批准安全升级及相应复核”的明确选择，再从新的最终 HEAD 重新建立动态隔离与 D1 证据。
+- 当前 TaskKey 从读取全局规范后的 `main@6c9e459f7d1d98d5b3df887762b0f94b10468521` 基线开始累计活跃执行约 15 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 0/2，未新增顶层目标。
+- 本任务使用 2/3 个直接且未派生的只读子代理，分别完成失败工件时间线与 managed/native 状态机审计，均已结束且无写入、测试、构建、服务或遗留进程。主代理是唯一写入者、运行者、合并者和验收判断者；第三个额度未使用。
+- 本任务没有运行普通/raw/wide Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只使用共享冻结排除 helper，提交差异只显式限定本状态源。冻结字体由 PID `24140` 的 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
+- 当前预算为：既有失败输入只读复核 1 次；官方 Unity `6000.5` API 与本机 `6000.5.10f1` 程序集只读核验 1 次；既有诊断入口身份预检 1/1，退出 1 且 Player 0、输出目录 0、矩阵有效轮次 0/9。新增正式 workflow 0，累计仍为既有 1/1 失败；新增 Player/构建/Stage 7/ZIP/回滚均为 0，正式 ZIP 0、回滚保持 0/1。
+- 安全收口只提交本状态源，随后精确释放 PID `24140` 并复核 helper 与目标进程。下一独立 TaskKey 为 `Framework + AC-6 D5 真实 index 身份漂移根因闭环 + A0 + Windows Stage 9`；它只处理 D5，不修复或替代 D2，也不得运行 Stage 7、workflow、归档、回滚或刷新冻结字体 index。
