@@ -47,6 +47,7 @@ function Assert-Accepted {
 function Assert-Rejected {
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
         [string[]]$OutputLines,
 
         [Parameter(Mandatory = $true)]
@@ -60,10 +61,14 @@ function Assert-Rejected {
         [string]$ProfileId,
 
         [Parameter(Mandatory = $true)]
-        [string]$Description
+        [string]$Description,
+
+        [AllowEmptyString()]
+        [string]$ExpectedErrorMessage = ''
     )
 
     $rejected = $false
+    $actualErrorMessage = ''
     try {
         Assert-FrameworkWorkflowGateResult `
             -OutputLines $OutputLines `
@@ -73,10 +78,17 @@ function Assert-Rejected {
     }
     catch {
         $rejected = $true
+        $actualErrorMessage = $_.Exception.Message
     }
 
     if (-not $rejected) {
         throw "$Description 本应被拒绝，但门禁错误地接受了该结果。"
+    }
+    if (-not [string]::IsNullOrEmpty($ExpectedErrorMessage) -and
+        $actualErrorMessage -cne $ExpectedErrorMessage) {
+        throw (
+            "$Description 的失败原因未保留原始子进程错误；" +
+            "期望：$ExpectedErrorMessage 实际：$actualErrorMessage")
     }
 }
 
@@ -96,7 +108,13 @@ Assert-Accepted `
     -ProfileId release-android `
     -Description '唯一部分成功标记'
 
-Assert-Rejected -OutputLines @($completeMarker) -ExitCode 7 -ExpectedCompletion Complete -ProfileId development-windows -Description '非零退出码'
+Assert-Rejected `
+    -OutputLines @('失败日志', '', $completeMarker) `
+    -ExitCode 7 `
+    -ExpectedCompletion Complete `
+    -ProfileId development-windows `
+    -Description '包含空输出行的非零退出码' `
+    -ExpectedErrorMessage '框架 CI 子进程失败，退出码：7。'
 Assert-Rejected -OutputLines @('普通日志') -ExitCode 0 -ExpectedCompletion Complete -ProfileId development-windows -Description '缺少完整标记'
 Assert-Rejected -OutputLines @($completeMarker, $completeMarker) -ExitCode 0 -ExpectedCompletion Complete -ProfileId development-windows -Description '重复完整标记'
 Assert-Rejected -OutputLines @($completeMarker, $partialMarker) -ExitCode 0 -ExpectedCompletion Complete -ProfileId development-windows -Description '完整结果混入部分标记'
@@ -119,6 +137,7 @@ function New-FakeFrameworkCiScript {
         [string]$Path,
 
         [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
         [string[]]$OutputLines,
 
         [Parameter(Mandatory = $true)]
@@ -426,7 +445,7 @@ try {
         },
         [PSCustomObject]@{
             name = 'nonzero'
-            output = @($completeMarker)
+            output = @('失败日志', '', $completeMarker)
             exitCode = 7
             completion = 'Complete'
             profile = 'development-windows'

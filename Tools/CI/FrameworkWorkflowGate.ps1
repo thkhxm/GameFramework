@@ -3,6 +3,7 @@ function Assert-FrameworkWorkflowGateResult {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$OutputLines,
 
         [Parameter(Mandatory = $true)]
