@@ -72,10 +72,10 @@
 
 | 组件 | 要求版本 | 当前状态 | 解除阻塞条件 |
 | --- | ---: | --- | --- |
-| DOTween Pro / Core | Pro `1.0.430` / Core `1.3.030` | 受阻塞 | 用户提供合法资产，确认许可、精确版本、Setup、编译与平台构建 |
+| DOTween Pro / Core | Pro `1.0.430` / Core `1.3.030` | 受阻塞 | 本机包预检入口已提供；仍须完成 Setup、程序集边界、商业适配器、生命周期测试与四目标平台构建 |
 | A* Pathfinding Project Pro | `5.4.6` | 受阻塞 | 用户提供合法资产，确认许可和精确版本；当前门禁固定 `isAvailable=false` |
 
-内置表现 Tween、Grid A* 与 FlowField 是框架自身的默认实现，不会被写成商业资产已接入，也不解除上述验收项。
+DOTween Pro 的公开锁定清单和本机包预检不包含付费文件，也不解除商业适配器验收项。内置表现 Tween、Grid A* 与 FlowField 是框架自身的默认实现，不会被写成商业资产已接入。
 
 ## Build Profile 与运行时语义
 

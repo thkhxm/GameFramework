@@ -61,7 +61,7 @@ Unity CLI `1.0.0-beta.5` 仍是实验版本；自动化固定精确版本、显�
 
 ## 尚未解除的外部门禁
 
-- DOTween Pro/Core 与 A* Pathfinding Project Pro 必须由用户提供合法授权资产并完成精确版本接入验证；仓库不会伪造或重新分发。
+- DOTween Pro/Core 与 A* Pathfinding Project Pro 必须由用户提供合法授权资产；公开仓库不会重新分发付费本体。DOTween 的本机包身份按 [本机安装与预检](Docs/DOTWEEN_PRO_LOCAL_SETUP.md) 核验，完整接入仍需 Setup、适配器、四目标编译和生命周期证据。
 - Android 最终设备冒烟需要一台显式选择且已授权的物理设备；模拟器不能替代。
 - iOS 最终签名、Xcode 编译、设备冒烟和目标设备性能采样需要 macOS、完整 Xcode、签名身份与真实 iOS 设备；Windows 只能生成并静态校验 Xcode 工程。
 

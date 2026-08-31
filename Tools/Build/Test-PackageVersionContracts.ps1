@@ -14,6 +14,17 @@ $workflowGateScript = Join-Path $resolvedProject 'Tools\CI\Invoke-FrameworkWorkf
 $workflowGateFunction = Join-Path $resolvedProject 'Tools\CI\FrameworkWorkflowGate.ps1'
 $buildCommandSource = Join-Path $resolvedProject 'Assets\Game\Editor\Build\FrameworkBuildCommand.cs'
 $stage3BuildGateSource = Join-Path $resolvedProject 'Assets\Game\Editor\Stage3\Stage3YooAssetBuildGate.cs'
+$dotweenLocalValidatorScript = Join-Path `
+    $resolvedProject `
+    'Tools\Validation\Test-DOTweenProLocalPackage.ps1'
+$dotweenLockPath = Join-Path `
+    $resolvedProject `
+    'Tools\Validation\DOTweenProLocalPackage.lock.json'
+$presentationTweenContractSource = Join-Path `
+    $resolvedProject `
+    'Assets\Game\AOT\Presentation\Effects\PresentationTweenContracts.cs'
+$projectSettingsPath = Join-Path $resolvedProject 'ProjectSettings\ProjectSettings.asset'
+$gitIgnorePath = Join-Path $resolvedProject '.gitignore'
 
 function Assert-PowerShellScriptParses {
     param([Parameter(Mandatory = $true)][string]$Path)
@@ -94,6 +105,103 @@ Assert-PowerShellScriptParses -Path $yooAssetBuildScript
 Assert-PowerShellScriptParses -Path $frameworkCiScript
 Assert-PowerShellScriptParses -Path $workflowGateScript
 Assert-PowerShellScriptParses -Path $workflowGateFunction
+Assert-PowerShellScriptParses -Path $dotweenLocalValidatorScript
+
+if (-not (Test-Path -LiteralPath $dotweenLockPath -PathType Leaf)) {
+    throw "DOTween Pro 本机锁定清单不存在：$dotweenLockPath。"
+}
+$dotweenLock = Get-Content -LiteralPath $dotweenLockPath -Raw -Encoding UTF8 |
+    ConvertFrom-Json -Depth 8
+if ([string]$dotweenLock.schemaVersion -cne '1' -or
+    [string]$dotweenLock.packageName -cne 'DOTween Pro' -or
+    [long]$dotweenLock.assetStoreProductId -ne 32416 -or
+    [string]$dotweenLock.installRoot -cne 'Assets/Plugins/Demigiant' -or
+    [string]$dotweenLock.packageSha256 -notmatch '^[0-9a-f]{64}$' -or
+    [long]$dotweenLock.packageLength -le 0) {
+    throw 'DOTween Pro 本机锁定清单的 schema、产品、安装根或原包身份无效。'
+}
+
+$presentationTweenContract = Read-RequiredSource -Path $presentationTweenContractSource
+$coreVersionMatch = [regex]::Match(
+    $presentationTweenContract,
+    'RequiredCoreVersion\s*=\s*"(?<version>[^"]+)"')
+$proVersionMatch = [regex]::Match(
+    $presentationTweenContract,
+    'RequiredProVersion\s*=\s*"(?<version>[^"]+)"')
+if (-not $coreVersionMatch.Success -or
+    -not $proVersionMatch.Success -or
+    $coreVersionMatch.Groups['version'].Value -cne [string]$dotweenLock.coreVersion -or
+    $proVersionMatch.Groups['version'].Value -cne [string]$dotweenLock.proVersion) {
+    throw 'DOTween Pro 本机锁定版本与商业 Tween 门禁要求不一致。'
+}
+
+$installedDotweenFiles = @($dotweenLock.installedFiles)
+$installedDotweenPaths = @($installedDotweenFiles | ForEach-Object { [string]$_.path })
+if ($installedDotweenFiles.Count -ne 357 -or
+    [long]$dotweenLock.installRootMeta.length -le 0 -or
+    [string]$dotweenLock.installRootMeta.sha256 -notmatch '^[0-9a-f]{64}$' -or
+    @($installedDotweenPaths | Select-Object -Unique).Count -ne $installedDotweenPaths.Count) {
+    throw 'DOTween Pro 本机锁定清单必须包含完整根元数据和 357 个互不重复的安装文件。'
+}
+$resolvedDotweenInstallRoot = [IO.Path]::GetFullPath(
+    (Join-Path $resolvedProject ([string]$dotweenLock.installRoot))).
+    TrimEnd(
+        [IO.Path]::DirectorySeparatorChar,
+        [IO.Path]::AltDirectorySeparatorChar)
+$resolvedDotweenInstallPrefix =
+    $resolvedDotweenInstallRoot + [IO.Path]::DirectorySeparatorChar
+foreach ($record in $installedDotweenFiles) {
+    $relativePath = [string]$record.path
+    $normalizedRelativePath = $relativePath.Replace([char]'\', [char]'/')
+    $resolvedLockedPath = [IO.Path]::GetFullPath(
+        (Join-Path $resolvedDotweenInstallRoot $normalizedRelativePath))
+    if ([string]::IsNullOrWhiteSpace($relativePath) -or
+        [IO.Path]::IsPathRooted($relativePath) -or
+        $relativePath.IndexOf([char]'\') -ge 0 -or
+        $normalizedRelativePath -match '(^|/)\.\.(/|$)' -or
+        -not $resolvedLockedPath.StartsWith(
+            $resolvedDotweenInstallPrefix,
+            [StringComparison]::OrdinalIgnoreCase) -or
+        [long]$record.length -le 0 -or
+        [string]$record.sha256 -notmatch '^[0-9a-f]{64}$') {
+        throw "DOTween Pro 本机安装文件记录无效：$relativePath。"
+    }
+}
+
+$gitIgnoreLines = @(Get-Content -LiteralPath $gitIgnorePath -Encoding UTF8)
+foreach ($requiredIgnoreRule in @(
+        '/Assets/Plugins/Demigiant/',
+        '/Assets/Plugins/Demigiant.meta')) {
+    if ($gitIgnoreLines -cnotcontains $requiredIgnoreRule) {
+        throw "公开仓库缺少 DOTween Pro 精确忽略规则：$requiredIgnoreRule。"
+    }
+}
+
+$trackedPaidAssetArguments = @(
+    '-C',
+    $resolvedProject,
+    'ls-files',
+    '--',
+    'Assets/Plugins/Demigiant',
+    'Assets/Plugins/Demigiant.meta'
+)
+$trackedPaidAssets = @(& git @trackedPaidAssetArguments)
+if ($LASTEXITCODE -ne 0) {
+    throw '无法验证 DOTween Pro 付费本体的 Git 跟踪状态。'
+}
+if ($trackedPaidAssets.Count -ne 0) {
+    throw "公开仓库不得跟踪 DOTween Pro 付费本体：$($trackedPaidAssets -join '；')。"
+}
+
+$projectSettings = Read-RequiredSource -Path $projectSettingsPath
+foreach ($forbiddenSymbol in @(
+        'DOTWEEN',
+        'UNITASK_DOTWEEN_SUPPORT',
+        'TGF_DOTWEEN_LICENSED_VALIDATED')) {
+    if ($projectSettings -match "(?<![A-Za-z0-9_])$forbiddenSymbol(?![A-Za-z0-9_])") {
+        throw "公开项目设置不得携带本机授权资产符号：$forbiddenSymbol。"
+    }
+}
 
 $invalidVersions = @('.', '..', '../escape', 'CON', 'con.txt', 'version-', "valid`n")
 foreach ($invalidVersion in $invalidVersions) {

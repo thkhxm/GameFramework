@@ -49,7 +49,7 @@
 | 1 项目骨架 | Bootstrap → Launcher、asmdef、项目设置、架构扫描 | URP 2D、Input、TMP、两个永久场景、架构 fail-closed 扫描已落地 | 纳入最终全量回归 |
 | 2 AOT 基础 | Contracts、Foundation、GameContext、日志、状态机、组合根 | 服务生命周期、错误分类、结构化身份和显式装配已落地 | 纳入最终全量回归与 Player 启动 |
 | 3 资源/热更新 | 六包、Generate All、元数据、下载、版本、回滚 | 六个真实 HotUpdate 程序集、六个 YooAsset 包、CodePackage、账本和回滚已落地 | 四目标 Generate All/SBP；同一 Player v1/v2 代码替换 |
-| 4 配置/表现 | Luban、UI、输入、摄像机、动画、Tween 边界 | Luban 确定性生成、uGUI/TMP Panel、Input、Cinemachine、2D Animation 和内置表现 Tween 已落地 | DOTween Pro/Core 合法资产接入仍受阻塞 |
+| 4 配置/表现 | Luban、UI、输入、摄像机、动画、Tween 边界 | Luban 确定性生成、uGUI/TMP Panel、Input、Cinemachine、2D Animation、内置表现 Tween，以及 DOTween 本机包预检和公开防泄漏合同已落地 | DOTween Setup、商业适配器、生命周期测试与四目标平台构建仍受阻塞 |
 | 5 存档/本地化 | AOT 安全存档、迁移、原子写入、语言表、伪本地化 | MessagePack 源生成、CRC、临时文件/备份恢复、两版迁移、YooAsset StringTable 与 Noto Sans SC 门禁已落地 | 纳入最终全量回归与 IL2CPP 裁剪验证 |
 | 6 TGF 网络 | 契约生成、AOT HTTP/WebSocket、HotUpdate handler | TGF `v2.2.0` 契约、Google.Protobuf、桌面/Android/WebGL 传输、真实运行时工厂和明确未配置分支已落地 | 真实参考服联调和各 Player 平台链接验证 |
 | 7 Jobs/Burst | 性能 Facade、真实批量样例、可复现报告 | 默认 Jobs/Burst 服务、空间查询、确定性快照和严格性能证据脚本已落地 | Editor 基准与真实目标设备 Profiler/Memory/Profile Analyzer 数据 |

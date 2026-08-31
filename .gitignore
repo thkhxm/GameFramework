@@ -21,6 +21,10 @@
 /Assets/Packages/
 /Assets/Packages.meta
 
+# 按席位授权的 DOTween Pro 本体只保留在合法开发者本机
+/Assets/Plugins/Demigiant/
+/Assets/Plugins/Demigiant.meta
+
 # 本地构建产物
 /[Bb]uild/
 /[Bb]uilds/

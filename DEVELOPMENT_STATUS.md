@@ -1,16 +1,16 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-29T20:00:57.3593722+08:00
-任务结果：**当前 `A1/C2`“短路径隔离 Gradle home 与 Android Development APK build-only 重验”已验证。脱敏失败日志中的最长 Ninja 路径为 298 字符；任务专属 `C:\g\a9e8\h` 将该结构投影为 205 字符，最小 Gradle help 的实际缓存最长路径为 218 字符，均低于 260 上限。唯一 Android build `1/1` 已生成绑定 `e8360c9a9ea82a5f22cad134fef0801ee4d274ce` 与唯一版本的 ARM64 Development APK，BuildReport 为 `Succeeded`、0 error；同一事务内的无设备 smoke `1/1` 验证 APK 必需条目、唯一 `arm64-v8a` IL2CPP ABI 与唯一内嵌 BuildManifest，恰好输出一次 `[FRAMEWORK_ANDROID_APK_BUILD_ONLY_READY]`。普通跟踪字节恢复、`.utmp` 与短 Gradle home/daemon 精确清理、共享排除状态与暂存区归零、index/config/hooks 不变，Unity/Java/ADB/5037 均为 0。物理设备安装与完整启动仍阻塞，Release AAB、AC-7、WebGL 和完整项目均未完成。**
+更新时间：2026-08-31T12:28:47.0396835+08:00
+任务结果：**当前 `A1/C2`“DOTween Pro 公共仓库安全本机预检与防泄漏合同”已验证。公开仓库精确忽略 `Assets/Plugins/Demigiant`，Git 未跟踪任何付费文件，公开 `ProjectSettings.asset` 不携带 `DOTWEEN`、`UNITASK_DOTWEEN_SUPPORT` 或 `TGF_DOTWEEN_LICENSED_VALIDATED`。本机预检强制校验原始 `.unitypackage`、安装根 `.meta` 和全部 357 个安装文件的路径、长度、SHA-256，返回 Pro `1.0.430`、Core `1.3.030`、`archive=verified tracked=0`。无付费资产的独立 worktree 首次冷导入因被忽略的 NuGet 依赖未恢复而准确失败；经既有锁定 `RestoreOnly` 恢复后，Unity `6000.5.10f1` 冷导入退出码为 0，Tundra 成功一次，C# 错误、DOTween 缺失引用和编译失败均为 0。该结果不证明 DOTween Setup、asmdef/TMP 模块、商业适配器、生命周期或四平台 Player 验收，商业门禁继续关闭。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + 短路径隔离 Gradle home 与 Android Development APK build-only 重验 + A1 + Android Stage 9`。
-- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是绑定当前 HEAD、`development-android`、`OfflinePlayMode` 与唯一 BuildNumber/PackageVersion 的 Android ARM64 Development APK，以及现有 Android smoke 入口的 build-only 结构和身份闭环。物理设备安装与完整启动、Release AAB、AC-7 和完整项目完成均不是本任务完成条件，也不得被本地或 build-only 证据替代。
-- 本任务唯一正式 cwd 为保存项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 精确为 `e8360c9a9ea82a5f22cad134fef0801ee4d274ce`，启动共享 helper 精确排除冻结字体后为 0；本任务只由 PID `2728` 持有 `FileMode.Open + FileAccess.Read + FileShare.None` 新锁，第二读取句柄被拒绝。没有创建或切换 Worktree，没有从其他 Worktree 读取、复制或复用文件和证据。
-- AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、通用 EditMode/PlayMode 和架构证据继续作为冻结前置复用；本轮只运行 Android 直接必要链和现有直接 smoke 合同。用户最新优先级将 WebGL 作为延期且仍未验证的平台，本 Android 任务不删除总合同范围，也不创建任何 WebGL 后继任务。
+- 当前唯一 `TaskKey`：`Framework + DOTween Pro 公共仓库安全本机预检与防泄漏合同 + A1 + Stage 4`。
+- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是付费本体不进入公开 Git 历史、本机包身份可重复核验、公共无资产检出继续零商业依赖编译，以及对应文档和状态准确。商业适配器、最终授权符号、四目标平台 Player 和完整项目完成均不是本任务完成条件。
+- 本任务唯一正式 cwd 为项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 为 `204b911b494ae08cc91bc4060f8ae5d60047b6c8`，远端 `origin` 为公开仓库 `thkhxm/GameFramework`。唯一公开冷导入 worktree 为任务创建的 `C:\dotween-public-01a055e0`，不含 Demigiant 目录；没有从主检出复制 NuGet 或商业资产。
+- AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、EditMode/PlayMode 和架构证据继续复用；本轮只运行 DOTween 本机包预检、包版本/包锁合同、锁定 NuGet `RestoreOnly` 和一次修复后公开冷导入。Android、WebGL、Stage 7、Player、归档、回滚和完整质量门均未运行或重新解释。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
 
@@ -527,6 +527,22 @@
 - 本节点只证明当前 HEAD 的 Android ARM64 Development APK 可构建且 build-only 结构/身份闭合。没有物理设备序列号，也没有运行 ADB、安装、完整 Player 启动、四段有序就绪/关闭、Release AAB 或签名；这些不能由 APK 结构证据替代。
 - 下一唯一 `TaskKey` 为 `Framework + Android Development APK 物理设备安装与完整启动冒烟 + A1 + Android Stage 9`。它必须使用本轮 APK/清单身份与明确在线、已授权的物理设备序列号执行既有设备合同；若设备前置仍不可用则保持真实阻塞。WebGL 继续延期且未验证，本任务不创建后继任务。
 
+## 1.30 当前主干 DOTween Pro 公共仓库安全本机预检 A1
+
+### 验收合同与公开边界
+
+- `DP-1` 已验证：官方 Demigiant 页面与 Unity Asset Store 当前版本分别为 Core `1.3.030`、Pro `1.0.430`，Pro 为按席位授权资产；公开 `origin` 不得分发原始付费文件。`.gitignore` 只精确增加 `Assets/Plugins/Demigiant/` 与根 `.meta`，没有扩大到整个 `Assets/Plugins` 或 `ProjectSettings`。
+- `DP-2` 已验证：公开 Git index 对 Demigiant 路径跟踪数为 0；`ProjectSettings.asset` 恢复为 `scriptingDefineSymbols: {}`，不含 `DOTWEEN`、`UNITASK_DOTWEEN_SUPPORT` 或 `TGF_DOTWEEN_LICENSED_VALIDATED`。本机 Package Manager 生成的 `ProjectSettings/PackageManagerSettings.asset` 与本目标无关，保持未跟踪且不进入提交。
+- `DP-3` 已验证：`DOTweenProLocalPackage.lock.json` 固定 Asset Store product/upload、原始包长度与 SHA-256、安装根 `.meta`，以及全部 357 个安装文件的规范化 `/` 路径、长度和 SHA-256；锁定路径拒绝绝对路径、反斜杠、`..` 和安装根逃逸。预检强制传入原始包，只做字节、文本和 Git index 读取，不加载或执行第三方程序集。
+- `DP-4` 已验证：真实本机命令输出 `[FRAMEWORK_DOTWEEN_LOCAL_PACKAGE_READY] pro=1.0.430 core=1.3.030 files=357 archive=verified tracked=0`；现有包版本合同输出 `[FRAMEWORK_PACKAGE_VERSION_CONTRACT_READY]`，并在公开 CI 中同时拒绝付费路径被强制跟踪、锁清单漂移或公开授权宏。
+
+### 公开冷导入与未完成项
+
+- 无 Demigiant 目录的独立 worktree 先通过包版本合同。首次 Unity 冷导入准确失败于被 Git 忽略且尚未恢复的 `Assets/Packages`，MessagePack 类型缺失；原始日志 `Logs/Validation/dotween-public-clean-import-first-failed.log` SHA-256 为 `a3099d377d9eb56fa871866988c8164753e65821b1169d6971b702ce3d1c7a80`，未把该结果归因于 DOTween。
+- 随后只运行既有 `Test-NuGetCleanRestore.ps1 -RestoreOnly`，从冻结 `packages.config` 恢复五个锁定依赖并输出 `[NUGET_CLEAN_RESTORE_READY]`；包锁合同输出 `[FRAMEWORK_PACKAGE_LOCK_READY]`。没有复制主检出的 `Assets/Packages`。
+- 修复后唯一冷导入使用 Unity `6000.5.10f1 -batchmode -nographics -quit -disable-assembly-updater`，退出码为 0；日志中 Tundra 成功 1 次、`Exiting batchmode successfully` 1 次，C# error、DOTween 缺失引用和编译失败均为 0。`Logs/Validation/dotween-public-clean-import-restored.log` 为 3566594 字节，SHA-256 `0b357c571c117cb106ec8ca2669dfa0638504e704113524f2f3647c253ad4497`。
+- 冷导入后临时 worktree 仅额外出现既有 `LiberationSans.ttf` LFS 属性漂移和 Unity 自动序列化 `UniversalRenderPipelineGlobalSettings.asset`；两者均不属于本阶段提交。DOTween Utility Panel Setup、生成 asmdef、TextMeshPro 模块、商业适配器、取消/owner 生命周期以及 Windows、Android、WebGL、iOS 四目标编译和 Player 验收仍保持未完成，`CommercialTweenAdapterGate.IsAvailable` 继续为 `false`。
+
 ## 2. 冻结验收合同 A1
 
 | 编号 | 状态 | 验收项与证据边界 |
@@ -764,9 +780,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@e8360c9a9ea82a5f22cad134fef0801ee4d274ce` 基线累计活跃执行约 41 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，未新增顶层目标。
-- 本任务使用 `0/3` 个直接子代理；主代理是唯一写入者、事务恢复者、构建运行者、清理者、合并者和验收判断者。没有共享主干、短 Gradle home、Unity、端口或工件资源的并行执行者。
-- 本任务没有运行普通/raw/wide 真实仓库 Git status、`git-lfs checkout`、alternate index、index refresh、其他 Worktree 取证或字体内容访问；状态只通过共享 helper 排除冻结路径。冻结字体由 PID `2728` 的只读 `FileShare.None` 句柄隔离，第二读取句柄被拒绝，helper=0，字节读取和哈希均为 0。
-- 最终预算为：短路径静态门已验证，最小 Gradle help `1/1`、Android 正式 Build `1/1`、build-only smoke `1/1` 均通过；设备冒烟、ADB、install、uninstall、logcat、Release AAB、Stage 7、归档、回滚与其他平台调用均为 0。编排清理顺序造成一次退出码 1，但没有重跑 build/smoke，原始状态和最终清理均已保留。
-- 本成功收口只允许精确提交 `DEVELOPMENT_STATUS.md`。提交前 branch=`main`、HEAD=`e8360c9a9ea82a5f22cad134fef0801ee4d274ce`、helper=0、暂存区=0；index 为 161387 字节、SHA-256 `3bdeca6375d7bffccd4c01cf8ae13e813fdf83d69a189c4edc27698db985783f`，无 `index.lock`；config SHA-256 仍为 `5abcaa2d35f58ac8dc49372dcbdbb091635d03f6c53f59c7943758abe2eedd52`，18 个 hooks 及四个 Git LFS hooks 身份未变。最终提交后只执行同样复核和 PID `2728` 锁精确释放，不再运行 Git、构建或测试。
-- 下一唯一 `TaskKey` 为 `Framework + Android Development APK 物理设备安装与完整启动冒烟 + A1 + Android Stage 9`；它仍受真实设备序列号、在线授权状态与既有设备 smoke 合同约束。本任务不创建后继任务，WebGL 保持延期且未验证。
+- 当前 TaskKey 从读取全局规范后的 `main@204b911b494ae08cc91bc4060f8ae5d60047b6c8` 基线累计活跃执行约 35 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，验收合同只从提交当前安装改为用户批准的公共仓库安全路径 `A1`。
+- 本任务复用 `2/3` 个直接只读子代理完成门禁和公开检出审计；子代理未写文件、未运行 Unity/构建/测试且未派生。主代理是唯一写入者、Unity/NuGet 运行者、暂存者、合并者和验收判断者。
+- 验证预算为：本机完整包预检多轮定向收敛，最终覆盖完整 357 文件锁；包版本合同按每次直接修复定向复验并最终通过；公开 Unity 冷导入 `2/2`，第一次因 NuGet 未恢复失败，锁定恢复后第二次成功。Player、四目标构建、EditMode/PlayMode、ADB、设备、Stage 7、归档和回滚均为 0。
+- 提交只允许包含 `.gitignore`、公开锁定/预检与包版本合同、DOTween 说明、受影响状态文档；`Assets/Plugins/Demigiant/**`、三项授权资产宏、`ProjectSettings/PackageManagerSettings.asset`、临时 worktree 的字体/URP 漂移和所有忽略日志均不得暂存。提交和推送后必须核对远端 `main` 指向、付费路径跟踪数 0 及本机剩余未跟踪项。
+- 本阶段结束后的下一项目级动作仍由总合同决定；DOTween 后续只能在具备完整席位授权的私有交付边界内完成 Setup、商业适配器、生命周期与四目标验证。Android 物理设备、WebGL、Stage 7、AC-5 至 AC-7 等既有未完成项原样保留，本阶段不创建或替代它们。

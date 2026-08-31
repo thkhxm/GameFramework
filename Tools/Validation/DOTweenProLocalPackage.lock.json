@@ -1,0 +1,1804 @@
+{
+  "schemaVersion": "1",
+  "packageName": "DOTween Pro",
+  "assetStoreProductId": 32416,
+  "assetStoreUploadId": 939690,
+  "proVersion": "1.0.430",
+  "coreVersion": "1.3.030",
+  "installRoot": "Assets/Plugins/Demigiant",
+  "packageLength": 603344,
+  "packageSha256": "2244448acb4b8cbb2ef97794d1c22d7e4225e1a506fec79c357dafcda6d4882f",
+  "assetStoreUrl": "https://assetstore.unity.com/packages/tools/visual-scripting/dotween-pro-32416",
+  "licenseUrl": "https://dotween.demigiant.com/license.php",
+  "installRootMeta": {
+    "length": 293,
+    "sha256": "2fcef7a2116cfc0233ec625065eed933073586d713e7df672b69197c7c7f9c92"
+  },
+  "installedFiles": [
+    {
+      "path": "DemiLib.meta",
+      "length": 260,
+      "sha256": "5816f90518be12816c5eaa1ae305d9c0b540c821cd4916945a6a7ba56e2cf7fa"
+    },
+    {
+      "path": "DemiLib/Core.meta",
+      "length": 107,
+      "sha256": "ba4fc36b0fdf2c5d6b2fcdb05d4e847c7d58d404947afca4e2642bb2070365f0"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.dll",
+      "length": 15360,
+      "sha256": "8022b38c16f77d83d1deda8a00a61ba62406f2e205091b3c6d315a5aee0f564d"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.dll.mdb",
+      "length": 4484,
+      "sha256": "e4e6e7201f05bc1475bfd912f5c1e03d924fe182f86729ee6e71283bbc4a7045"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.dll.mdb.meta",
+      "length": 284,
+      "sha256": "9de8820b4933130623635dbe58816db1609af9819f81c6c94fee3d9a1e953181"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.dll.meta",
+      "length": 616,
+      "sha256": "d9d4572677451ea4eae04662a9a920a3b08e9bcc0465d7c5bd4361bffb0434cf"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.xml",
+      "length": 11451,
+      "sha256": "3aa17475200581a588369cdad1b328bc4154331e9021c377468c68437da1bb5f"
+    },
+    {
+      "path": "DemiLib/Core/DemiLib.xml.meta",
+      "length": 283,
+      "sha256": "443b2409a5776be57c535b80a1efe80d6c07aaf4193a86e2d5c0c9318db1ae52"
+    },
+    {
+      "path": "DemiLib/Core/Editor.meta",
+      "length": 107,
+      "sha256": "006a9d9ab00a5bb429c02a7734c4856cf379323dee365184e469a1fd82731761"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.dll",
+      "length": 196608,
+      "sha256": "a4acaf5e9f603ae3e3256f2d4c1b7bc97d414523e238194d242df7004e5c34f5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.dll.mdb",
+      "length": 66190,
+      "sha256": "d26c54d77bf116c04798c5f878744f6fcc3ec18b00fc60b8691f90d9d58c5ee8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.dll.mdb.meta",
+      "length": 294,
+      "sha256": "8685d0cd6d54934273e8244af7fa7fbfb0eae185736dd13708696c23ed76ea57"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.dll.meta",
+      "length": 626,
+      "sha256": "27d6cf88626b907efa0d6dcc549c5a111ed625ba1676fff09ebf55539345a8a5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.xml",
+      "length": 154426,
+      "sha256": "49394c9772b5e22109cb55fbcd92f8fe8245b7563de0557da71fe623c00c0029"
+    },
+    {
+      "path": "DemiLib/Core/Editor/DemiEditor.xml.meta",
+      "length": 293,
+      "sha256": "c3d8ea55479a0fe12fc46bf04e7144d82edf10dd1d3442a25592b774b1ee6796"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs.meta",
+      "length": 107,
+      "sha256": "bb74552ad6ca0105acf7a4c30625cd5129e23a9cdc31633f303ac7ce37c6c587"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquare.png",
+      "length": 109,
+      "sha256": "82229aea959142c60c1d153a2e16e6862f26071a702776b192a0e5fe416768a7"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquare.png.meta",
+      "length": 2325,
+      "sha256": "94b66700219192f601102c8be7df93499b2260f1d41801bb833d2556b4b481e7"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha10.png",
+      "length": 109,
+      "sha256": "9c7e5b138b583bbca93b3c2ff13d90058fea7a1c4b1fec4d7363d441607d9bbd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha10.png.meta",
+      "length": 1194,
+      "sha256": "d59834835914b7e2d6708ce28b33744bd2a74721e741f5612d143ac46af415ec"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha15.png",
+      "length": 109,
+      "sha256": "47e1a096e87d83087d5098cf97fe5cc4129c12a849c2d3bf6f4eee458afd4d31"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha15.png.meta",
+      "length": 1194,
+      "sha256": "5ca0d1535a0820f9a87401bacde7a2f13f994ddafdf29b1db510e763068c1107"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha25.png",
+      "length": 109,
+      "sha256": "12cfeefd4f8c3d2304b60ee4aeddcff525cf3fc91ac6eecace7f8cc6e6db21f9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha25.png.meta",
+      "length": 1194,
+      "sha256": "126dfe7034b84150329730eca9dcebc44026f42eea003fafa40be5b7d14b8706"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha50.png",
+      "length": 109,
+      "sha256": "4b698d47e744661f50cb5be49eb91c1ab31fc7bec18575d19399b8b2805a5f40"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha50.png.meta",
+      "length": 1194,
+      "sha256": "7c85182ae2ada261ed44b3b1443d2f69451a7a15bef4cddc8aec5cc98fe428d0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha80.png",
+      "length": 109,
+      "sha256": "63319df4a841e277d31df46bc441f2917192b58ef8048df8f9d730e069362e85"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blackSquareAlpha80.png.meta",
+      "length": 1194,
+      "sha256": "7d1a7e6269d60f99f13234c267a8833e37a3fa3057f47f89ba6db5aa12526bc7"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blueSquare.png",
+      "length": 106,
+      "sha256": "fb164ebf05c0540aa904258f24d9b1b9a573b920c4353701c87b4f592c9810ea"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/blueSquare.png.meta",
+      "length": 1186,
+      "sha256": "2c58df815ef6520dc3482fbfd3e14abc6755d8b23e05f2aa386b710210b6027b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/circle_dashedBorderEmpty.png",
+      "length": 673,
+      "sha256": "72aa1249d864e330a564cc5454d0e893b43de0954e6ee266d42a8ae0a259dde1"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/circle_dashedBorderEmpty.png.meta",
+      "length": 1695,
+      "sha256": "e64fd0c376783cb175e9aafcd59d0ccc384a2a4bc16759dd964b70c7d3c3b686"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/circle.png",
+      "length": 455,
+      "sha256": "6a77febec4fb32ef351a662dfc4f7636615096d6d06de2fc95cde7f49c2b0d8c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/circle.png.meta",
+      "length": 1182,
+      "sha256": "fb2d7645ea233a3dceace70a163349b52bf385067a9c51757cd6055f43192e62"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/greenSquare.png",
+      "length": 106,
+      "sha256": "33184769c2b2c809f3f30261340c5fbe0fcf10ae00b1c8a3e6c2f1d65237e1ce"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/greenSquare.png.meta",
+      "length": 1187,
+      "sha256": "c41be2b0e4f14675e202449c624a9606e1312f815a427da1993a0f50f0442536"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/grid_bright.png",
+      "length": 222,
+      "sha256": "e5e3c4e985c002efe83d571e616edbe7260996db9a0db7c364c87f77860e1191"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/grid_bright.png.meta",
+      "length": 1187,
+      "sha256": "e8066c7486996c2e436278ae9cc5512253e622679859570b545d56af0eafbdf9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/grid_dark.png",
+      "length": 216,
+      "sha256": "f8d76402d413e084ef25283f42cdf3ab6c2accedc09c5abc158b63c0aee4fdd5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/grid_dark.png.meta",
+      "length": 1185,
+      "sha256": "1dca96efc32e93f1505490d298c07e74320e0046941c7fe3a62f70b13bc79cde"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alert.png",
+      "length": 540,
+      "sha256": "1d65946c80e9dd37f8fbf36b1670774b3db905f327657c78d10ff0851186933b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alert.png.meta",
+      "length": 1185,
+      "sha256": "8f62a40e0528589d2e656c9c1cfafd8e06c67191f216d6665df8ea825681c582"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignB.png",
+      "length": 131,
+      "sha256": "e74917f1bff03d17a5128543c7f5febc21798829328b6bf6ad2f7da9c4329a3e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignB.png.meta",
+      "length": 1186,
+      "sha256": "2261cc27078ca8da23fce984f862b93af46a04cde3e324f1c2e3a65f7edecec8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBC.png",
+      "length": 158,
+      "sha256": "0f30081c2f7fd3124e198753aa28a96ab6b0bb7d8d443e3ba21a8b7caf817243"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBC.png.meta",
+      "length": 1187,
+      "sha256": "d069a9bed4114b6ba831e90abd72cca61ae61fd072d93506439d865816721cd6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBL.png",
+      "length": 152,
+      "sha256": "7cc479898122a263d6c157e2e26d1312999cf8f9743910654508053520d180f4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBL.png.meta",
+      "length": 1187,
+      "sha256": "fd0b78a6918018d50c133197e2bcb5f697d79de0892d87d0747422d42198e03f"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBR.png",
+      "length": 150,
+      "sha256": "40da24c99ce457302c4b035ceaa03ae9a4cf1317e083dcec18ba16e99414acf2"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignBR.png.meta",
+      "length": 1187,
+      "sha256": "57df4e070d62808c70cece1b1cb9cec454901000737d8c482f91ad1ff986a59c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCC.png",
+      "length": 152,
+      "sha256": "4571e83a8d8f75826ac95463e6e9a2869d4f8a60816a35e7af4253ce4ed4f75d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCC.png.meta",
+      "length": 1187,
+      "sha256": "5a0960b8ae1dfc9ae519a089f39a0d9397bb90cb967c83d31c2d743c5e490e1c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCL.png",
+      "length": 158,
+      "sha256": "dbb14570e88f95f42d492013d0b269db1465eb1fbd717695b980abff20739bcb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCL.png.meta",
+      "length": 1187,
+      "sha256": "3b763bef717210861666c9f16f44d2adfdcc0ebd93f3556cace7a85b564a25f0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCR.png",
+      "length": 153,
+      "sha256": "386b0b2af5bb56fc95032ffe225b5bc7d71cecc0761e9879f42518d6e0101c95"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignCR.png.meta",
+      "length": 1187,
+      "sha256": "e70ff460fe48be3795bd6953bc85ee12adf17352ea0ea08d6e8627bcbd4f709b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignHC.png",
+      "length": 147,
+      "sha256": "0e6d40aee6701e3ff2a1b44dbb9107f62291ccc38c0551411733ce8ae0b12a22"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignHC.png.meta",
+      "length": 1187,
+      "sha256": "08e96f8fca2fe2f7205a5ba01ce139eeb26d6b7e7f528fd91092a37e73dd9da6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignL.png",
+      "length": 136,
+      "sha256": "3c29fc206cf0b75d1070bc3a52b40b3ec9b0be5dc1ea0f859e3481372de37439"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignL.png.meta",
+      "length": 1186,
+      "sha256": "12bc95e70dcdbd85d1ff3741625fcb833d7316b57dbbeccd8927ade4d85093f6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignR.png",
+      "length": 145,
+      "sha256": "ca23cd973bef79d646c9bdc8340ea4f8e5969292ceb40f8e41814c01ae3f4f1c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignR.png.meta",
+      "length": 1186,
+      "sha256": "e3291de6a1b34693ef69f7c8f9caf06d4172303616566dae1b6ff050ecf02c12"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignT.png",
+      "length": 129,
+      "sha256": "c1aedd1a6b7ec218f706a6b2dc380953313a7ceba174deeeede6e0acab404c41"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignT.png.meta",
+      "length": 1186,
+      "sha256": "520a882b2cfe202b5130206eb53537631ae099e5e4aa6e27da952a634af413bf"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTC.png",
+      "length": 164,
+      "sha256": "dd55e48dbe79f0ff7fa6198018674547c54736c9f221d63af2a350a488250b0a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTC.png.meta",
+      "length": 1187,
+      "sha256": "fe5b0c0ca292ff7ccc119326a434dd85e1b6839baf69315f9edc93c5f5b471bd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTL.png",
+      "length": 153,
+      "sha256": "090e6517b1bee00364eee4b726f52540b5674befea11be853ca0a0dcf70b38bf"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTL.png.meta",
+      "length": 1187,
+      "sha256": "204c3d7f1a4c4f3dc0bffb2669a6de777d76e176a577171c61634038372b6caa"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTR.png",
+      "length": 155,
+      "sha256": "187c6e04d29354ad3662de612e6408b08e8c1f7e848fa33505bbc1de1a8494bc"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignTR.png.meta",
+      "length": 1187,
+      "sha256": "5b1ac42aa1d83b66b3f6b9f8e12e10bf22a93f61e7f3cdcb2b0d9afc756342f4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignVC.png",
+      "length": 135,
+      "sha256": "c646d2ec2a134fd1e0624cc82cb202640ba6ad5ca31b0454295137555231c84f"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_alignVC.png.meta",
+      "length": 1187,
+      "sha256": "36d9a5f96990a466f312622057d03ad53ce50467ee57e2a9e10c81c70c612e53"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_audio_border.png",
+      "length": 452,
+      "sha256": "fd0bc56c13daf7fab68bc4b7f901a9d950ea3f975955c488e1c5130f331dce77"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_audio_border.png.meta",
+      "length": 2335,
+      "sha256": "eec17737f30adbb987cf44f7002043e0b3f8bab43291c010d5342c58751360f6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_audio.png",
+      "length": 322,
+      "sha256": "8a3bace3b01a349af7abdb850022a0cfd63a91a74c0e1c493dd20cd07fdd3aa8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_audio.png.meta",
+      "length": 2328,
+      "sha256": "9aa251c7f168911d38012c961eaace73ce77e8e6f97772ed58d78dad40828b8b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_camera_border.png",
+      "length": 347,
+      "sha256": "e1e1598ae1f18608178e755cd99267d93ce971ef45afa2d8ab5f2d29f60845f8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_camera_border.png.meta",
+      "length": 1193,
+      "sha256": "2ad1403bba874267ae1158ffa37ae16bbe420fcf86717713f3089e416e296a1e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_camera.png",
+      "length": 206,
+      "sha256": "f5e9a7e7aaec300b185ddaf1747ec57ba5700b736bb3b13a974e5d8ed4d71c1c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_camera.png.meta",
+      "length": 1186,
+      "sha256": "17002d3dac42bfd6e65da070367614c86ad8ab61c9af5d4197d22e3016db1700"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_cog_border.png",
+      "length": 376,
+      "sha256": "e9d68bb9327ee0d308e0db970112c2c532f3561263147ceaf549c42e3f624809"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_cog_border.png.meta",
+      "length": 1190,
+      "sha256": "ce26edb9d69e108d189798dda126b33128af9bbeecb747547f3d6cadcee410cd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_cog.png",
+      "length": 197,
+      "sha256": "f7f696c43215f9583d135586be244beed14dccdb340642eac511dbaed418d6ee"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_cog.png.meta",
+      "length": 1183,
+      "sha256": "553cc1b3f7892386c792944047d38aeac1b13c0d9ab6f965ad244cfdb72cf806"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_comment_border.png",
+      "length": 426,
+      "sha256": "8f1b6a2f144728a1ccb53b4f6d20e5a759a9b9f06fc924f19cb6e2edee8197c9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_comment_border.png.meta",
+      "length": 1194,
+      "sha256": "4594cc7b10752888b3c7b88eeb08d071224e791cba66961f971b4969e8cf25c3"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_comment.png",
+      "length": 176,
+      "sha256": "3904c903887cd7ebda0f45d865ed54ca66673a9db643f080305bb252898c85b4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_comment.png.meta",
+      "length": 1187,
+      "sha256": "8a36e65065188bedf6e229afcec47ecc3e2907622b0c56030670caa557059291"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_delete.png",
+      "length": 145,
+      "sha256": "2ab0ae782bc82e1050e79aa7d9294878fcd26815bdd4a02238abdd004e4db656"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_delete.png.meta",
+      "length": 1186,
+      "sha256": "b5edb67ceba9c3c4a89b1bc2696eed0bbec01ce2081890cd089d8ab77e16d1e4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiant.png",
+      "length": 605,
+      "sha256": "3e95e2f25c45fe7934d4a5a4ad3d4e5e78cf57deff916de9416d73db1fd45b18"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiant.png.meta",
+      "length": 1189,
+      "sha256": "2b1b0422b93ca6012962a1e9943133218370b65448fd7b815d1af21c29b36933"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiantLogo_color.png",
+      "length": 739,
+      "sha256": "d05865d217923e7b6509d0f4f5eb0b172c505767eed2870a92e97d93f4312a91"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiantLogo_color.png.meta",
+      "length": 2342,
+      "sha256": "cb0ba5bf1e292f4ee095ef2fa6d0a41670af401bcf783846bd5a3a6b7329bebd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiantLogo.png",
+      "length": 633,
+      "sha256": "e271ddbf728d69198e1deb5d0d37307e00c3b2cd05171b2f51b622c377de4f43"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_demigiantLogo.png.meta",
+      "length": 2336,
+      "sha256": "7dc899648c2e516f222d039cbecaf75136d6f844e6c50b5c6adb0d56180c1d05"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_distributeHAlignT.png",
+      "length": 174,
+      "sha256": "1a1e9cb39aad5f781309a8e836d0c9e4ae018c547cf25a6848fb46965d995a18"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_distributeHAlignT.png.meta",
+      "length": 1197,
+      "sha256": "3a72a8b1e74b66f6c5e494fcf6acf004ec027bc2485db0a54b62a71652edb10f"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_distributeVAlignL.png",
+      "length": 197,
+      "sha256": "b9b277674cf28c445410dd9ac12872238852c07c9829de80bab81fd4b6a4fc4b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_distributeVAlignL.png.meta",
+      "length": 1197,
+      "sha256": "46254f14c00d947386da37e41cf5709ce6e98d661cee758e91ed27aaa6de9eb4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_doing.png",
+      "length": 838,
+      "sha256": "d1d29871cffdba839ae1382addb3c8c373a19ae19377fa58e98ccf87028ef557"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_doing.png.meta",
+      "length": 1680,
+      "sha256": "3d2c5edc39a38930e8e4f0d4256837bfc4fe14dbc12b4acbc68a5680c37783c4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_end.png",
+      "length": 475,
+      "sha256": "48e2671f0fc0f8afd785c3ae652f8801b72586cc958577bf2ebb7f7f5a79c52b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_end.png.meta",
+      "length": 1183,
+      "sha256": "79847194187a29f3062b74b00dbbcf28d4b3a057693f04af027845647bfcb3c4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_flipV.png",
+      "length": 167,
+      "sha256": "7c48abf658aa57fa5d3c969b85ce35aaa86b2105ea0dbe1f28954213e21eccc4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_flipV.png.meta",
+      "length": 1185,
+      "sha256": "733217f1907ea40a6602dd3ced3f06baef590e76f1dd953b3e531f477c271efd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_foldout_closed.png",
+      "length": 158,
+      "sha256": "cc5a568a7dbd6021ec1da56f8718d91684014546a34465422b43f3ceb08b5761"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_foldout_closed.png.meta",
+      "length": 2331,
+      "sha256": "c3e7d40d9745d86ab74c1290fd00a6c41f0b7ee28df9912bb9da6e208ef28296"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_foldout_open.png",
+      "length": 170,
+      "sha256": "dd8ced02919deffb572a8ce22fe53cbbeec85b4e34f894af27f517637e0fa3db"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_foldout_open.png.meta",
+      "length": 2329,
+      "sha256": "fb4f6c9266ab95431b40722787d444c821cc820546d3f7db8a300ce763ed396e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_heart_border.png",
+      "length": 307,
+      "sha256": "cd7b4efac9b29943646fbd15ab4b514d61dd8acd7fff78af56e595221b10f3cc"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_heart_border.png.meta",
+      "length": 1192,
+      "sha256": "e1f7e6d27f1c64b81150ebc42beb82acdc853bd999f398c8a3afe69382805997"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_heart.png",
+      "length": 210,
+      "sha256": "f11a1b9ece98c4d995fe8b6ff540be408db172f522054c7619d92e997e4654f4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_heart.png.meta",
+      "length": 1185,
+      "sha256": "2bbe83d376792e195998e71f3b81d9acbccb8c7c19ffb1c580a9a23e4dc0d6a8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_light_border.png",
+      "length": 292,
+      "sha256": "70a3999791f55e72d7c7488182d326f096b4174c442990466f6e2794206a9437"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_light_border.png.meta",
+      "length": 1192,
+      "sha256": "d23088159d6aa9f805f6eda9d9d6757c6ab93646a9bcce49417b46ec6883987b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_light.png",
+      "length": 190,
+      "sha256": "cc856b6273bd4bdc0d23d36fd87e411b07d7569271632da0885db905ba008c01"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_light.png.meta",
+      "length": 1185,
+      "sha256": "4fba1f7e5c44ebd7f40d135cefc47a40ec016f7687a460f8fc78e85c390b0216"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_lock_open.png",
+      "length": 293,
+      "sha256": "357acf2a63c50705bf8f737e7f82babd36f1ae2eb798acf4121fada92510b1de"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_lock_open.png.meta",
+      "length": 1189,
+      "sha256": "56db05ec2dcc7e09c20d47f7ff087b50360f537f59eb56fddbc3b1a8157629a2"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_lock.png",
+      "length": 300,
+      "sha256": "2358eeb2618601ea3ff625fd75dcb9f56e389f6ca30ffacf6d3e910f9fcb4b81"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_lock.png.meta",
+      "length": 1184,
+      "sha256": "12543d65e5849cb68acf4c6ce34f77226bc400c89f21c9a5c3035b9381006d0d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_nodeArrow.png",
+      "length": 168,
+      "sha256": "ce1907e8d81146b03b4410a5e0fce17017565f2142d86d6d7a96b83ff26c3388"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_nodeArrow.png.meta",
+      "length": 1189,
+      "sha256": "8bdee3c04983f76dd48d2430a17839f3731e47765199b4614f33fcd0f696309a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ok.png",
+      "length": 715,
+      "sha256": "35f9f96211cb3f49bc6bf4e27025948896c77a14e05a62764ecd5d779ff22d22"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ok.png.meta",
+      "length": 1182,
+      "sha256": "2ada8f61a1334d18598f04a9b7d4f48697ddc677903a26b4b9805bdd7db99843"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_optionsDropdown.png",
+      "length": 135,
+      "sha256": "1cb838033fc8b48cff6068bd8ef54fdf79477fb6113bda97fac34ac7a112d47b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_optionsDropdown.png.meta",
+      "length": 1195,
+      "sha256": "7f7a67e0e46176c06273c128a2b9ab2da7599711ada9a0203a1510b88542c470"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_play_border.png",
+      "length": 386,
+      "sha256": "797276ab04615ad038a4198052d5458559a88f0f653c7aa6d6ecd1ed8213d8d1"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_play_border.png.meta",
+      "length": 1191,
+      "sha256": "a6d084f10ec35d33b3f869a4e2c1c26c364ee92121dfb4108149145763449e44"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_play.png",
+      "length": 256,
+      "sha256": "8f26c81c560b65c04d3f77ac2900d89cd4f81d5a9be975bb6d10446c0520cbcb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_play.png.meta",
+      "length": 1184,
+      "sha256": "54a71b319432e05e3948639e0ff58e71c2fa60a918e870a8e1e29059a03a7507"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_skull_border.png",
+      "length": 332,
+      "sha256": "c85c2061099cdd9738f306ee70d7064f7c35e627b0b2fdbb966c7b810bd1eb29"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_skull_border.png.meta",
+      "length": 1192,
+      "sha256": "3a0ac2f8afaff7c40f92754178d32cfc8bc50d3b4a8d2fb63453312c55ddb776"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_skull.png",
+      "length": 227,
+      "sha256": "ce36531c10c892c4faebfae65ea5e3f5e4fb90d0f562fd646b2943ced02763ec"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_skull.png.meta",
+      "length": 1185,
+      "sha256": "f383fe29a2bcf9e9f63e45759a47cc76503d3775b41dd02ded228416699024e0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_star_border.png",
+      "length": 323,
+      "sha256": "61dc10b4a0e6e3e3fa78477c0920bf96a73a6b6e997a8a365e3279fb33888b59"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_star_border.png.meta",
+      "length": 1191,
+      "sha256": "aadd93f30dcddc79aceab7b119de29ac2c4895d3e428a614a6eff96e9293b2d0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_star.png",
+      "length": 203,
+      "sha256": "9e4a0e6c557d9d09f6962e5806bd3efb77f46abdef45dd9f4aab38c669ae8926"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_star.png.meta",
+      "length": 1184,
+      "sha256": "1f717301afe8d7133646a17a911b1d04ebb8f2b4866ef74b927dc795f8691b1e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_todo.png",
+      "length": 674,
+      "sha256": "c009ab0a6ffa8991d844edbbf7ca35009f0598833e53a1221a15a61d778767ea"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_todo.png.meta",
+      "length": 1679,
+      "sha256": "cba9bfb95012cef3a79abaa3316ad2078a4b890954012c70ec48904076bafc80"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ui_border.png",
+      "length": 259,
+      "sha256": "682e5714ac5234b32a0baa1429fede676567cba893b635e96e68fb82050e83de"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ui_border.png.meta",
+      "length": 1189,
+      "sha256": "f914ac763850081f3493460bf56e482c838230d69533c1a815911cd50b198ecb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ui.png",
+      "length": 223,
+      "sha256": "a6781c923b9806b4b5877372970004e7d88095b31fa60dd860829ce5ebbb3573"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_ui.png.meta",
+      "length": 1182,
+      "sha256": "4b230ac339cc8901f5b93a62e560fc888d412ea82e5cac8a61067213638d0a42"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_visibility_off.png",
+      "length": 367,
+      "sha256": "581fe3dbe0fdf7d9f6433c6897158e5666fcb34624d9ec75f63258b2b1286edf"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_visibility_off.png.meta",
+      "length": 1194,
+      "sha256": "36b495f644b4c583443f1304018b4a77b683b77a1bfbbb0df7a5acf31eb9df16"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_visibility.png",
+      "length": 298,
+      "sha256": "c71fa70876ea1e60b91f1550475e02d63d5a1a61cf3f0d4db0653889b4d61822"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/ico_visibility.png.meta",
+      "length": 1190,
+      "sha256": "dec2daaa5d4861cc14ea1b1029336b249b3869ce21922388b52c66dd80d6c6c2"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/orangeSquare.png",
+      "length": 104,
+      "sha256": "fda30c19f005f633f425a81d412701f7c5b226bc9b9fe1f6fbcbe1eaa95a23d6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/orangeSquare.png.meta",
+      "length": 1183,
+      "sha256": "16e463c78a360954f0d085eea3ac93d56aefa2913fa75c2d813ebacff038d562"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project.meta",
+      "length": 107,
+      "sha256": "3c9574849c922a1024814e2a501cd75a4ed0e9d24c5cf5badb0b1e51ea7b12f3"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_atlas.png",
+      "length": 218,
+      "sha256": "9603e21524c1d5e8e2591c038bf715845221fa819dc83ed2e8a3e38c65426846"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_atlas.png.meta",
+      "length": 1193,
+      "sha256": "7dc0f0f5702bef5b34648eb0474157aa7204ad4a2727a25f325feacd630e78e8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_audio.png",
+      "length": 338,
+      "sha256": "f411e19f792779568f2605dc57395c261240d434d5d58f6e9211f918f409c5aa"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_audio.png.meta",
+      "length": 1193,
+      "sha256": "2dfe9006077573ca003a2c10ce9ee247580070ea7187d9a1c9b2f504b2e78775"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_bundle.png",
+      "length": 522,
+      "sha256": "0e0c6ba7f825d8f049865fb601599de308f7ff5c4488af87a4703c5776e427a9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_bundle.png.meta",
+      "length": 1194,
+      "sha256": "38ebd95d155ffb1ca570e302f0d30cb6b3af276d44dfa1c07c88e446052dc2dc"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_cog.png",
+      "length": 406,
+      "sha256": "d5f6e1496e210a709776ee6f78be08d10e65b5240f84ea31faf2dae3fe9e20a4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_cog.png.meta",
+      "length": 1191,
+      "sha256": "5fbc2df222e5cd0a4620450badbdadb5e24be5fe6245603299a0e79188e922fa"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_cross.png",
+      "length": 210,
+      "sha256": "74cb99d30e94bb3998c02fe298778c5ce2b30989c2fb5fc26e83d30b439a0dba"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_cross.png.meta",
+      "length": 1193,
+      "sha256": "a0f2b1fad03e4b02475e306c8d52a8edb60161ca7aef901db318d455a487e36b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_demigiant.png",
+      "length": 388,
+      "sha256": "d709a82ce35d2d357cc8ce1ce154af0cd606898d724e266ee0d8899b16f71e14"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_demigiant.png.meta",
+      "length": 1197,
+      "sha256": "f2e059cb6ab107b876bc202c81dca57713380e167c2e945ff8bb33e88aaa60c5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_folder.png",
+      "length": 150,
+      "sha256": "6e75690c113d2c16935a99bf1811aebc62c0f610c2e666aef337c9317d89cbf3"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_folder.png.meta",
+      "length": 1194,
+      "sha256": "c6e22b66d8dd277b23350c56b4c7336795107fca38a393e21dc035d0a121fbb8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_fonts.png",
+      "length": 465,
+      "sha256": "816677ed92e204fc3c3a4cfc82f1f037b3323f217c910a509064e7e0853ea1b5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_fonts.png.meta",
+      "length": 1193,
+      "sha256": "99676b0a944bad554c62bf1655f9ef951ed311677c35711431799f2bac9e5c67"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_heart.png",
+      "length": 334,
+      "sha256": "474b71306f9ce309bf1cbe4ad23a1facb8ff88c9bc9ab6b384e62754c6cb448e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_heart.png.meta",
+      "length": 1193,
+      "sha256": "928753e25fd886beb6718fbd24b8d4fe962da6e9781baf00336b63d836527d27"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_materials.png",
+      "length": 355,
+      "sha256": "4d7453ade86d067d28aa2cbf5680b7cc08657cc11067eaa5e62a53240a95acff"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_materials.png.meta",
+      "length": 1197,
+      "sha256": "8664353d69844ef5a21d0eb80fbd2411d010596195154c0a83b48a2642945b2d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_models.png",
+      "length": 380,
+      "sha256": "885290315143f747c50841c4eacb2b656efc43abc802826fb91c91b54c1cda70"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_models.png.meta",
+      "length": 1194,
+      "sha256": "d2aeb121fb837d9ea1adb5217afbda5687a27f04f41378b6a5b8d3ef763f14bb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_particles.png",
+      "length": 493,
+      "sha256": "73780e174226dcacbb2365804eaf171f5239f750c5014c1dfac13a2b1efe1cb5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_particles.png.meta",
+      "length": 1197,
+      "sha256": "f0f913d158360c254d68f4f181732a7c232179c178d311e23eb5d829dc056b08"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_play.png",
+      "length": 217,
+      "sha256": "78fbfacf889b5d0a9846dc06b44ac55af34cee5e9811b50182c7f5ca878a22d6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_play.png.meta",
+      "length": 1192,
+      "sha256": "98a75edcb5933307a00dc1c8caec07d7d34774440a0877ad8b0e21e0feb5a133"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_prefab.png",
+      "length": 343,
+      "sha256": "9bd8e2a393424a4ad0c13de8e3ed8473562c1b823ff23adc1900f36e2f91e7e6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_prefab.png.meta",
+      "length": 1194,
+      "sha256": "0c88131f3a0adb4ec4c8a5e29c28289ce5f5f92fba0e426dc424552e9ab5d3bd"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_scripts.png",
+      "length": 208,
+      "sha256": "3787b6b3d8661105e59b7ad7f3bcd77d7fc5df1ffbe386bdcd4d9c5f2baf256b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_scripts.png.meta",
+      "length": 1195,
+      "sha256": "aa5efe64088247d07c2f719ec6022a00277410d85c736bbeaf40d16689ad45b2"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_shaders.png",
+      "length": 379,
+      "sha256": "ae4eb5b7b5d8ecd04e8884950e80ad1b52dd00b23df8c6da9ea6364efe4352a6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_shaders.png.meta",
+      "length": 1195,
+      "sha256": "78ff571ab07044abfe14a3946b8f37d870be3e7bf40aa1ec4f4670a0c35dd04c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_skull.png",
+      "length": 368,
+      "sha256": "a0923c111663d0b4b4f4eadee045dc37c67871b24555079b9329ef16ad99b3ea"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_skull.png.meta",
+      "length": 1193,
+      "sha256": "e8d6ef45af66407e0cb80ac9d45454e7fed2fc47f061b637b416b5f75bfd99f0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_star.png",
+      "length": 289,
+      "sha256": "944651031ce652dfe52cbf69bcb604ae8279f35867a7ce179023337d58aacdd0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_star.png.meta",
+      "length": 1192,
+      "sha256": "4ef6e549d830b6a99acb669c5c6ed5cf6a3a81882125e3cba19782c41b60362a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_terrains.png",
+      "length": 309,
+      "sha256": "c87a9c03f1875e5de6f004aa2f1208adc49e1d9d1403a17bf466205160844d9d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_terrains.png.meta",
+      "length": 1196,
+      "sha256": "7395962f75cb973882b076211da97becd1f5b1707eab5dbb307433d181bde4b8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_textures.png",
+      "length": 278,
+      "sha256": "41d57d57afe53c69fc87e41cb3b7ee01a9b4093b2892b1dcc411f48d80f74e15"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/project/ico_textures.png.meta",
+      "length": 1196,
+      "sha256": "d676c5b661ed9f3881745691fc9eb06d5959d35243a982e2641262ddef62f4cc"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/purpleSquare.png",
+      "length": 106,
+      "sha256": "71a637ea0d09c139867c44b4febb11c3fe55f1f28534991d40e7ef11db238b6a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/purpleSquare.png.meta",
+      "length": 1188,
+      "sha256": "30d6aad11b813e8d582718efd70ef6e7174734bff21b88af922e04b0f401eaaa"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/redSquare.png",
+      "length": 106,
+      "sha256": "c65b64bd6476059b111cf5eaa28878c66389c3d4a0968b0a49639829d87d0ce9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/redSquare.png.meta",
+      "length": 1185,
+      "sha256": "f7c241bbe4f00ac36a410a06c85e66ffc70b96040fe55bac07f929edc94b37d6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorder.png",
+      "length": 122,
+      "sha256": "8d1f237e81c8d89a27b2ec984fba3f7593a10d1b5072761994d4b54a533336b7"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorder.png.meta",
+      "length": 1188,
+      "sha256": "b697a5022340e2dd690e51dec562a80eb51e9ad4cbe52b34cc39708f45235b4d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderAlpha15.png",
+      "length": 116,
+      "sha256": "e0421b14f621812c6178f1a1ebcb926b80e143d267e009e80ab246b4337c9000"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderAlpha15.png.meta",
+      "length": 1195,
+      "sha256": "04aac036ef571fe1598387b520109c3252022c458541a10f0a380cd9283653ff"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved_darkBorders.png",
+      "length": 216,
+      "sha256": "da33e1e50abaccfb39ea204f52578146ed85d6148f7210618c2b5b07a463ba8a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved_darkBorders.png.meta",
+      "length": 1201,
+      "sha256": "e9a9b88587a0f9ac79e14da5cab8d8ec001e0788cc9073a1151596f538596aab"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved_darkBordersAlpha.png",
+      "length": 200,
+      "sha256": "e662ff249d4396f0968f95d08a9bcc548adfc309071978f2c0d6d31b74624f2e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved_darkBordersAlpha.png.meta",
+      "length": 1211,
+      "sha256": "69ea8f9288cb6829b84d14da0238077812bdffd69acb399979f2b8d6fb819c32"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved.png",
+      "length": 196,
+      "sha256": "a99bb8221c02be789b71745705be83b36ddf7166b536fffa9bcaad3213624f83"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved.png.meta",
+      "length": 2331,
+      "sha256": "df7996c03c1f98ac5c629befdcf451c56ce9eb75dd802f38f1c9f9f75ca6bd78"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved02_darkBorders.png",
+      "length": 336,
+      "sha256": "468b7a609b7d85b76c92fe2b2ebd86ef383eef166b57b5b5410d5ba52dccd0a5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved02_darkBorders.png.meta",
+      "length": 1208,
+      "sha256": "841f1bd468313a8537606ff025196254135dc39cf02e2f5ffbe1352d88bc0f40"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved02.png",
+      "length": 281,
+      "sha256": "d053aadaebd40a93570cf31be9551b1cc9785009925531ab564a6702a36dda9a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurved02.png.meta",
+      "length": 1196,
+      "sha256": "78b838368556d29c185c458f23010526f04a65ff95027558995ce8446ebe71ca"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedAlpha.png",
+      "length": 197,
+      "sha256": "c03d325cd46056af4c46209c6259629811355865798c4fa4dd0090d0e5bf9b34"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedAlpha.png.meta",
+      "length": 1199,
+      "sha256": "1dbbd928e53987c6ebf58ce0fb2982ca89c1b0c4ae29168e4ccd8dc3ce75e99e"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmpty.png",
+      "length": 180,
+      "sha256": "54bebd71cd13829f8975465bf993fa8d375c1ca1d2d4e97ba2248750b6d14f70"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmpty.png.meta",
+      "length": 2336,
+      "sha256": "44678dbeed98dedda3cba34a727206105ac82a8f026fc0e4e45f038de7c5a916"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmpty02.png",
+      "length": 217,
+      "sha256": "13433aa5f15552699d5282e7993a1df16152f38c825a682cb0c2199763928148"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmpty02.png.meta",
+      "length": 1201,
+      "sha256": "bea99c39f0a610811411686e9b12941cc200f47d0c6518351ebdff86ebdde78c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmptyThick.png",
+      "length": 233,
+      "sha256": "28b7b1bb09d83e8a312a6fa9ec990a6d4bb4c4f8c807f8af3a78f4d541ed157b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderCurvedEmptyThick.png.meta",
+      "length": 2341,
+      "sha256": "2283981f5b341fddbb41d66de97d83d883af1972c9da7b48bc64706b0630a4bb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty.png",
+      "length": 114,
+      "sha256": "cd2e7f26848da11adfbbdd20b7912f072501ea3b1bbffd3bbc4163fb904353ef"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty.png.meta",
+      "length": 1193,
+      "sha256": "4235d7e5890c59780f22ac77367bc4aaa410e9b27bb10ef83d4a8ba04ff8a25a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty01.png",
+      "length": 114,
+      "sha256": "cd2e7f26848da11adfbbdd20b7912f072501ea3b1bbffd3bbc4163fb904353ef"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty01.png.meta",
+      "length": 2332,
+      "sha256": "1b2af2eab5e41fbf108edd38ca02b7f2aba60d1a565c8ddd1368e6c58d1dd90d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty02.png",
+      "length": 121,
+      "sha256": "5b1c5ca4fb93c56ac94f5c9598791be3fe181241fdf3a384f51191b4404ea38a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty02.png.meta",
+      "length": 2332,
+      "sha256": "a7ab3fea0089c7fa3e4b79158333614d68567aa02e29df8608d99a9d2033dee8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty03.png",
+      "length": 122,
+      "sha256": "32f252d4c9adf3f9f676faccaed4e167d19e315ce0ba0780b8edcac8d0913274"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderEmpty03.png.meta",
+      "length": 2332,
+      "sha256": "f12a14c2225e37af24ab774e6c3d7329e752ee767731a275af5e9b12b49918e9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderThickEmpty.png",
+      "length": 121,
+      "sha256": "5b1c5ca4fb93c56ac94f5c9598791be3fe181241fdf3a384f51191b4404ea38a"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderThickEmpty.png.meta",
+      "length": 1198,
+      "sha256": "258812a897d95596727126654bab2586829423a21fff736f6b31455fa24086a6"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderThickerEmpty.png",
+      "length": 122,
+      "sha256": "32f252d4c9adf3f9f676faccaed4e167d19e315ce0ba0780b8edcac8d0913274"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareBorderThickerEmpty.png.meta",
+      "length": 1200,
+      "sha256": "d446bb494e7e152b8ebab4b28ef540a470b297a69c46c42aed4a3e5c5d903336"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareCorners03.png",
+      "length": 133,
+      "sha256": "1ae4ffbaa8bfb4d940da2974603a65d63875d6fba801a41762a9d76d5085cf36"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareCorners03.png.meta",
+      "length": 1191,
+      "sha256": "384232ee6744b92754bff3906579b50334ecd21faf68d4f8fb977e41c9c19a65"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareCornersEmpty02.png",
+      "length": 131,
+      "sha256": "cd50cccd64d3ebc2ed17f2e82a74a4cc33acfff39eb5d28910eed845d28dbac4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/squareCornersEmpty02.png.meta",
+      "length": 1196,
+      "sha256": "43c2bc8029da128de1c0b5e37067df11a43487e0f20855c5ab96e1e72f8c9be4"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_empty.png",
+      "length": 236,
+      "sha256": "551dafb07efe9afcb3b83d870f83be528b68c5932cc322962f2fc3c6e3485c31"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_empty.png.meta",
+      "length": 1190,
+      "sha256": "9df297f8036262d2a7cf088088e6550e797f62ec5f182f94cc46641c455899df"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_slanted_alpha.png",
+      "length": 266,
+      "sha256": "f2ba4a628145576c525e18bfea77d894ea8501530cc642d691afeec8737ba213"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_slanted_alpha.png.meta",
+      "length": 1198,
+      "sha256": "8ae24d28c185cefe27be656edea3b2a52099ee82e8a048e869bd380c17377233"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_slanted.png",
+      "length": 285,
+      "sha256": "522c51e075b989fb868f85fb91552b7dbb5a8992a2c5dcf1a7d332919c23b7ed"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileBars_slanted.png.meta",
+      "length": 1192,
+      "sha256": "5373ac7c199e6189569cf9245e026b0363092604e7e4352fccaae48ae39b3fa8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileCheckerboard.png",
+      "length": 397,
+      "sha256": "7d6de50091b8c85425d8d4ddd050b885857054178da9d40428cb7b7cce1d2af5"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/tileCheckerboard.png.meta",
+      "length": 2264,
+      "sha256": "44f1fa7235f0f301436e52c577adf90d4298f81cab2fbe74353d789585311b9f"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/transparentSquare.png",
+      "length": 97,
+      "sha256": "97201ff531804d3c13db6510f4df6d8062e0651b756d45edd8cddf3e799ece67"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/transparentSquare.png.meta",
+      "length": 2330,
+      "sha256": "cba58d764c6e2d87450c01d94764bd7ee0fecb84d5a76e549376bb65a1a75056"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot_darkBorder.png",
+      "length": 219,
+      "sha256": "8b84b741502e5d5d6e0a2d0a9ee990dd59be8b60ca39cf31d77c1b48c4b8f6f9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot_darkBorder.png.meta",
+      "length": 1195,
+      "sha256": "efd6db9522035e34ec87a8c94e6c0b1ee02c7475c5dec8d8b922a57fd6cf310b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot_whiteBorderAlpha.png",
+      "length": 176,
+      "sha256": "8ffff2d2591976d926691bc37923e124d17c5958b9e8ad7f971a0b274fc7a762"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot_whiteBorderAlpha.png.meta",
+      "length": 1201,
+      "sha256": "c451197606ee61bebda4426b5670a1e35f8f8270d56375c2d35736a84c320b8c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot.png",
+      "length": 148,
+      "sha256": "8206d2ef3a85bc7435ff7cb72855d3cc158667a3f5484dc1c67fad9435786314"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteDot.png.meta",
+      "length": 1184,
+      "sha256": "553a3f33f92c79e7629c03629d1b272768fbe308e85b2d26b6d91e5f1a510fc0"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquare_fadeOut_bt.png",
+      "length": 131,
+      "sha256": "b0271104bbc121ab397694cefcae3da8a87f88198a132d6877b4e702e9cd4c95"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquare_fadeOut_bt.png.meta",
+      "length": 1198,
+      "sha256": "e0ac6dc79bf5111ac30a580eff03a836afe71c8ce78722210e9aa6022a1829fc"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquare.png",
+      "length": 103,
+      "sha256": "ab25b1d3b0e34207733dcf2f99534e7e85480037a4ce6baec05242842c2f2163"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquare.png.meta",
+      "length": 2324,
+      "sha256": "b1ba3562e6525b34c97986a2bb63672f1266702ffc6ad1eea185b475fc53c17f"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha10.png",
+      "length": 107,
+      "sha256": "05fb9a947e59fbe9565abfe12ed874ff9274bee2abb3c163d7d7aba2949f00b3"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha10.png.meta",
+      "length": 2331,
+      "sha256": "6d8e1700e0da56813d624274c218e2a01fda54a46085c09413235336e9fe7195"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha15.png",
+      "length": 109,
+      "sha256": "184973062a12a76c247aad19321c112a2320c4616c271f80b2730f3ee00b5ab9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha15.png.meta",
+      "length": 1194,
+      "sha256": "e2e70c652a96b91d13fa1dbb57bbdecfa1d0cb8ae4e859b301f05aea7a5645bb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha25.png",
+      "length": 107,
+      "sha256": "09fb6b58d655ff2588df4bdd0c3d1bdb4f68d9a1da8f7352cbaeab3e98df2361"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha25.png.meta",
+      "length": 2331,
+      "sha256": "46372a28f6ae8127f4496a16fc13f40498677644d3f740814e5cd17c2fd67728"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha50.png",
+      "length": 107,
+      "sha256": "9d5de101381971149f32f0e40a337a7cb5cb76ade828db5bca5763fc37535a4d"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha50.png.meta",
+      "length": 1194,
+      "sha256": "1cd9dbfa9253204a09541099d2239d7b91897eb781b3e2185502c9ea641bb08b"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha80.png",
+      "length": 110,
+      "sha256": "c0b525db5d9c3b5164181ef8a7ad7a072e3e955cfd54eb809056e1d13597b6cb"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareAlpha80.png.meta",
+      "length": 1194,
+      "sha256": "f0039358e029d63266255b7397f81178f1114a5870f617e87e8481fd9dbd1fe8"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareCurved.png",
+      "length": 144,
+      "sha256": "7ae2a058dd0d0ca75f1510a5b17f5c3dfff4e74c324537518d966764415f4be9"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareCurved.png.meta",
+      "length": 1688,
+      "sha256": "6ae38c208662b71f9e2d945b1fa0f54fd1fa63e517b58c5d631e9070e1513c50"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareCurved02.png",
+      "length": 190,
+      "sha256": "ae55b21efd9ac0d7401854bfcdac0509c7a36a5666b3eab5657c0030edbf2217"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/whiteSquareCurved02.png.meta",
+      "length": 1690,
+      "sha256": "6a4ea2cc366bc7be69265999c0bdffd920cd5763c5da8f070c1f9d7d8062c21c"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/yellowSquare.png",
+      "length": 106,
+      "sha256": "04d5e7eeebf5f678550977f6d7e3e34e7bfa835d93370d87e53251175a8e5630"
+    },
+    {
+      "path": "DemiLib/Core/Editor/Imgs/yellowSquare.png.meta",
+      "length": 1188,
+      "sha256": "347a4c37198ac28460c99f85104cf0fe5f831820c27780bdaabaf5884afc4cbd"
+    },
+    {
+      "path": "DOTween.meta",
+      "length": 260,
+      "sha256": "3c0c70a01f7f67c084e34b762179f74988a57f91ca44c2072ad2e40ff65f5b2f"
+    },
+    {
+      "path": "DOTween/DOTween.dll",
+      "length": 178176,
+      "sha256": "5cee7f2b16fd3ba509ecac8bfc95efc9347682956fc4c1efde14618176e34491"
+    },
+    {
+      "path": "DOTween/DOTween.dll.mdb",
+      "length": 68051,
+      "sha256": "7cd32d1ee6777e924bdb5cbd7371034e872d312b7e3ca5eb2c76b9474f72a765"
+    },
+    {
+      "path": "DOTween/DOTween.dll.mdb.meta",
+      "length": 279,
+      "sha256": "f90a413384bebb1e3db7556e025ea217c74d0e6b9531ea1830dd42bedfabea60"
+    },
+    {
+      "path": "DOTween/DOTween.dll.meta",
+      "length": 611,
+      "sha256": "cef8cf51867792b8448926fe6bb280ca65e73db6d2b87ebdbea2a89b65f0c285"
+    },
+    {
+      "path": "DOTween/DOTween.XML",
+      "length": 234735,
+      "sha256": "fcc00f425967e04c71043cf4aa1b87233988bfb3b45333cea97c281ebd866cf5"
+    },
+    {
+      "path": "DOTween/DOTween.XML.meta",
+      "length": 278,
+      "sha256": "5b0cd58a3ee1a61df5553cc4d7dbcfe42aaccdae394a571a3da3a3db1cf649ed"
+    },
+    {
+      "path": "DOTween/Editor.meta",
+      "length": 107,
+      "sha256": "718febf361c8f844e7743cb715bbd7eeae4b12e1f184e4994124c77e4f97f04e"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.dll",
+      "length": 68608,
+      "sha256": "3ad165ba35862d087dd85c7b15b5d9fd9ec29014574774a38228fc09f415f10b"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.dll.mdb",
+      "length": 12182,
+      "sha256": "b46ee40081a356b54ab12ef29277ca1b0cdb49c69b250f5f74e292a49699d57a"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.dll.mdb.meta",
+      "length": 292,
+      "sha256": "37c256197ba03b16e26e6243913540df7647c9e8190a5fa7bd87dde70ec1342e"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.dll.meta",
+      "length": 624,
+      "sha256": "bef475ae8f9a49497f1f4f32b14fd02ba40e569c06855d746cb694cf3376632b"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.XML",
+      "length": 10734,
+      "sha256": "f9ee04baec1201d9bacc919916f64b2dbcd3c994b77a7f5f57d216c51fe5c6ab"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenEditor.XML.meta",
+      "length": 291,
+      "sha256": "148c0f6a0c2585e14916005d9ef8b9f0ad2e1d60cc9bdbc42e6b79a7c5b8327d"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.dll",
+      "length": 11264,
+      "sha256": "9257ea6ddaf1ab361ebfed0fb9bbb112afb3de1760c0345b9b9e39a926981250"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.dll.mdb",
+      "length": 909,
+      "sha256": "be90632631449495e78c5f27b8b35af30c76490efff59ce0416188a9f6358415"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.dll.mdb.meta",
+      "length": 300,
+      "sha256": "012fda76d657c17cc803033ea08698f99ca9f502b8127ad3773832669bb6aee4"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.dll.meta",
+      "length": 632,
+      "sha256": "f619ada7884fddf21ae829764aeba0b7ad29be862c2b681dd8cfb4682503238b"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.XML",
+      "length": 527,
+      "sha256": "363a9b81739fa175c9acd2335074b10e9be2c403d2b28ca35ec9f4481c7a2ddc"
+    },
+    {
+      "path": "DOTween/Editor/DOTweenUpgradeManager.XML.meta",
+      "length": 299,
+      "sha256": "0a91aed7c64682c2fba70d925b8a8064f4defc7464ef592ed9f9862e2a292c94"
+    },
+    {
+      "path": "DOTween/Editor/Imgs.meta",
+      "length": 107,
+      "sha256": "418befa49faacefb5c4a653bb14e36988934a57d6b65f456a2bf6593bf242c1d"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/DOTweenIcon.png",
+      "length": 1565,
+      "sha256": "6e6ca81af7b3fdbecc7069b8644047713af97c8e311cd3da97e75eff0b973faa"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/DOTweenIcon.png.meta",
+      "length": 1177,
+      "sha256": "1ff69ca7b79a4211ecb03e8f2393417bc745969affc87413999bcb4fc9a0de37"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/DOTweenMiniIcon.png",
+      "length": 319,
+      "sha256": "29cd2e4bf91e3fe91a2485ac1608d2ba6ae338d04c82fd8d343ae4336684e644"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/DOTweenMiniIcon.png.meta",
+      "length": 1681,
+      "sha256": "0babd861fde86b53eb37162603ae3f21073997a012e192a3503417d6fd89ed0e"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Footer_dark.png",
+      "length": 4429,
+      "sha256": "2bc04d9700e60b53aa4741c4580d61e490b1192d3ea4f98f4437a2e776057a5a"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Footer_dark.png.meta",
+      "length": 1182,
+      "sha256": "be25b2dd29c35cdb1fd9462a5401bb4d2d2090cde4d671b2cee7bad4018d27d3"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Footer.png",
+      "length": 4409,
+      "sha256": "b1bccfb25ef58988d123ade538e28637da988dfaf33272067b641f34582e7b89"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Footer.png.meta",
+      "length": 1172,
+      "sha256": "0c1ac7933a6d44068b80e6ee772fc019e28810da805326e20269f58c009d82ef"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Header.jpg",
+      "length": 22787,
+      "sha256": "80652902491d99fe580056ed204d204d9ecaccf810e7ec546bd949ccff8d67fd"
+    },
+    {
+      "path": "DOTween/Editor/Imgs/Header.jpg.meta",
+      "length": 1172,
+      "sha256": "5867c0e3790c187573f76a8b08823330597dd038f9a165cf0df288016e9c2fb6"
+    },
+    {
+      "path": "DOTween/Modules.meta",
+      "length": 107,
+      "sha256": "6de93554f6d5ad30274fb9b8aba11961126ad0c1a5a80f7edd25823785e7e694"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleAudio.cs",
+      "length": 8955,
+      "sha256": "4352a6a6fe6deecf3ee1c61187f7dd608f70d5ce6033b3c579f69f23c1277f16"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleAudio.cs.meta",
+      "length": 381,
+      "sha256": "a4dacb20b3b6622544a9d0bf2b88e9ed5b02446e4adfe7fc3bd017fc6cf34973"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleEPOOutline.cs",
+      "length": 6861,
+      "sha256": "b31faa9d2d8c3f00721dc21d680dbd107abf66716bcc754cb721e4995ee022b9"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleEPOOutline.cs.meta",
+      "length": 472,
+      "sha256": "5bf0c9c17dcaf677b863d225506e3414a7f21ff7e48d9bf31407646bd84b84d5"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModulePhysics.cs",
+      "length": 14003,
+      "sha256": "26678b87b7fc1a56441910a12aef1647558dc83feb94604d588c4369c690fc81"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModulePhysics.cs.meta",
+      "length": 383,
+      "sha256": "989d29c8d0175022577f97b8981df5e3fad31c8c1eae80474fed2ee713159ef5"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModulePhysics2D.cs",
+      "length": 12141,
+      "sha256": "7f3dd38cb0ac650de48028ac3d2600c4ea3afb9452a4ccccbd1d6fbf5b7deb82"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModulePhysics2D.cs.meta",
+      "length": 385,
+      "sha256": "cc77bd8d678cf54164c5b34fc23e015194d317c5b85a1e212a7154416ce60cd8"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleSprite.cs",
+      "length": 4180,
+      "sha256": "008b0398dc3235220aa9ec9f025d7fda51e935544249829d828eef935c29f578"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleSprite.cs.meta",
+      "length": 382,
+      "sha256": "2166eb6b1d7fb1f915eee4d91bd0ffa238a2ded9be87bc6e7a1450f921b96322"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUI.cs",
+      "length": 43254,
+      "sha256": "24a9c989ce632168827b57290b7f30132bf2e3dd119edb180546ae7ce13a340e"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUI.cs.meta",
+      "length": 378,
+      "sha256": "a26d56c50fa160b3b9c2de2ad48a83f30e51ce7d29d243ca8801dc13a3c92785"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUIToolkit.cs",
+      "length": 12002,
+      "sha256": "6a8d50769554305b9294cb89b40e3ef88bbd44b59ce494a8c8afc9759426258d"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUIToolkit.cs.meta",
+      "length": 450,
+      "sha256": "791644c34a76f0fec69a8c7f5a4ea6771f118ba717db4cc9239f066462c6e238"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUnityVersion.cs",
+      "length": 18321,
+      "sha256": "26126010ad8b836b74ebe7524baccd6d4cc04da4064cd840e92d4060194cf71d"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUnityVersion.cs.meta",
+      "length": 388,
+      "sha256": "18132f4c48c764f3489e53524abf5fd7acfbe6dcd0bd76bfa33457dca560cfff"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUtils.cs",
+      "length": 7210,
+      "sha256": "6a21fe7335a3626180e5c5342d8a19946de647ba3666fdfc4713c84fdfcc4609"
+    },
+    {
+      "path": "DOTween/Modules/DOTweenModuleUtils.cs.meta",
+      "length": 381,
+      "sha256": "f6fe2063616727c24747381a923f05dd43c43a39568b174a9c1738231437b12a"
+    },
+    {
+      "path": "DOTween/readme.txt",
+      "length": 2112,
+      "sha256": "750732579f45bb70c42a3906b38038e9c991010bcb5816fca1b3aebd30e967d4"
+    },
+    {
+      "path": "DOTween/readme.txt.meta",
+      "length": 277,
+      "sha256": "304a792f7f32466c0680fcf10c4522d5de01901a81c5b6cabb2305908ef65959"
+    },
+    {
+      "path": "DOTweenPro.meta",
+      "length": 293,
+      "sha256": "8d2101e8cd37ca7b1c53b5bb646f21d41a618d044efd8c3ebc39ebb502016096"
+    },
+    {
+      "path": "DOTweenPro/DOTweenAnimation.cs",
+      "length": 39333,
+      "sha256": "35a33011227f4e6a12c7baf8b3ecff5df8bb94b7ace49b74f916bc76aa0b6659"
+    },
+    {
+      "path": "DOTweenPro/DOTweenAnimation.cs.meta",
+      "length": 374,
+      "sha256": "c49308f470d709fb4c1ca48aa665f7ffba82506076eb4b06b46d713b0c4469a7"
+    },
+    {
+      "path": "DOTweenPro/DOTweenDeAudio.cs",
+      "length": 270,
+      "sha256": "813740c4fa5e9a1285f8a43dbb9a2c767fc73b78b6880fefb545e71e35585b7c"
+    },
+    {
+      "path": "DOTweenPro/DOTweenDeAudio.cs.meta",
+      "length": 458,
+      "sha256": "4578a1f9da489f6dc960e2ce4033d9b8328d4c497089e6da3d0e8d541959d215"
+    },
+    {
+      "path": "DOTweenPro/DOTweenDeUnityExtended.cs",
+      "length": 278,
+      "sha256": "25363590c3d12518ac582cb5734f2afe8a112533cfc9addbfa061593aabcf3f6"
+    },
+    {
+      "path": "DOTweenPro/DOTweenDeUnityExtended.cs.meta",
+      "length": 466,
+      "sha256": "4720b9326a64e08e311feae88c3a898e42b535bf3818766fc55379c9c1197c19"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.dll",
+      "length": 16384,
+      "sha256": "3e7f6e002364316a3653400cd0779c56894660857e15cb4254594935fe70499e"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.dll.mdb",
+      "length": 3016,
+      "sha256": "366627fb5809e94439ae8966538c59a69e5300440ebfad2c854883b7f3718ed5"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.dll.mdb.meta",
+      "length": 285,
+      "sha256": "8e8cb5c1d66e2a29a7268b30b9f6019142346257c182b94428e698595b42f6c5"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.dll.meta",
+      "length": 836,
+      "sha256": "e4353291a202a436dca39d5ac1f4b9bd6c3f19ff7933b8be9679489bb5328d6f"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.XML",
+      "length": 3556,
+      "sha256": "a6af7d4e69b23c9edee126a46a14f64f8045f35e5cec3baa33984653c31ae387"
+    },
+    {
+      "path": "DOTweenPro/DOTweenPro.XML.meta",
+      "length": 284,
+      "sha256": "eb97e268747ad39b71999756861df715409472a7f0d25c480267b71fba8a9ad6"
+    },
+    {
+      "path": "DOTweenPro/DOTweenProShortcuts.cs",
+      "length": 4098,
+      "sha256": "7c94a44fcff34336f0369581a8ffa8a764f85f9c3c4e2b06b5584a3383b05667"
+    },
+    {
+      "path": "DOTweenPro/DOTweenProShortcuts.cs.meta",
+      "length": 377,
+      "sha256": "d6523e8ab7655ce221416235f91f92d69b8bb5336ef8d8e43ab897f818c08121"
+    },
+    {
+      "path": "DOTweenPro/DOTweenTextMeshPro.cs",
+      "length": 61869,
+      "sha256": "0903507c716b25172b572610dbaf042ea30e0ee8ab01604de6d19932e8ce9beb"
+    },
+    {
+      "path": "DOTweenPro/DOTweenTextMeshPro.cs.meta",
+      "length": 376,
+      "sha256": "1bf527ca7ea2a0eaf8067ae229f62d2b17c55af0a96f85e6fba40ba0475a22a9"
+    },
+    {
+      "path": "DOTweenPro/DOTweenTk2d.cs",
+      "length": 15435,
+      "sha256": "fa01ebc0eeefca117b6bd047db779c2e060fb3ac5cbcde15bbc9ba542ed896e8"
+    },
+    {
+      "path": "DOTweenPro/DOTweenTk2d.cs.meta",
+      "length": 369,
+      "sha256": "fbdb380c6d81857995396f33a3b7fc48d0c9ad2f9b40226d542de4c3a8ec79ae"
+    },
+    {
+      "path": "DOTweenPro/Editor.meta",
+      "length": 107,
+      "sha256": "7e1a377932960249cd40dc720b425110b142c6a5225cf7780252b99752b5ab00"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenAnimationInspector.cs",
+      "length": 41634,
+      "sha256": "8e8d5d5543e43dc122b75809c653c8e50714e1815eb089666f7c52eb7efef1b7"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenAnimationInspector.cs.meta",
+      "length": 390,
+      "sha256": "aeeddb6d3a95be9dda9b041db33ad7cc2375a5f7e33f30ac1cef392c8490966c"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenPreviewManager.cs",
+      "length": 12154,
+      "sha256": "2e7defe67572fd11295127e686f84d336dfe8c1297da0ea46ef04f66cf1b6658"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenPreviewManager.cs.meta",
+      "length": 386,
+      "sha256": "13ac6efbec48cef53cc1de7fbc353c4af607f99346026dcc50709ee2db550a1c"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.dll",
+      "length": 36352,
+      "sha256": "d9811b2b2a967209f60b3f5325fe4ec88b099eb238ad522c21bb20770d20b6f7"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.dll.mdb",
+      "length": 5599,
+      "sha256": "807d829e94242c2a3ca114459419caab7623f7f5e04392c0ffa6469e04068e3b"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.dll.mdb.meta",
+      "length": 298,
+      "sha256": "4863cd6fe054616206ce2621cc1d8c68ff77438b72c924255d5d371afdf856d7"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.dll.meta",
+      "length": 630,
+      "sha256": "118520399584ad332496025b8311b90d5f6464defcae53c4234d00f078e690bf"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.XML",
+      "length": 542,
+      "sha256": "95734f6a4f9d7dbf1563487785a757ae99a9e5b1969ebd9f6381de18c3124975"
+    },
+    {
+      "path": "DOTweenPro/Editor/DOTweenProEditor.XML.meta",
+      "length": 297,
+      "sha256": "0f269a30c4733c422e5e2b925017feedf8a66fc3ac0bacd117ac0a61b8710b67"
+    },
+    {
+      "path": "DOTweenPro/readme.txt",
+      "length": 2361,
+      "sha256": "5ede3aeea60f592680309d5fc54e0c0ab8f81da725a50b240e67cb6b4c9d8c59"
+    },
+    {
+      "path": "DOTweenPro/readme.txt.meta",
+      "length": 280,
+      "sha256": "9497ce3b44b23542d119854ed39e1565af8b0864e5babcd9483fa23c94e6c557"
+    },
+    {
+      "path": "readme_DOTweenPro.txt",
+      "length": 2439,
+      "sha256": "a4e07752a02c23ea87e3ec583510c2821325d927cfa619117a294328d2976416"
+    },
+    {
+      "path": "readme_DOTweenPro.txt.meta",
+      "length": 433,
+      "sha256": "2544f183c4c1339628b395e8647c0e8076cf7e5c363fcfb56e84c6c9606481e0"
+    }
+  ]
+}

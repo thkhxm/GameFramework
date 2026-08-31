@@ -355,8 +355,9 @@ Docs/
 ## 6.1 第三方资产目录规范
 
 - UPM 包优先通过 `Packages/manifest.json` 安装。
-- Asset Store 插件统一放入 `Assets/ThirdParty/<Vendor>/<Package>`，不要散落到业务目录。
-- DOTween Pro 导入后执行 Setup，并将生成的 asmdef 与模块开关纳入版本控制。
+- 允许公开再分发的 Asset Store 插件统一放入 `Assets/ThirdParty/<Vendor>/<Package>`，不要散落到业务目录。
+- 按席位授权且禁止公开再分发的插件保留供应商安装路径，本体必须受精确 Git 忽略；公开仓库只提交版本/哈希锁定、只读预检和接入说明。
+- DOTween Pro 由合法开发者导入到供应商路径 `Assets/Plugins/Demigiant` 并在本机执行 Setup；公开分支不得提交供应商文件、Setup 宏或最终授权符号。生成的 asmdef 与模块开关只有进入具备完整授权的私有交付边界后才能纳入对应版本控制。
 - A* Pathfinding Project Pro 属于授权资产；Codex 只能生成适配层和安装说明，不得伪造或重新分发付费文件。
 - 第三方插件不得直接被 HotUpdate 的领域模型广泛引用，必须经过项目适配器。
 

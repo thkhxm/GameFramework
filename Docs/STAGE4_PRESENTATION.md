@@ -48,7 +48,7 @@ HotUpdate 代码不得读取 `Keyboard.current`、`Gamepad.current`、触摸 API
 | Cinemachine | `3.1.7` | [Cinemachine 3.1 手册](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/index.html) |
 | 2D Animation | `15.1.0` | [2D Animation 15.1 手册](https://docs.unity3d.com/Packages/com.unity.2d.animation@15.1/manual/index.html) |
 | uGUI | `2.5.0` | [Unity UI 包手册](https://docs.unity3d.com/Packages/com.unity.ugui@2.5/manual/index.html) |
-| DOTween Core / Pro | 未安装 | [官方版本与下载页](https://dotween.demigiant.com/download.php) |
+| DOTween Core / Pro | 合法开发者本机可选；付费本体不入公开仓库 | [本机安装与预检](DOTWEEN_PRO_LOCAL_SETUP.md) |
 
 本地锁文件和包内 `package.json` 已确认上述 Unity 包版本。Input System 1.20 官方 API 提供
 `SaveBindingOverridesAsJson`、`LoadBindingOverridesFromJson` 与
@@ -102,8 +102,10 @@ YooAsset 的 `ConfigPackage` Collector 必须收集
 
 ## 5. 零商业插件依赖的完整表现后端
 
-当前主机和项目没有合法 DOTween Core `1.3.030` / DOTween Pro `1.0.430` 资产，不能伪造
-插件编译或目标平台验证。公共能力保持完整，由零插件依赖的
+公开仓库刻意不包含 DOTween Core `1.3.030` / DOTween Pro `1.0.430` 付费本体，也不携带
+`DOTWEEN`、`UNITASK_DOTWEEN_SUPPORT` 或 `TGF_DOTWEEN_LICENSED_VALIDATED`。合法开发者可以按
+[本机安装与预检](DOTWEEN_PRO_LOCAL_SETUP.md) 核验本机包身份；该预检不证明 Setup、插件编译或
+目标平台验证。公共能力保持完整，由零插件依赖的
 `BuiltInPresentationTweenService` 实现取消、缓动、按 owner 终止和释放；UI 打开/关闭使用
 同一能力。`CommercialTweenAdapterGate` 明确记录要求版本和外部授权门禁。
 
