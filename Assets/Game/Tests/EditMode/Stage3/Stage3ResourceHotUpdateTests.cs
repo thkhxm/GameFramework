@@ -1376,6 +1376,52 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.That(exception.Message, Does.Contain("DOTween AOT"));
         }
 
+        [Test]
+        public void HybridClr生成门必须要求三个非空DOTweenAOT程序集()
+        {
+            string root = CreateTemporaryDirectory();
+            try
+            {
+                UnityEditor.Build.BuildFailedException missing =
+                    Assert.Throws<UnityEditor.Build.BuildFailedException>(() =>
+                        Stage3HybridClrGate.ValidateDotweenAotOutput(root));
+                Assert.That(missing.Message, Does.Contain("DOTween.dll"));
+                Assert.That(missing.Message, Does.Contain("DOTweenPro.dll"));
+                Assert.That(missing.Message, Does.Contain("TGF.Game.Presentation.AOT.dll"));
+
+                foreach (string fileName in new[]
+                         {
+                             "DOTween.dll",
+                             "DOTweenPro.dll",
+                             "TGF.Game.Presentation.AOT.dll",
+                         })
+                {
+                    File.WriteAllBytes(Path.Combine(root, fileName), Array.Empty<byte>());
+                }
+
+                UnityEditor.Build.BuildFailedException empty =
+                    Assert.Throws<UnityEditor.Build.BuildFailedException>(() =>
+                        Stage3HybridClrGate.ValidateDotweenAotOutput(root));
+                Assert.That(empty.Message, Does.Contain("DOTween.dll"));
+
+                foreach (string fileName in new[]
+                         {
+                             "DOTween.dll",
+                             "DOTweenPro.dll",
+                             "TGF.Game.Presentation.AOT.dll",
+                         })
+                {
+                    File.WriteAllBytes(Path.Combine(root, fileName), new byte[] { 1 });
+                }
+
+                Assert.DoesNotThrow(() => Stage3HybridClrGate.ValidateDotweenAotOutput(root));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
         private static async UniTask AwaitWithTestTimeoutAsync(
             UniTask operation,
             string operationName)

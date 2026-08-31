@@ -51,6 +51,13 @@ namespace TGF.Game.Editor.Stage3
     {
         public const string RequiredPackageVersion = "8.14.1";
 
+        private static readonly string[] RequiredDotweenAotAssemblyFiles =
+        {
+            "DOTween.dll",
+            "DOTweenPro.dll",
+            "TGF.Game.Presentation.AOT.dll",
+        };
+
         [MenuItem("TGF/阶段三/验证 HybridCLR 安装状态")]
         public static void ValidateInstallation()
         {
@@ -145,7 +152,32 @@ namespace TGF.Game.Editor.Stage3
                     $"HybridCLR Generate All 未产生完整目录：{dllDirectory}；{metadataDirectory}。");
             }
 
+            ValidateDotweenAotOutput(metadataDirectory);
+
             Debug.Log($"[STAGE3_HYBRIDCLR_GENERATE_ALL_OK] 目标平台 {target} 的 Generate All 已完成。");
+        }
+
+        public static void ValidateDotweenAotOutput(string metadataDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(metadataDirectory))
+            {
+                throw new BuildFailedException("DOTween 裁剪后 AOT 目录不能为空。");
+            }
+
+            string resolvedDirectory = Path.GetFullPath(metadataDirectory);
+            string[] invalidFiles = RequiredDotweenAotAssemblyFiles
+                .Where(fileName =>
+                {
+                    string path = Path.Combine(resolvedDirectory, fileName);
+                    return !File.Exists(path) || new FileInfo(path).Length <= 0;
+                })
+                .ToArray();
+            if (invalidFiles.Length > 0)
+            {
+                throw new BuildFailedException(
+                    $"HybridCLR 裁剪后 AOT 产物缺少非空 DOTween 程序集：{string.Join(",", invalidFiles)}；" +
+                    $"目录：{resolvedDirectory}。");
+            }
         }
 
         private static void NormalizeTrackedGeneratedTextFiles()

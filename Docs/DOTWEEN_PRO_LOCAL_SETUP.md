@@ -94,6 +94,8 @@ DOTween 只属于 `TGF.Game.Presentation.AOT`：
 
 - 本机适配器只引用 `DG.Tweening` Core API，提供完成、取消、同 owner 替换、释放和异常清理语义；
 - DOTween Core/Pro DLL 随 IL2CPP Player 进入 AOT 裁剪与链接，不列入 HybridCLR HotUpdate 清单；
+- 每次 Generate All 结束前都要求裁剪目录中的 `DOTween.dll`、`DOTweenPro.dll` 和
+  `TGF.Game.Presentation.AOT.dll` 三者存在且非空，任一缺失即构建失败；
 - HotUpdate 仍固定只有六个 `TGF.Game.HotUpdate.*` 程序集，并且架构扫描拒绝 DOTween、DemiLib、
   `UniTask.DOTween` 或 Pro 模块依赖；
 - CodePackage 不发布 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或承载本机
