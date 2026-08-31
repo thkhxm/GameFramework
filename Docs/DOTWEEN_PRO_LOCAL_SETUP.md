@@ -1,16 +1,18 @@
-# DOTween Pro 本机安装与预检
+# DOTween Pro 本机自动供给与 AOT 边界
 
 ## 1. 公开仓库边界
 
-DOTween Pro 是按席位授权的 Unity Asset Store Extension Asset。每位参与本项目并使用该资产的
-开发者都必须持有有效席位。公开仓库只保存版本、哈希、验证脚本和接入合同，不保存或重新分发
-DOTween Pro、其附带的 DOTween Core、DemiLib、编辑器工具、源码、DLL 或 Unity 元数据。
+DOTween Pro 是按席位授权的 Unity Asset Store Extension Asset。每位使用该资产的开发者都必须
+持有有效席位。公开仓库只保存版本、哈希、验证和供给工具、AOT 接口与适配器模板，不保存或
+重新分发 DOTween Pro、其附带的 DOTween Core、DemiLib、编辑器工具、源码、DLL、Setup 设置或
+本机激活文件。
 
 冻结版本为：
 
 - DOTween Pro `1.0.430`；
 - DOTween Core `1.3.030`；
-- Unity Asset Store product id `32416`。
+- Unity Asset Store product id `32416`；
+- Unity `6000.5.10f1`。
 
 官方来源：
 
@@ -19,46 +21,99 @@ DOTween Pro、其附带的 DOTween Core、DemiLib、编辑器工具、源码、D
 - [DOTween 许可](https://dotween.demigiant.com/license.php)
 - [Unity Asset Store 页面](https://assetstore.unity.com/packages/tools/visual-scripting/dotween-pro-32416)
 
-## 2. 合法开发者本机安装
+## 2. 每台持证开发机只执行一次
+
+以下步骤用于建立本机配置包，不需要在以后每个新项目中重复：
 
 1. 在 Unity Package Manager 的 `My Assets` 中下载并导入完整 DOTween Pro `1.0.430`。
-2. 保持供应商原始安装根 `Assets/Plugins/Demigiant`；该目录及根 `.meta` 已被 Git 精确忽略。
-3. 按官方说明关闭并重新打开 Unity，再运行
-   `Tools > Demigiant > DOTween Utility Panel > Setup DOTween...`。
-4. 不得把 Setup 写入的 `DOTWEEN`、UniTask 桥接所需的
-   `UNITASK_DOTWEEN_SUPPORT` 或项目最终门禁
-   `TGF_DOTWEEN_LICENSED_VALIDATED` 提交到公开分支。
-5. 同时传入 Asset Store 下载的原始包，执行本机包身份预检：
+2. 在执行 Setup 前，用 Asset Store 原始 `.unitypackage` 完成精确身份预检：
 
 ```powershell
 pwsh -NoProfile -File Tools/Validation/Test-DOTweenProLocalPackage.ps1 `
   -UnityPackagePath '<DOTween Pro.unitypackage 的绝对路径>'
 ```
 
-`-UnityPackagePath` 是强制参数；只检查已导入 DLL 而不验证完整原包不构成成功。预检成功必须
-恰好包含 `[FRAMEWORK_DOTWEEN_LOCAL_PACKAGE_READY]`。锁定清单位于
-`Tools/Validation/DOTweenProLocalPackage.lock.json`。
+3. 按官方说明关闭并重新打开 Unity，运行
+   `Tools > Demigiant > DOTween Utility Panel > Setup DOTween...`。这一步必须使用官方 UI；工具不会
+   调用未公开的 Setup API，也不会绕过许可或自动购买、下载资产。
+4. Setup 完成后，从项目根目录捕获一次本机配置包：
 
-## 3. 预检证明范围
+```powershell
+pwsh -NoProfile -File Tools/DOTween/Capture-DOTweenProConfiguredPackage.ps1
+```
 
-本机预检验证：
+默认输出位于项目外：
 
-- 强制传入的原始 `.unitypackage` 的长度和 SHA-256；
-- Pro AssetOrigin 的 product id、upload id 和 `1.0.430` 包版本；
-- 完整原包、Core DLL 与冻结 SHA-256 对应 Core `1.3.030`；
-- 安装根 `.meta` 及安装树全部 357 个文件的精确路径、长度和 SHA-256；
-- 安装树中普通文件与 `.meta` 一一闭合，且没有清单外文件；
-- 付费目录未被 Git 跟踪且受到精确忽略；
-- Git index 中的公开 `ProjectSettings.asset` 不包含三个授权资产符号。本机 Setup 对工作副本的
-  合法修改不会被误判，但仍不得暂存或提交到公开分支。
+```text
+%LOCALAPPDATA%/TGF.Game.Framework/LicensedAssets/DOTweenPro/1.0.430/
+  DOTweenPro-1.0.430-Unity-6000.5.10f1-configured.unitypackage
+  DOTweenPro-1.0.430-Unity-6000.5.10f1-configured.unitypackage.receipt.json
+```
 
-该结果只证明“合法包身份可在本机复核”。它不证明 DOTween Utility Panel Setup 已完成，不证明
-asmdef 或 TextMeshPro 模块配置，不证明商业适配器的生命周期语义，也不替代 Windows、Android、
-WebGL、iOS 四目标平台编译、Player 冒烟和最终完整质量门。
+捕获器要求 Core、Pro、Editor DLL 哈希精确匹配，要求 `DOTweenSettings.asset` 已生成、官方
+`DOTweenSetupRequired()` 返回 false，且 UpgradeManager 已被官方 Setup 移除。输出和回执必须放在
+项目外，不得提交、上传到公共制品库或共享给没有对应席位的人。更换电脑、Unity 精确版本或
+DOTween 版本后，需要在该持证电脑重新执行本节。
 
-## 4. 商业适配器门禁
+## 3. 新项目自动供给
 
-公开仓库继续使用 `BuiltInPresentationTweenService`。只有在具备完整授权的私有交付边界内完成
-官方 Setup、程序集引用、模块配置、商业适配器实现、取消与 owner 生命周期测试，以及四目标
-平台验证后，才能单独评审 `TGF_DOTWEEN_LICENSED_VALIDATED`。不得根据文件存在、反射探测或
-本机包预检自动开启该符号。
+完成一次本机捕获后，标准 HybridCLR 和 Player 构建入口会先自动供给 DOTween：
+
+```powershell
+pwsh -NoProfile -File Tools/HybridCLR/Invoke-GenerateAll.ps1 -Target Windows
+
+pwsh -NoProfile -File Tools/Build/Invoke-FrameworkBuild.ps1 `
+  -ProfileId development-windows `
+  -PackageVersion local-validation
+```
+
+也可以单独运行供给门：
+
+```powershell
+pwsh -NoProfile -File Tools/DOTween/Invoke-DOTweenProProvisioning.ps1
+```
+
+配置包解析优先级为：显式 `-ConfiguredPackagePath`（构建入口使用
+`-DOTweenProConfiguredPackagePath`）、环境变量 `TGF_DOTWEEN_PRO_CONFIGURED_PACKAGE`、上述默认
+本机路径。脚本逐字节校验配置包和回执，然后：
+
+1. 仅在项目没有 Demigiant 安装时静默导入配置包；不完整或混合安装直接失败。
+2. 在被 Git 忽略的 `Assets/TGFLocalLicensed/DOTween` 生成同程序集 partial 适配器、asmref 和激活回执。
+3. 在被 Git 忽略的 `Assets/csc.rsp` 写入本机
+   `TGF_DOTWEEN_LICENSED_VALIDATED`；不修改已跟踪的 `ProjectSettings.asset`。
+4. 复核版本、DLL、Setup 状态、模板摘要、程序集装配和实际工厂类型。
+
+成功必须包含 `[FRAMEWORK_DOTWEEN_PROVISIONING_READY]`；缺少配置包、回执漂移、版本不符、Setup
+未完成或本机实现没有进入 Presentation AOT 程序集都会 fail closed。公共无资产检出仍可编译和
+测试 `BuiltInPresentationTweenService`，但标准 Generate All 和 Player 构建不会把该回退实现冒充
+DOTween 交付。
+
+## 4. AOT 与 HybridCLR 边界
+
+DOTween 只属于 `TGF.Game.Presentation.AOT`：
+
+- 本机适配器只引用 `DG.Tweening` Core API，提供完成、取消、同 owner 替换、释放和异常清理语义；
+- DOTween Core/Pro DLL 随 IL2CPP Player 进入 AOT 裁剪与链接，不列入 HybridCLR HotUpdate 清单；
+- HotUpdate 仍固定只有六个 `TGF.Game.HotUpdate.*` 程序集，并且架构扫描拒绝 DOTween、DemiLib、
+  `UniTask.DOTween` 或 Pro 模块依赖；
+- CodePackage 不发布 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或承载本机
+  商业实现的 `Assembly-CSharp-firstpass` 补充元数据；
+- 真实 Player 第一次完成 DOTween Tween 后只写一次 `[FRAMEWORK_DOTWEEN_AOT_READY]`，Windows
+  smoke 在 BuildManifest 身份之后、`FRAMEWORK_SMOKE_FULL_READY` 之前验证该标记。
+
+不要手工修改 HybridCLR 生成目录、HotUpdate 清单、配置包回执、asmref 或本机激活文件。适配器
+模板变化时，下一次标准供给会重新生成本机文件并再次验证。
+
+## 5. 已证明范围与剩余门禁
+
+本机包身份预检证明原始包、AssetOrigin、357 个安装文件和公开 Git 防泄漏边界。自动供给门进一步
+证明官方 Setup 状态、配置包/回执、AOT partial 装配和工厂选择。Windows 目标还必须同时具备：
+
+- `Invoke-GenerateAll.ps1` 成功；
+- 裁剪后目录存在 `DOTween.dll`、`DOTweenPro.dll` 和 `TGF.Game.Presentation.AOT.dll`；
+- 六个 HotUpdate 程序集对商业程序集引用数为 0；
+- Stage3/Stage4 生命周期测试通过；
+- Windows IL2CPP Player 构建成功，并以 `-RequireDotweenAot` 完成真实 smoke。
+
+Windows 证据不能替代 Android 物理设备、WebGL 浏览器或 macOS/Xcode/iOS 设备验收。四目标全部
+完成前，版本矩阵必须继续准确记录其他平台的剩余门禁。

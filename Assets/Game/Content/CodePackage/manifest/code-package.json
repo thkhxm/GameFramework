@@ -5,7 +5,7 @@
     "target": "StandaloneWindows64",
     "unityVersion": "6000.5.10f1",
     "hybridClrVersion": "8.14.1",
-    "aotMetadataFingerprintSha256": "376cf9f5bdcabc289ae8adc253daefe64db21498fec3662d3e5dbe85a7648cb2",
+    "aotMetadataFingerprintSha256": "6e427c5ef42973f0a304b37c8f5fc3247f0e40b3374d16b0b877510eb77b33d5",
     "entryAssembly": "TGF.Game.HotUpdate.Entry",
     "entryType": "TGF.Game.HotUpdate.Entry.FrameworkHotUpdateEntry",
     "files": [
@@ -245,13 +245,6 @@
             "relativePath": "metadata/TGF.Game.Platform.AOT.dll.bytes",
             "sha256": "c3a1c8928216d7fa3b2d3e9b93210ca878f2c1cfee8b7e40eeead233f8266271",
             "size": 5632,
-            "kind": 2
-        },
-        {
-            "address": "metadata/TGF.Game.Presentation.AOT.dll",
-            "relativePath": "metadata/TGF.Game.Presentation.AOT.dll.bytes",
-            "sha256": "5df9963cec2ac826ef0a3683d78207a50bce5fbe7597721ef0015af303e547f7",
-            "size": 74240,
             "kind": 2
         },
         {
@@ -934,7 +927,6 @@
         "metadata/TGF.Game.Network.Transport.AOT.dll",
         "metadata/TGF.Game.Performance.Jobs.AOT.dll",
         "metadata/TGF.Game.Platform.AOT.dll",
-        "metadata/TGF.Game.Presentation.AOT.dll",
         "metadata/TGF.Game.Resource.AOT.dll",
         "metadata/TGF.Game.Save.AOT.dll",
         "metadata/TGF.Game.Telemetry.AOT.dll",

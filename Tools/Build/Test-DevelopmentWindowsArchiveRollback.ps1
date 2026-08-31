@@ -642,7 +642,8 @@ try {
             -File $smokeScript `
             -PlayerPath $rollbackPlayerPath `
             -ProjectPath $resolvedSmokeRoot `
-            -TimeoutSeconds 120 2>&1 |
+            -TimeoutSeconds 120 `
+            -RequireDotweenAot 2>&1 |
         Tee-Object -FilePath $smokeTranscriptPath |
         ForEach-Object { $_.ToString() })
     $smokeExitCode = $LASTEXITCODE

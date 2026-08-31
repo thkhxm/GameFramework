@@ -28,7 +28,8 @@ pwsh -NoProfile -File Tools/Build/Invoke-FrameworkBuild.ps1 `
 该入口按精确顺序执行：
 
 ```text
-目标 HybridCLR Generate All
+校验并自动供给持证本机 DOTween 配置包
+→ 目标 HybridCLR Generate All
 → 生成 BuildManifest 双副本
 → 生成目标 CodePackage 并构建六个 YooAsset SBP 包
 → 校验 Profile、BuildManifest、CodePackage 与六包版本/摘要
@@ -209,6 +210,8 @@ CodePackage 额外校验：
 - 固定程序集、入口类型和依赖拓扑一致；
 - DLL、PDB、AOT Metadata 的类型、长度与 SHA-256 一致；
 - 依赖只指向本代码包，无重复、无缺失、无循环。
+- 不包含 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或
+  `Assembly-CSharp-firstpass` 本机 AOT 元数据。
 
 任何一项失败都不会执行 Entry。存在上一稳定 CodePackage 时会激活、下载、验证并交换稳定指针；不存在可回滚版本时启动明确失败，坏包不会被标记为稳定。
 

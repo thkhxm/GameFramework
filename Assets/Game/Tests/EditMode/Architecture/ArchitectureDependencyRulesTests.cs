@@ -43,6 +43,13 @@ namespace TGF.Game.Tests.EditMode.Architecture
         [TestCase("Unity.Collections")]
         [TestCase("Unity.Mathematics")]
         [TestCase("TGF.Game.Performance.Entities.AOT")]
+        [TestCase("Assembly-CSharp-firstpass")]
+        [TestCase("DOTween")]
+        [TestCase("DOTweenPro")]
+        [TestCase("DOTween.Modules")]
+        [TestCase("DOTweenPro.Scripts")]
+        [TestCase("DemiLib")]
+        [TestCase("UniTask.DOTween")]
         public void Evaluate_HotUpdateCompiledReferenceUsesForbiddenAssembly_ReportsArch002(string forbiddenAssembly)
         {
             var hotUpdate = Asmdef("TGF.Game.HotUpdate.Entry");

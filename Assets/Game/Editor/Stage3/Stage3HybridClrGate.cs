@@ -7,6 +7,7 @@ using HybridCLR.Editor;
 using HybridCLR.Editor.Commands;
 using HybridCLR.Editor.Installer;
 using TGF.Game.Foundation;
+using TGF.Game.Presentation.Effects;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -53,6 +54,13 @@ namespace TGF.Game.Editor.Stage3
         [MenuItem("TGF/阶段三/验证 HybridCLR 安装状态")]
         public static void ValidateInstallation()
         {
+            if (!CommercialTweenAdapterGate.IsAvailable)
+            {
+                throw new BuildFailedException(
+                    "DOTween AOT 本机实现尚未通过自动供给与版本门禁，拒绝生成不含 DOTween 的 HybridCLR Player。" +
+                    CommercialTweenAdapterGate.BlockReason);
+            }
+
             var installer = new InstallerController();
             if (!string.Equals(installer.PackageVersion, RequiredPackageVersion, StringComparison.Ordinal))
             {

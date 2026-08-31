@@ -4,6 +4,8 @@ param(
 
     [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
 
+    [switch]$RequireDotweenAot,
+
     [ValidateRange(10, 600)]
     [int]$TimeoutSeconds = 120
 )
@@ -20,7 +22,9 @@ function Assert-SmokeIdentitySequence {
         [object]$Manifest,
 
         [Parameter(Mandatory = $true)]
-        [string]$LogPath
+        [string]$LogPath,
+
+        [bool]$RequireDotween
     )
 
     if ($LogText.Contains('[FRAMEWORK_BOOTSTRAP_STARTUP_FAILED]', [StringComparison]::Ordinal) -or
@@ -28,10 +32,14 @@ function Assert-SmokeIdentitySequence {
         throw "Windows Player 记录了启动或冒烟失败标记，请检查：$LogPath。"
     }
 
-    foreach ($marker in @(
-            '[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]',
-            '[FRAMEWORK_SMOKE_FULL_READY]',
-            '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')) {
+    $requiredMarkers = @('[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]')
+    if ($RequireDotween) {
+        $requiredMarkers += '[FRAMEWORK_DOTWEEN_AOT_READY]'
+    }
+    $requiredMarkers += @(
+        '[FRAMEWORK_SMOKE_FULL_READY]',
+        '[FRAMEWORK_SMOKE_SHUTDOWN_READY]')
+    foreach ($marker in $requiredMarkers) {
         $markerCount = [regex]::Matches(
             $LogText,
             [regex]::Escape($marker),
@@ -66,6 +74,7 @@ function Assert-SmokeIdentitySequence {
     $lines = @($LogText -split "`r?`n")
     $identityIndex = -1
     $messagePackAotIndex = -1
+    $dotweenAotIndex = -1
     $fullReadyIndex = -1
     $shutdownReadyIndex = -1
     for ($index = 0; $index -lt $lines.Count; $index++) {
@@ -89,6 +98,11 @@ function Assert-SmokeIdentitySequence {
             $messagePackAotIndex = $index
         }
 
+        if ($dotweenAotIndex -lt 0 -and
+            $line.Contains('[FRAMEWORK_DOTWEEN_AOT_READY]', [StringComparison]::Ordinal)) {
+            $dotweenAotIndex = $index
+        }
+
         if ($fullReadyIndex -lt 0 -and
             $line.Contains('[FRAMEWORK_SMOKE_FULL_READY]', [StringComparison]::Ordinal)) {
             $fullReadyIndex = $index
@@ -106,8 +120,15 @@ function Assert-SmokeIdentitySequence {
     if ($messagePackAotIndex -le $identityIndex) {
         throw "Windows MessagePack IL2CPP AOT 就绪标记没有出现在 BuildManifest 身份之后，请检查：$LogPath。"
     }
-    if ($fullReadyIndex -le $messagePackAotIndex) {
-        throw "Windows 完整就绪标记没有出现在 MessagePack IL2CPP AOT 就绪之后，请检查：$LogPath。"
+    $aotReadyIndex = $messagePackAotIndex
+    if ($RequireDotween) {
+        if ($dotweenAotIndex -le $identityIndex) {
+            throw "Windows DOTween AOT 就绪标记没有出现在 BuildManifest 身份之后，请检查：$LogPath。"
+        }
+        $aotReadyIndex = [Math]::Max($messagePackAotIndex, $dotweenAotIndex)
+    }
+    if ($fullReadyIndex -le $aotReadyIndex) {
+        throw "Windows 完整就绪标记没有出现在全部 AOT 就绪标记之后，请检查：$LogPath。"
     }
     if ($shutdownReadyIndex -le $fullReadyIndex) {
         throw "Windows 安全关闭标记没有出现在完整就绪之后，请检查：$LogPath。"
@@ -173,6 +194,10 @@ $logText = Get-Content -LiteralPath $logPath -Raw
 if ($logText -match 'Crash!!!|A crash has been intercepted|is corrupted!|\[Position out of bounds!\]|Assertion failed|Fatal Error') {
     throw "Player 日志包含崩溃、损坏或断言证据，请检查：$logPath。"
 }
-Assert-SmokeIdentitySequence -LogText $logText -Manifest $embeddedManifest -LogPath $logPath
+Assert-SmokeIdentitySequence `
+    -LogText $logText `
+    -Manifest $embeddedManifest `
+    -LogPath $logPath `
+    -RequireDotween ([bool]$RequireDotweenAot)
 
 Write-Output '[FRAMEWORK_WINDOWS_PLAYER_SMOKE_READY]'

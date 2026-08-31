@@ -154,6 +154,7 @@ function Assert-PowerShellSmokeContract {
         $identity =
             "${Prefix}[TGF] severity=Information profileId=`"$($manifest.profileId)`" target=`"$($manifest.target)`" buildNumber=`"$($manifest.buildNumber)`" sourceRevision=`"$($manifest.sourceRevision)`" manifestSha256=`"$($manifest.manifestSha256)`""
         $aot = "${Prefix}[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]"
+        $dotweenAot = "${Prefix}[FRAMEWORK_DOTWEEN_AOT_READY]"
         $full = "${Prefix}[FRAMEWORK_SMOKE_FULL_READY]"
         $shutdown = "${Prefix}[FRAMEWORK_SMOKE_SHUTDOWN_READY]"
         $positive = @($identity, $aot, $full, $shutdown) -join [Environment]::NewLine
@@ -162,6 +163,16 @@ function Assert-PowerShellSmokeContract {
             -LogText $positive `
             -Manifest $manifest `
             -LogPath "$PlatformName-positive.log"
+
+        if ($PlatformName -eq 'Windows') {
+            $dotweenPositive =
+                @($identity, $dotweenAot, $aot, $full, $shutdown) -join [Environment]::NewLine
+            Assert-SmokeIdentitySequence `
+                -LogText $dotweenPositive `
+                -Manifest $manifest `
+                -LogPath 'windows-dotween-positive.log' `
+                -RequireDotween $true
+        }
 
         function Assert-Rejected {
             param(
@@ -249,6 +260,36 @@ function Assert-PowerShellSmokeContract {
                     -LogText (@($positive, $duplicateMarker) -join [Environment]::NewLine) `
                     -Manifest $manifest `
                     -LogPath 'duplicate.log'
+            }
+        }
+        if ($PlatformName -eq 'Windows') {
+            Assert-Rejected -CaseName '缺少 DOTween AOT 标记' -Action {
+                Assert-SmokeIdentitySequence `
+                    -LogText $positive `
+                    -Manifest $manifest `
+                    -LogPath 'windows-dotween-missing.log' `
+                    -RequireDotween $true
+            }
+            Assert-Rejected -CaseName 'DOTween AOT 标记早于构建身份' -Action {
+                Assert-SmokeIdentitySequence `
+                    -LogText (@($dotweenAot, $identity, $aot, $full, $shutdown) -join [Environment]::NewLine) `
+                    -Manifest $manifest `
+                    -LogPath 'windows-dotween-before-identity.log' `
+                    -RequireDotween $true
+            }
+            Assert-Rejected -CaseName 'DOTween AOT 标记晚于完整就绪' -Action {
+                Assert-SmokeIdentitySequence `
+                    -LogText (@($identity, $aot, $full, $dotweenAot, $shutdown) -join [Environment]::NewLine) `
+                    -Manifest $manifest `
+                    -LogPath 'windows-dotween-after-full.log' `
+                    -RequireDotween $true
+            }
+            Assert-Rejected -CaseName 'DOTween AOT 标记重复' -Action {
+                Assert-SmokeIdentitySequence `
+                    -LogText (@($identity, $dotweenAot, $aot, $full, $shutdown, $dotweenAot) -join [Environment]::NewLine) `
+                    -Manifest $manifest `
+                    -LogPath 'windows-dotween-duplicate.log' `
+                    -RequireDotween $true
             }
         }
         Assert-Rejected -CaseName '明确失败标记' -Action {

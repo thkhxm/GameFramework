@@ -24,6 +24,13 @@
 # 按席位授权的 DOTween Pro 本体只保留在合法开发者本机
 /Assets/Plugins/Demigiant/
 /Assets/Plugins/Demigiant.meta
+/Assets/Resources/DOTweenSettings.asset
+/Assets/Resources/DOTweenSettings.asset.meta
+/Assets/Resources.meta
+/Assets/TGFLocalLicensed/
+/Assets/TGFLocalLicensed.meta
+/Assets/csc.rsp
+/Assets/csc.rsp.meta
 
 # 本地构建产物
 /[Bb]uild/

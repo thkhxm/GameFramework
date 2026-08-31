@@ -50,10 +50,43 @@ namespace TGF.Game.Editor.Stage4
             ValidateConfigPackage();
             ValidateGeneratedHeaders();
             ValidateHotUpdateDeviceBoundary();
-            if (CommercialTweenAdapterGate.IsAvailable)
+            ValidateTweenBackend();
+        }
+
+        internal static void ValidateTweenBackend()
+        {
+            using (IPresentationTweenService service = PresentationTweenServiceFactory.Create())
             {
-                throw new InvalidOperationException(
-                    "当前仓库没有合法商业 Tween 验证证据，授权门禁不得标记为可用。");
+                bool isBuiltIn = service is BuiltInPresentationTweenService;
+                if (CommercialTweenAdapterGate.IsAvailable)
+                {
+                    if (isBuiltIn
+                        || !PresentationTweenServiceFactory.TryGetLicensedProvider(
+                            out string providerId,
+                            out string coreVersion,
+                            out string proVersion)
+                        || !string.Equals(
+                            providerId,
+                            "demigiant.dotween.aot",
+                            StringComparison.Ordinal)
+                        || !string.Equals(
+                            coreVersion,
+                            CommercialTweenAdapterGate.RequiredCoreVersion,
+                            StringComparison.Ordinal)
+                        || !string.Equals(
+                            proVersion,
+                            CommercialTweenAdapterGate.RequiredProVersion,
+                            StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException(
+                            "DOTween 商业门禁已开启，但 AOT 供应者、版本或工厂选择不一致。");
+                    }
+                }
+                else if (!isBuiltIn)
+                {
+                    throw new InvalidOperationException(
+                        "DOTween 商业门禁关闭时必须继续选择内置 Tween 实现。");
+                }
             }
         }
 

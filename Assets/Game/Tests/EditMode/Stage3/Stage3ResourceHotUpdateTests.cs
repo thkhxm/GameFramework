@@ -1081,6 +1081,37 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
+        public void 本机授权与表现实现元数据不得进入CodePackage()
+        {
+            foreach (string assemblyName in new[]
+                     {
+                         "DOTween",
+                         "DOTweenPro",
+                         "DOTween.Modules",
+                         "DemiLib",
+                         "Assembly-CSharp-firstpass",
+                         "UniTask.DOTween",
+                         "TGF.Game.Presentation.AOT",
+                     })
+            {
+                var descriptor = CreateDescriptor(new byte[] { 1 }, new byte[] { 2 });
+                string address = $"metadata/{assemblyName}.dll";
+                descriptor.files[1].address = address;
+                descriptor.files[1].relativePath = address + ".bytes";
+                descriptor.metadataAddresses[0] = address;
+                descriptor.aotMetadataFingerprintSha256 =
+                    CodePackageValidator.ComputeAotMetadataFingerprint(descriptor.files);
+
+                InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
+                    CodePackageValidator.ValidateShape(descriptor));
+                Assert.That(exception.Message, Does.Contain(assemblyName));
+                Assert.That(
+                    CodePackageValidator.IsLocalOnlyAotMetadataAssembly(assemblyName),
+                    Is.True);
+            }
+        }
+
+        [Test]
         public void BadTopologyAndUnknownDependencyAreRejected()
         {
             var cycle = new[]
@@ -1326,9 +1357,23 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
-        public void HybridClrInstallationAndAotExclusionGatePasses()
+        public void HybridClr安装门必须要求DOTweenAOT本机激活()
         {
-            Assert.DoesNotThrow(Stage3HybridClrGate.ValidateInstallation);
+            string generatedAdapter = Path.GetFullPath(Path.Combine(
+                Application.dataPath,
+                "TGFLocalLicensed",
+                "DOTween",
+                "DotweenPresentationTweenService.Generated.cs"));
+            if (File.Exists(generatedAdapter))
+            {
+                Assert.DoesNotThrow(Stage3HybridClrGate.ValidateInstallation);
+                return;
+            }
+
+            UnityEditor.Build.BuildFailedException exception =
+                Assert.Throws<UnityEditor.Build.BuildFailedException>(
+                    Stage3HybridClrGate.ValidateInstallation);
+            Assert.That(exception.Message, Does.Contain("DOTween AOT"));
         }
 
         private static async UniTask AwaitWithTestTimeoutAsync(

@@ -1,16 +1,16 @@
 # Unity 6.5 2D 游戏框架开发状态
 
-更新时间：2026-08-31T12:28:47.0396835+08:00
-任务结果：**当前 `A1/C2`“DOTween Pro 公共仓库安全本机预检与防泄漏合同”已验证。公开仓库精确忽略 `Assets/Plugins/Demigiant`，Git 未跟踪任何付费文件，公开 `ProjectSettings.asset` 不携带 `DOTWEEN`、`UNITASK_DOTWEEN_SUPPORT` 或 `TGF_DOTWEEN_LICENSED_VALIDATED`。本机预检强制校验原始 `.unitypackage`、安装根 `.meta` 和全部 357 个安装文件的路径、长度、SHA-256，返回 Pro `1.0.430`、Core `1.3.030`、`archive=verified tracked=0`。无付费资产的独立 worktree 首次冷导入因被忽略的 NuGet 依赖未恢复而准确失败；经既有锁定 `RestoreOnly` 恢复后，Unity `6000.5.10f1` 冷导入退出码为 0，Tundra 成功一次，C# 错误、DOTween 缺失引用和编译失败均为 0。该结果不证明 DOTween Setup、asmdef/TMP 模块、商业适配器、生命周期或四平台 Player 验收，商业门禁继续关闭。**
+更新时间：2026-08-31T19:25:17.4749403+08:00
+任务结果：**当前 `A0/C2` 里程碑 `DOTWEEN-AOT-AUTO` 已在合法持证本机验证：官方 Utility Panel Setup 只需执行一次，随后由项目外精确配置包自动供给新检出；Presentation AOT partial 已实际选择 DOTween Core `1.3.030` / Pro `1.0.430`，公共 Git 仍不包含付费字节、本机源码、Settings 或编译符号。独立全新 worktree 从无 Demigiant、无 Library 状态完成导入、激活、验证且 `ProjectSettings.asset` 字节身份不变；公共无资产 worktree 继续使用内置回退并通过受影响测试，标准 Generate All 则先因缺少 DOTween AOT 明确失败。Windows Generate All、SBP、IL2CPP Player 和真实 DOTween AOT smoke 已取得阶段内证据；Android、WebGL、macOS/Xcode/iOS 目标证据仍未完成，不得据此宣称四目标或 Framework 总合同完成。**
 
 ## 1. 当前任务与单一目标
 
 - 项目总目标保持不变：交付可打开、可维护、支持资源与代码热更新、跨平台构建、TGF 联网、测试和性能采样的 Unity `6000.5.10f1` 2D 框架。
 - 项目总验收合同当前为 `A1`，来源仍为 `Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md` 的阶段 0–9、必交付文件和 25.1–25.5 验收清单；未通过项不得降低、替换或删除。
-- 当前唯一 `TaskKey`：`Framework + DOTween Pro 公共仓库安全本机预检与防泄漏合同 + A1 + Stage 4`。
-- 当前验收版本/等级为 `A1/C2`；项目总合同仍为 `A1`。单一结果只允许是付费本体不进入公开 Git 历史、本机包身份可重复核验、公共无资产检出继续零商业依赖编译，以及对应文档和状态准确。商业适配器、最终授权符号、四目标平台 Player 和完整项目完成均不是本任务完成条件。
-- 本任务唯一正式 cwd 为项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 为 `204b911b494ae08cc91bc4060f8ae5d60047b6c8`，远端 `origin` 为公开仓库 `thkhxm/GameFramework`。唯一公开冷导入 worktree 为任务创建的 `C:\dotween-public-01a055e0`，不含 Demigiant 目录；没有从主检出复制 NuGet 或商业资产。
-- AC-1 至 AC-4 及输入未变化的包锁、Luban/TGF、EditMode/PlayMode 和架构证据继续复用；本轮只运行 DOTween 本机包预检、包版本/包锁合同、锁定 NuGet `RestoreOnly` 和一次修复后公开冷导入。Android、WebGL、Stage 7、Player、归档、回滚和完整质量门均未运行或重新解释。
+- 当前唯一 `TaskKey`：`Framework + DOTween Pro 合法本机自动供给与 AOT 适配 + A0 + Stage4/HybridCLR`；里程碑键为 `DOTWEEN-AOT-AUTO`。
+- 当前验收版本/等级为 `A0/C2`；项目总合同仍为 `A1`。本里程碑只闭合持证本机一次 Setup 后的新项目自动供给、Presentation AOT 适配、HybridCLR/CodePackage 边界、公共回退编译及 Windows 物理 Player 证据，不移除 Android、WebGL、iOS 或其他项目总验收项。
+- 本任务唯一正式 cwd 为项目主干 `E:\aiproject\UnityProject\Framework`，启动分支为 `main`，启动 HEAD 为 `fdf74e78f7ca89f92981bad4a506545fc78d1c66`，远端 `origin` 为公开仓库 `thkhxm/GameFramework`。阶段内三个临时 worktree 分别只用于失败诊断、全新自动供给和公共无资产回退；付费文件只进入持证本机的 Git ignore 边界。
+- 本轮运行本机供给、独立冷导入、公共回退、Architecture/Stage3/Stage4、Windows Generate All/SBP/IL2CPP/Player smoke 和脚本合同；未运行 Android 设备、WebGL 浏览器、iOS/macOS、Stage 7 顶层矩阵、发布签名或完整 Framework 质量门，既有其他里程碑结论不被重新解释。
 
 ## 1.1 上一 `c25f` Worktree 冷导入与 PrepareOnly 环境验证切片冻结验收合同 A0
 
@@ -771,6 +771,17 @@
 - 受影响复验由同一 EXE 得到 `[STAGE3_SAME_PLAYER_CODE_SWAP_OK]` 与 `[STAGE3_SAME_PLAYER_CONFIG_CONTENT_SWAP_OK]`。`summary.txt`、v1/v2/data-v2 结果 SHA-256 分别为 `60ff95f2add327c9af10458aa6a210a74e0a2251f4ddb59c623d97e2864423cf`、`97fd5012441325a46d44d2e294463e294a96062ef5e3813f80059a76624e6a6e`、`011cf85924c33438d593e3bb44d02cc802819bf6c09e331d852e652a4b7dfbf9`、`84938f759bb7b2c230a6f41e269debd73ddd615a371bd0d5506dac3a058dc7a0`；三份 binding SHA-256 为 `7f6843425da697c008d3fd3f2d50311c22ee6904c57a3a3ffadc5e0134bcadf9`、`7e2cebab9a0961d7a0c2712fd8788db90274f43845986c3c4583d5c9418abc36`、`7f5e4564df0fb5d13e2b966d7f285d8dce39a372ee61565ddd9ff07d42572b9d`。HTTP 日志命中 CodePackage v2 及 ConfigPackage/ContentPackage data-v2 的 hash、bytes 与 bundle，`server.stderr.log` SHA-256 为 `4cb61b5192738307a9d1b063fe2b72f1c1c823e2feb7b18fa92d23db2a9b4fd0`。
 - 最终只读门禁通过：唯一 EXE、Player 目录和内嵌清单文件仍分别为 `6a3b0d154531e7f2ca5e6d4167a1f1b190fe38ad97ec9d580d222adcc9f20492`、`bbe249f7787f4917cd1e978948a499f511a1d3f5b31fff3063ce7a2829ed7e99`、`1c98775384cef05f255417c72142078507978ba3f0edd304cc1e1f4971cf9117`；live 六包与 v1 逐包一致，`Framework_Data/yoo` 不存在，端口 28765 和相关 Unity/Framework/Python 进程均为 0。冻结字体保持 350200 字节、SHA-256 `e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49`，working raw/HEAD/index blob 均为 `626dd9364f12c6036ec8eae38c4fc73735b9ed23`；`git diff --check` 通过。AC-4 因此改为已验证，但 AC-5 仍受真实外部材料阻塞，AC-6 的 Development 归档仍待后继推进且 Release 归档随 AC-5 受阻；这不代表 AC-7、Stage 9 或 Framework 完成。
 
+## 1.31 当前 DOTween Pro 合法本机自动供给与 AOT 适配 A0
+
+- 用户已确认一次官方 Utility Panel Setup。配置包由 Unity 官方导出入口捕获在项目外 `%LOCALAPPDATA%/TGF.Game.Framework/LicensedAssets/DOTweenPro/1.0.430`，包 SHA-256 为 `392518c4f3ef5f2cadf1048c88bd28653b9383dca12990505ec1d0958ba16e4f`，回执绑定原始包 `2244448acb4b8cbb2ef97794d1c22d7e4225e1a506fec79c357dafcda6d4882f`、Unity `6000.5.10f1`、Core `1.3.030`、Pro `1.0.430` 和官方 Setup 方法；包与回执均未进入 Git。
+- `Invoke-DOTweenProProvisioning.ps1` 解析显式参数、环境变量和本机默认路径，拒绝项目内路径、缺包、回执/哈希漂移与混合安装；新项目使用 Unity `-importPackage`，并在 `finally` 原样恢复导入后处理器写入的 `ProjectSettings.asset`。第二个全新 worktree 起点无 Vendor/Settings/激活/csc/Library，基线 `ProjectSettings.asset` SHA-256 为 `9c6f385a47f5efa25eedc744d4092c0a3b9603006be2bf88a6299e9b5a6f073f`，自动导入后摘要完全相同且 DOTWEEN 类符号为 0；导入、激活、验证日志 SHA-256 分别为 `d1df27d682c847777faa6dbeb10d1c85830e2dcf6154f91a6136a080298b1fff`、`14abe258b3f2e2ba8d536e9ddfe23f1e1603938761d8cd417bab8cd932ef052d`、`db7168a1f665c70f56eb2cbf9ebf03b54aa94d9906b5f387df850d1fe04d750c`，C# 编译/异常命中为 0；第二次幂等供给继续成功且不重复导入。
+- 本机 partial 与 asmref 只落在被忽略的 `Assets/TGFLocalLicensed/DOTween`，`csc.rsp` 只在本机提供 `TGF_DOTWEEN_LICENSED_VALIDATED`。激活回执已升级 schema 2，绑定外部配置包与当前 `DOTweenSettings.asset` SHA-256；主项目最终供给标记为 `[FRAMEWORK_DOTWEEN_PROVISIONING_READY]`，schema 2 激活/验证日志 SHA-256 分别为 `32bb3c548571e3220ef2871f61fdca62f22b11804aed55237dec52d971cdffc6`、`c173c18532f95a0662cde8c183c42a8904823136bb29aedcc61771e9ae2fccec`。
+- `PresentationTweenServiceFactory` 在公共检出创建 `BuiltInPresentationTweenService`，只有同程序集 partial 同时提供服务与精确版本元数据时才选择 `DotweenPresentationTweenService`。适配器覆盖完成终值、取消、同 owner 替换、apply 异常清理、Release/Dispose，并只在 Player 实际完成一次 Tween 后发出唯一 `[FRAMEWORK_DOTWEEN_AOT_READY]`。主项目 Architecture `46/46`、Stage3 `97/97`、Stage4 EditMode `18/18`、Stage4 PlayMode `13/13` 通过，NUnit SHA-256 依次为 `05c153371fedc01cceac7aeacb22efa9aabcb96a49736832ea81c71691dd560d`、`7bc27994decafd70e62a1d2e0cab10cf74126902939171ee9021c9cb93c3bb2c`、`b670c2322d1ec1268dfffc47897d93d65142f4be17fc70b6cdf38fcef6963b5d`、`95be2bccdf0b7d5ed7bef1141586c2a5c5714b336fc84895860f240da0ffda29`。
+- 公共无资产 worktree 没有 Demigiant、Settings、激活文件或 csc，受影响 Stage3 fixture `62/62`、Stage4 EditMode `18/18`、PlayMode `13/13` 通过，SHA-256 分别为 `986231d2d00bdd00591c2742fe17f6b78f5d745df62ad9072604dda3e06001ed`、`8f8332802f12cae4269440094ab1ddebf8383b29259c79a88cb137c0a89dbd11`、`923891d1fd6f3e1fe893cd6b09e80e2da14c75f758d8b73e45e6a0a67e66ff0c`。首次冷 Stage3 全 fixture 的 90/97 暴露 DOTween 门顺序、Ordinal 指纹和 5 条冷 PlayerLoop 超时；前两项修复后同一受影响 fixture 62/62，5 条超时未复现，没有把首轮失败当作通过。
+- HybridCLR 仍固定六个 `TGF.Game.HotUpdate.*`；架构门拒绝 DOTween/Core/Pro/DemiLib/UniTask bridge 和 `Assembly-CSharp-firstpass`。CodePackage 删除 `TGF.Game.Presentation.AOT` 元数据，生成器同时过滤所有本机商业载体并物理清除未登记残留；最终六 HotUpdate、108 AOT 元数据、0 本机元数据的 SBP 通过。阶段内 Windows Generate All 日志 SHA-256 为 `fdb3883029aa67ff854dcf035a2f3fd935256e4fc8f682b3b5573ecea556b7e3`，裁剪后 `DOTween.dll`、`DOTweenPro.dll`、`TGF.Game.Presentation.AOT.dll` 均存在，六 HotUpdate 商业 AssemblyRef 为 0。
+- 阶段内首轮 Windows Development IL2CPP 构建成功，BuildReport 绑定 `sourceRevision=fdf74e78f7ca89f92981bad4a506545fc78d1c66`、Unity `6000.5.10f1`、结果 `Succeeded`、错误 0；真实 Player smoke 以 `-RequireDotweenAot` 通过，日志 `windows-player-20260831-100832-089-34120.log` SHA-256 为 `3e991cfe439d3e81c435753475a215a11cc04482a38a6591e19c327f15681568`。该首轮产物不是提交后最终绑定证据；实现提交后必须再构建并以新 HEAD 重跑 smoke，未完成前不得宣称最终工件闭合。
+- 项目内配置包与项目外缺包两个负例均在启动 Unity 前拒绝；Player smoke 四平台脚本合同、包版本合同、72 个 PowerShell AST、`git diff --check` 和公开 index 防泄漏门均通过。Android 物理设备、WebGL 浏览器和 macOS/Xcode/iOS 设备仍是 DOTween 四目标剩余验收，不因 Windows 结果降级或删除。
+
 ## 8. 上一里程碑不可变结论
 
 - Stage 7 唯一正式矩阵 9/9 轮有效，分类为 `same-process-third-snapshot-stall`。
@@ -780,8 +791,8 @@
 
 ## 9. 治理账本
 
-- 当前 TaskKey 从读取全局规范后的 `main@204b911b494ae08cc91bc4060f8ae5d60047b6c8` 基线累计活跃执行约 35 分钟，未触达 90 分钟或 4 小时强制边界；上下文压缩 `0/2`，验收合同只从提交当前安装改为用户批准的公共仓库安全路径 `A1`。
-- 本任务复用 `2/3` 个直接只读子代理完成门禁和公开检出审计；子代理未写文件、未运行 Unity/构建/测试且未派生。主代理是唯一写入者、Unity/NuGet 运行者、暂存者、合并者和验收判断者。
-- 验证预算为：本机完整包预检多轮定向收敛，最终覆盖完整 357 文件锁；包版本合同按每次直接修复定向复验并最终通过；公开 Unity 冷导入 `2/2`，第一次因 NuGet 未恢复失败，锁定恢复后第二次成功。Player、四目标构建、EditMode/PlayMode、ADB、设备、Stage 7、归档和回滚均为 0。
-- 提交只允许包含 `.gitignore`、公开锁定/预检与包版本合同、DOTween 说明、受影响状态文档；`Assets/Plugins/Demigiant/**`、三项授权资产宏、`ProjectSettings/PackageManagerSettings.asset`、临时 worktree 的字体/URP 漂移和所有忽略日志均不得暂存。提交和推送后必须核对远端 `main` 指向、付费路径跟踪数 0 及本机剩余未跟踪项。
-- 本阶段结束后的下一项目级动作仍由总合同决定；DOTween 后续只能在具备完整席位授权的私有交付边界内完成 Setup、商业适配器、生命周期与四目标验证。Android 物理设备、WebGL、Stage 7、AC-5 至 AC-7 等既有未完成项原样保留，本阶段不创建或替代它们。
+- 当前 TaskKey 从读取全局规范后的 `main@fdf74e78f7ca89f92981bad4a506545fc78d1c66` 基线累计活跃执行已超过 4 小时；90 分钟检查点与 4 小时扩展治理均已复核范围、依赖官方依据、公开授权边界、Git 状态、失败记录和最终质量门，验收合同未降低。上下文压缩已发生 1 次并按同一任务收敛状态。
+- 本里程碑使用满额 `3/3` 个直接且未派生的子代理，分别只读审计本机供给、官方 Setup API 和 AOT 适配设计；主代理是唯一文件写入、Unity/NuGet/Player 运行、暂存、提交、推送与验收判断者。
+- 验证包含一次官方 Setup/捕获、两个全新持证导入诊断、一次公共无资产冷导入、多轮定向失败修复、最终本机 schema 2 供给、Architecture/Stage3/Stage4、Generate All、SBP、Windows IL2CPP 与 Player smoke。首轮异步 ImportPackage、错误 smoke 顺序、未登记元数据残留、文化排序指纹和公共冷测试失败均保留根因后再复验；没有用重试、延长阈值或替代结果冒充通过。
+- 候选提交只允许当前 DOTween 供给/适配/边界、受影响测试/构建脚本、CodePackage Presentation 元数据删除和中文文档/状态；`Assets/Plugins/Demigiant/**`、Settings、本机 partial/asmref/receipt、`csc.rsp`、外部配置包、`ProjectSettings/PackageManagerSettings.asset`、临时 worktree 字体/URP 漂移及所有日志/工件均不得暂存。提交和推送后必须核对远端 `main`、付费路径跟踪数 0 和唯一用户未跟踪项。
+- 实现提交后的下一动作固定为以新 HEAD 重跑 Windows 完整构建与 `-RequireDotweenAot` smoke，再记录提交绑定证据并推送。Android 物理设备、WebGL 浏览器、macOS/Xcode/iOS 设备、Stage 7 与项目其他未完成验收原样保留，不由本里程碑替代。

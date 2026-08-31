@@ -17,6 +17,15 @@ $stage3BuildGateSource = Join-Path $resolvedProject 'Assets\Game\Editor\Stage3\S
 $dotweenLocalValidatorScript = Join-Path `
     $resolvedProject `
     'Tools\Validation\Test-DOTweenProLocalPackage.ps1'
+$dotweenProvisioningScript = Join-Path `
+    $resolvedProject `
+    'Tools\DOTween\Invoke-DOTweenProProvisioning.ps1'
+$dotweenCaptureScript = Join-Path `
+    $resolvedProject `
+    'Tools\DOTween\Capture-DOTweenProConfiguredPackage.ps1'
+$hybridClrGenerateAllScript = Join-Path `
+    $resolvedProject `
+    'Tools\HybridCLR\Invoke-GenerateAll.ps1'
 $dotweenLockPath = Join-Path `
     $resolvedProject `
     'Tools\Validation\DOTweenProLocalPackage.lock.json'
@@ -106,6 +115,9 @@ Assert-PowerShellScriptParses -Path $frameworkCiScript
 Assert-PowerShellScriptParses -Path $workflowGateScript
 Assert-PowerShellScriptParses -Path $workflowGateFunction
 Assert-PowerShellScriptParses -Path $dotweenLocalValidatorScript
+Assert-PowerShellScriptParses -Path $dotweenProvisioningScript
+Assert-PowerShellScriptParses -Path $dotweenCaptureScript
+Assert-PowerShellScriptParses -Path $hybridClrGenerateAllScript
 
 if (-not (Test-Path -LiteralPath $dotweenLockPath -PathType Leaf)) {
     throw "DOTween Pro 本机锁定清单不存在：$dotweenLockPath。"
@@ -235,6 +247,39 @@ foreach ($requiredContract in @(
 }
 
 $frameworkBuildText = Read-RequiredSource -Path $frameworkBuildScript
+$hybridClrGenerateAllText = Read-RequiredSource -Path $hybridClrGenerateAllScript
+$dotweenProvisioningText = Read-RequiredSource -Path $dotweenProvisioningScript
+$dotweenImportIndex = $dotweenProvisioningText.IndexOf(
+    "'-importPackage'",
+    [StringComparison]::Ordinal)
+$dotweenActivationIndex = $dotweenProvisioningText.IndexOf(
+    'ActivateConfiguredForCli',
+    [StringComparison]::Ordinal)
+if ($dotweenImportIndex -lt 0 `
+    -or $dotweenActivationIndex -le $dotweenImportIndex `
+    -or $dotweenProvisioningText.Contains(
+        'ImportConfiguredForCli',
+        [StringComparison]::Ordinal) `
+    -or $dotweenProvisioningText -notmatch
+        '(?s)ReadAllBytes\(\$projectSettingsPath\).{0,1600}finally\s*\{.{0,400}WriteAllBytes\(\$projectSettingsPath') {
+    throw 'DOTween Pro 自动供给必须使用 Unity -importPackage，并在激活前原样恢复 ProjectSettings 字节。'
+}
+$provisionIndex = $hybridClrGenerateAllText.IndexOf(
+    'Invoke-DOTweenProProvisioning.ps1',
+    [StringComparison]::Ordinal)
+$generateAllUnityIndex = $hybridClrGenerateAllText.IndexOf(
+    '$UnityCommand run $resolvedProject',
+    [StringComparison]::Ordinal)
+if ($provisionIndex -lt 0 `
+    -or $generateAllUnityIndex -le $provisionIndex `
+    -or $hybridClrGenerateAllText -notmatch
+        "\[FRAMEWORK_DOTWEEN_PROVISIONING_READY\]|Invoke-DOTweenProProvisioning") {
+    throw 'HybridCLR Generate All 必须先完成 DOTween Pro 本机自动供给，再启动生成 Unity 进程。'
+}
+if ($frameworkBuildText -notmatch
+    '(?s)DOTweenProConfiguredPackagePath.{0,12000}Invoke-GenerateAll\.ps1.{0,1600}DOTweenProConfiguredPackagePath') {
+    throw 'Framework 构建入口未把显式 DOTween Pro 本机配置包路径传递到 Generate All。'
+}
 $compatibilityBindingPattern = [regex]::new(
     '(?s)FrameworkReleaseCompatibilityValidator\.ValidateForCli''.{0,800}' +
     '''-stage3PackageVersion''\s*,\s*\$PackageVersion')

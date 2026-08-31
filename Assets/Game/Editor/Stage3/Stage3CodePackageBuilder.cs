@@ -261,7 +261,8 @@ namespace TGF.Game.Editor.Stage3
             foreach (var source in metadataFiles)
             {
                 var assemblyName = Path.GetFileNameWithoutExtension(source);
-                if (hotUpdateNames.Contains(assemblyName))
+                if (hotUpdateNames.Contains(assemblyName)
+                    || CodePackageValidator.IsLocalOnlyAotMetadataAssembly(assemblyName))
                 {
                     continue;
                 }
@@ -368,6 +369,15 @@ namespace TGF.Game.Editor.Stage3
                     {
                         AssetDatabase.DeleteAsset(path);
                     }
+                }
+
+                var absoluteDirectory = ToAbsoluteAssetPath(directory);
+                foreach (var residualFile in Directory.GetFiles(
+                             absoluteDirectory,
+                             "*",
+                             SearchOption.TopDirectoryOnly))
+                {
+                    File.Delete(residualFile);
                 }
             }
         }

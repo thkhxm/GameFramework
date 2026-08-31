@@ -14,6 +14,8 @@ param(
 
     [string]$OutputPath = '',
 
+    [string]$DOTweenProConfiguredPackagePath = '',
+
     [ValidateLength(1, 128)]
     [ValidatePattern('^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?\z')]
     [ValidateScript({
@@ -192,7 +194,7 @@ $buildStartedAtUtc = [DateTime]::UtcNow
 Push-Location $resolvedProject
 try {
     if (-not $UsePreparedContent) {
-        Invoke-CheckedProcess -FilePath 'pwsh' -Arguments @(
+        $generateAllArguments = @(
             '-NoProfile',
             '-File',
             (Join-Path $resolvedProject 'Tools\HybridCLR\Invoke-GenerateAll.ps1'),
@@ -203,6 +205,12 @@ try {
             '-LogPath',
             $hybridLog
         )
+        if (-not [string]::IsNullOrWhiteSpace($DOTweenProConfiguredPackagePath)) {
+            $generateAllArguments += @(
+                '-DOTweenProConfiguredPackagePath',
+                [IO.Path]::GetFullPath($DOTweenProConfiguredPackagePath))
+        }
+        Invoke-CheckedProcess -FilePath 'pwsh' -Arguments $generateAllArguments
 
         Invoke-UnityMethod `
             -Method 'TGF.Game.Editor.Build.FrameworkBuildManifestGenerator.GenerateForCli' `

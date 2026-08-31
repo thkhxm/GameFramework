@@ -121,7 +121,7 @@ Windows 正式构建必须在 Player 冒烟和归档前完成外部 Authenticode
 
 ## 6. 四平台冒烟入口
 
-Windows 会启动精确 Player。四个平台的普通 Player 冒烟与 WebGL 浏览器侧都拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 和 TGF 结构化 `Error/Fatal/Critical` 事件，并只接受“本轮内嵌 `BuildManifest.json` 完整身份日志 → `[FRAMEWORK_IL2CPP_MESSAGEPACK_AOT_READY]` → `[FRAMEWORK_SMOKE_FULL_READY]` → `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`”的严格顺序；三个成功标记都必须恰好出现一次。最后一个标记只会在热更新解绑、表现层释放和基础服务逆序关闭全部成功后发出。Windows 还要求进程以 0 退出；Android 会继续采集到原 PID 消失并在稳定窗口后复扫最终日志；iOS 使用 `devicectl --console` 等待应用退出并复扫 stdout/stderr；WebGL 在标记后保留一秒页面异常与崩溃观察窗口。缺失、重复、倒序、身份不匹配、标记后错误或受支持平台退出失败都会 fail closed：
+Windows 会启动精确 Player。四个平台的普通 Player 冒烟与 WebGL 浏览器侧都拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 和 TGF 结构化 `Error/Fatal/Critical` 事件，并只接受“本轮内嵌 `BuildManifest.json` 完整身份日志 → 全部必需 AOT 标记 → `[FRAMEWORK_SMOKE_FULL_READY]` → `[FRAMEWORK_SMOKE_SHUTDOWN_READY]`”的严格边界；MessagePack AOT、完整就绪与安全关闭标记都必须恰好出现一次。持证 Windows 构建还要求 `[FRAMEWORK_DOTWEEN_AOT_READY]` 恰好一次，它与 MessagePack 标记的相对先后不固定，但二者都必须位于身份之后、完整就绪之前。最后一个标记只会在热更新解绑、表现层释放和基础服务逆序关闭全部成功后发出。Windows 还要求进程以 0 退出；Android 会继续采集到原 PID 消失并在稳定窗口后复扫最终日志；iOS 使用 `devicectl --console` 等待应用退出并复扫 stdout/stderr；WebGL 在标记后保留一秒页面异常与崩溃观察窗口。缺失、重复、倒序、身份不匹配、标记后错误或受支持平台退出失败都会 fail closed：
 
 ```powershell
 pwsh -NoProfile -File Tools/Build/Invoke-WindowsPlayerSmoke.ps1 `

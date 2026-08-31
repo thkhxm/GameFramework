@@ -44,7 +44,7 @@ namespace TGF.Game.Presentation.Runtime
         private InputSystemUIInputModule configuredInputModule;
         private bool addedInputModule;
         private UiRoot uiRoot;
-        private BuiltInPresentationTweenService tweenService;
+        private IPresentationTweenService tweenService;
         private InputCommandRouter inputRouter;
         private InputRebindingService rebindingService;
         private CinemachineCameraService cameraService;
@@ -128,7 +128,7 @@ namespace TGF.Game.Presentation.Runtime
             {
                 uiRoot = Instantiate(settings.UiRootPrefab, transform, false);
                 uiRoot.name = "UIRoot";
-                tweenService = new BuiltInPresentationTweenService();
+                tweenService = PresentationTweenServiceFactory.Create();
                 var transitions = new BuiltInViewTransitionService(tweenService);
                 UI = new UiService(uiRoot, new PrefabUiPanelFactory(gameContext.Resources, transitions));
                 foreach (UiPanelAssetEntry entry in settings.Panels)
@@ -255,7 +255,7 @@ namespace TGF.Game.Presentation.Runtime
             UI = null;
             RunCleanup(() => ui?.Dispose(), failures);
 
-            BuiltInPresentationTweenService tween = tweenService;
+            IPresentationTweenService tween = tweenService;
             tweenService = null;
             RunCleanup(() => tween?.Dispose(), failures);
 

@@ -4,10 +4,31 @@ param(
     [string]$Target = 'Windows',
     [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [string]$UnityCommand = 'unity',
+    [string]$DOTweenProConfiguredPackagePath = '',
     [string]$LogPath = (Join-Path $ProjectPath "Logs\Stage3Validation\hybridclr-$Target.log")
 )
 
 $ErrorActionPreference = 'Stop'
+$resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
+$provisionArguments = @(
+    '-NoProfile',
+    '-File',
+    (Join-Path $resolvedProject 'Tools\DOTween\Invoke-DOTweenProProvisioning.ps1'),
+    '-ProjectPath',
+    $resolvedProject,
+    '-UnityCommand',
+    $UnityCommand
+)
+if (-not [string]::IsNullOrWhiteSpace($DOTweenProConfiguredPackagePath)) {
+    $provisionArguments += @(
+        '-ConfiguredPackagePath',
+        [IO.Path]::GetFullPath($DOTweenProConfiguredPackagePath))
+}
+& pwsh @provisionArguments
+if ($LASTEXITCODE -ne 0) {
+    throw 'HybridCLR Generate All 的 DOTween Pro 自动供给失败。'
+}
+
 $methods = @{
     Windows = 'TGF.Game.Editor.Stage3.Stage3HybridClrGate.GenerateAllWindows'
     Android = 'TGF.Game.Editor.Stage3.Stage3HybridClrGate.GenerateAllAndroid'
@@ -17,7 +38,7 @@ $methods = @{
 
 $logDirectory = Split-Path -Parent $LogPath
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-& $UnityCommand run $ProjectPath `
+& $UnityCommand run $resolvedProject `
     --timeout 3600 `
     --non-interactive `
     --format json `

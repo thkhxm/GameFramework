@@ -8,6 +8,7 @@
 - HybridCLR 固定六个真实 HotUpdate 程序集：Entry、Gameplay、Activities、UI、NetworkHandlers、ConfigGenerated；AOT 不引用其具体类型。
 - YooAsset 固定六包：Bootstrap、Code、Config、Localization、Content、Platform；包含下载、版本账本、原子切换、上一稳定版本回滚和 Lease 生命周期。
 - Luban、uGUI/TMP、Input System、Cinemachine、2D Animation、MessagePack 存档迁移、伪本地化与 Noto Sans SC 资源均有确定性生成或静态门禁。
+- DOTween Pro/Core 由持证开发机的一次性官方 Setup 配置包自动供给到新项目，只进入 Presentation AOT；公开仓库不含付费字节，缺少合法本机包时标准构建明确失败。
 - TGF `v2.2.0` 契约可确定性同步；AOT HTTP/WebSocket、握手、鉴权、心跳、超时、取消、乱序、重连和 WebGL `.jslib` 传输已实现。Bootstrap 组合根会依据运行时 `BuildManifest.json` 创建真实 TGF 服务或明确的“未配置”服务，不再使用延后接入占位。
 - Jobs/Burst 是默认性能实现；空间查询、Grid A* 与 FlowField 已落地。Entities 保持默认关闭，商业 A* Pro 通过显式不可用门禁与内置实现隔离。
 - 阶段 9 提供六个 Build Profile、运行时发布身份、统一完整构建入口、Windows/Android/WebGL/iOS 冒烟入口、矩阵 CI、LFS 完整性检查和可追踪归档。
@@ -61,7 +62,7 @@ Unity CLI `1.0.0-beta.5` 仍是实验版本；自动化固定精确版本、显�
 
 ## 尚未解除的外部门禁
 
-- DOTween Pro/Core 与 A* Pathfinding Project Pro 必须由用户提供合法授权资产；公开仓库不会重新分发付费本体。DOTween 的本机包身份按 [本机安装与预检](Docs/DOTWEEN_PRO_LOCAL_SETUP.md) 核验，完整接入仍需 Setup、适配器、四目标编译和生命周期证据。
+- DOTween Pro/Core 与 A* Pathfinding Project Pro 必须由用户提供合法授权资产；公开仓库不会重新分发付费本体。DOTween 已建立[本机自动供给与 AOT 边界](Docs/DOTWEEN_PRO_LOCAL_SETUP.md)，Windows IL2CPP/AOT 与真实 Player smoke 已有本轮入口；Android、WebGL、iOS 仍须分别完成目标构建和平台冒烟。
 - Android 最终设备冒烟需要一台显式选择且已授权的物理设备；模拟器不能替代。
 - iOS 最终签名、Xcode 编译、设备冒烟和目标设备性能采样需要 macOS、完整 Xcode、签名身份与真实 iOS 设备；Windows 只能生成并静态校验 Xcode 工程。
 

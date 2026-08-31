@@ -4,7 +4,8 @@
   "references": [
     "HybridCLR.Editor",
     "MessagePack.Unity",
-    "NuGetForUnity"
+    "NuGetForUnity",
+    "TGF.Game.Presentation.AOT"
   ],
   "includePlatforms": [
     "Editor"

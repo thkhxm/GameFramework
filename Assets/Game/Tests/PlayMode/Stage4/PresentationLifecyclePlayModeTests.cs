@@ -17,10 +17,10 @@ namespace TGF.Game.Tests.PlayMode.Stage4
     public sealed class PresentationLifecyclePlayModeTests
     {
         [UnityTest]
-        public IEnumerator 内置Tween取消后应终止且释放owner() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 当前Tween后端取消后应终止且释放owner() => UniTask.ToCoroutine(async () =>
         {
             var target = new GameObject("TweenTarget", typeof(RectTransform), typeof(CanvasGroup));
-            var tween = new BuiltInPresentationTweenService();
+            IPresentationTweenService tween = PresentationTweenServiceFactory.Create();
             var transitions = new BuiltInViewTransitionService(tween, 1f, 1f);
             var cancellation = new CancellationTokenSource();
             UniTask operation = transitions.PlayOpenAsync(target.GetComponent<RectTransform>(), cancellation.Token);
@@ -43,6 +43,105 @@ namespace TGF.Game.Tests.PlayMode.Stage4
             cancellation.Dispose();
             Object.Destroy(target);
             await UniTask.Yield();
+        });
+
+        [UnityTest]
+        public IEnumerator 当前Tween后端必须完成并应用精确终值() => UniTask.ToCoroutine(async () =>
+        {
+            var owner = new object();
+            var values = new List<float>();
+            using (IPresentationTweenService tween = PresentationTweenServiceFactory.Create())
+            {
+                await tween.TweenFloatAsync(
+                    owner,
+                    0f,
+                    1f,
+                    0.05f,
+                    PresentationEase.EaseInOutCubic,
+                    values.Add,
+                    CancellationToken.None);
+            }
+
+            Assert.That(values, Has.Count.GreaterThan(1));
+            Assert.That(values[0], Is.EqualTo(0f));
+            Assert.That(values[values.Count - 1], Is.EqualTo(1f));
+        });
+
+        [UnityTest]
+        public IEnumerator 当前Tween后端同owner新操作必须取消旧操作() => UniTask.ToCoroutine(async () =>
+        {
+            var owner = new object();
+            using (IPresentationTweenService tween = PresentationTweenServiceFactory.Create())
+            {
+                UniTask first = tween.TweenFloatAsync(
+                    owner,
+                    0f,
+                    1f,
+                    1f,
+                    PresentationEase.Linear,
+                    _ => { },
+                    CancellationToken.None);
+                await UniTask.Yield();
+                UniTask second = tween.TweenFloatAsync(
+                    owner,
+                    0f,
+                    1f,
+                    0.01f,
+                    PresentationEase.Linear,
+                    _ => { },
+                    CancellationToken.None);
+
+                bool firstCancelled = false;
+                try
+                {
+                    await first;
+                }
+                catch (System.OperationCanceledException)
+                {
+                    firstCancelled = true;
+                }
+
+                Assert.That(firstCancelled, Is.True);
+                await second;
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator 当前Tween后端apply异常后owner必须可复用() => UniTask.ToCoroutine(async () =>
+        {
+            var owner = new object();
+            using (IPresentationTweenService tween = PresentationTweenServiceFactory.Create())
+            {
+                bool applyFailed = false;
+                try
+                {
+                    await tween.TweenFloatAsync(
+                        owner,
+                        0f,
+                        1f,
+                        0.1f,
+                        PresentationEase.Linear,
+                        _ => throw new System.InvalidOperationException("注入 apply 失败。"),
+                        CancellationToken.None);
+                }
+                catch (System.InvalidOperationException)
+                {
+                    applyFailed = true;
+                }
+
+                Assert.That(applyFailed, Is.True);
+
+                float final = 0f;
+                await tween.TweenFloatAsync(
+                    owner,
+                    0f,
+                    1f,
+                    0f,
+                    PresentationEase.Linear,
+                    value => final = value,
+                    CancellationToken.None);
+                Assert.That(final, Is.EqualTo(1f));
+            }
         });
 
         [UnityTest]

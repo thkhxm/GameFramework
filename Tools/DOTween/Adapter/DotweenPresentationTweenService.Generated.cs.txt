@@ -1,0 +1,228 @@
+#if !TGF_DOTWEEN_LICENSED_VALIDATED
+#error DOTween AOT 本机实现缺少授权激活标记。
+#endif
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using DG.Tweening;
+using UnityEngine;
+using UnityEngine.Scripting;
+
+namespace TGF.Game.Presentation.Effects
+{
+    [Preserve]
+    internal sealed class DotweenPresentationTweenService : IPresentationTweenService
+    {
+        private const string ReadyMarker = "[FRAMEWORK_DOTWEEN_AOT_READY]";
+
+        private readonly Dictionary<object, Operation> operations =
+            new Dictionary<object, Operation>();
+        private bool disposed;
+
+        public DotweenPresentationTweenService()
+        {
+            DOTween.Init(recycleAllByDefault: true, useSafeMode: true, LogBehaviour.ErrorsOnly);
+        }
+
+        public async UniTask TweenFloatAsync(
+            object owner,
+            float from,
+            float to,
+            float durationSeconds,
+            PresentationEase ease,
+            Action<float> apply,
+            CancellationToken token)
+        {
+            ThrowIfDisposed();
+            if (owner == null)
+            {
+                throw new ArgumentNullException(nameof(owner));
+            }
+
+            if (apply == null)
+            {
+                throw new ArgumentNullException(nameof(apply));
+            }
+
+            token.ThrowIfCancellationRequested();
+            Cancel(owner);
+            if (durationSeconds <= 0f)
+            {
+                apply(to);
+                return;
+            }
+
+            var operation = new Operation(token, from);
+            operations.Add(owner, operation);
+            try
+            {
+                apply(from);
+                operation.Tween = DOTween.To(
+                        () => operation.Value,
+                        value => operation.Value = value,
+                        to,
+                        durationSeconds)
+                    .SetEase(ToDotweenEase(ease))
+                    .SetUpdate(UpdateType.Normal, isIndependentUpdate: true)
+                    .SetTarget(owner)
+                    .SetRecyclable(false)
+                    .SetAutoKill(true);
+
+                while (operation.Tween.active && !operation.Tween.IsComplete())
+                {
+                    await UniTask.Yield(PlayerLoopTiming.LastUpdate, operation.Token);
+                    apply(operation.Value);
+                }
+
+                operation.Token.ThrowIfCancellationRequested();
+                apply(to);
+                if (!Application.isEditor)
+                {
+                    DotweenAotRuntimeEvidence.ReportOnce(ReadyMarker);
+                }
+            }
+            finally
+            {
+                if (operations.TryGetValue(owner, out Operation active)
+                    && ReferenceEquals(active, operation))
+                {
+                    operations.Remove(owner);
+                }
+
+                operation.CancelAndDispose();
+            }
+        }
+
+        public void Cancel(object owner)
+        {
+            if (owner == null || !operations.TryGetValue(owner, out Operation operation))
+            {
+                return;
+            }
+
+            operations.Remove(owner);
+            operation.Cancel();
+        }
+
+        public void Release(object owner)
+        {
+            Cancel(owner);
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            Operation[] active = new Operation[operations.Count];
+            operations.Values.CopyTo(active, 0);
+            operations.Clear();
+            foreach (Operation operation in active)
+            {
+                operation.Cancel();
+            }
+        }
+
+        private static Ease ToDotweenEase(PresentationEase ease)
+        {
+            switch (ease)
+            {
+                case PresentationEase.Linear:
+                    return Ease.Linear;
+                case PresentationEase.EaseOutCubic:
+                    return Ease.OutCubic;
+                case PresentationEase.EaseInCubic:
+                    return Ease.InCubic;
+                case PresentationEase.EaseInOutCubic:
+                    return Ease.InOutCubic;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(ease), ease, "未知表现缓动类型。");
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (disposed)
+            {
+                throw new ObjectDisposedException(nameof(DotweenPresentationTweenService));
+            }
+        }
+
+        private sealed class Operation
+        {
+            private readonly CancellationTokenSource cancellation;
+            private bool disposed;
+
+            public Operation(CancellationToken token, float value)
+            {
+                cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+                Value = value;
+            }
+
+            public CancellationToken Token => cancellation.Token;
+
+            public float Value { get; set; }
+
+            public Tween Tween { get; set; }
+
+            public void Cancel()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                cancellation.Cancel();
+                if (Tween != null && Tween.active)
+                {
+                    Tween.Kill(complete: false);
+                }
+            }
+
+            public void CancelAndDispose()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                Cancel();
+                disposed = true;
+                cancellation.Dispose();
+            }
+        }
+    }
+
+    internal static class DotweenAotRuntimeEvidence
+    {
+        private static int reported;
+
+        public static void ReportOnce(string marker)
+        {
+            if (Interlocked.Exchange(ref reported, 1) == 0)
+            {
+                Debug.Log(marker + " DOTween Core 1.3.030 已由 AOT 表现服务完成真实 Tween。");
+            }
+        }
+    }
+
+    public static partial class PresentationTweenServiceFactory
+    {
+        static partial void CreateLicensed(ref IPresentationTweenService service)
+        {
+            service = new DotweenPresentationTweenService();
+        }
+
+        static partial void ResolveLicensedProvider(ref LicensedProviderMetadata metadata)
+        {
+            metadata.ProviderId = "demigiant.dotween.aot";
+            metadata.CoreVersion = "1.3.030";
+            metadata.ProVersion = "1.0.430";
+        }
+    }
+}

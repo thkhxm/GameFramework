@@ -138,6 +138,19 @@ namespace TGF.Game.Resource
 
     public static class CodePackageValidator
     {
+        private static readonly string[] LocalOnlyAotMetadataAssemblyPrefixes =
+        {
+            "DOTween",
+            "DemiLib",
+        };
+
+        private static readonly string[] LocalOnlyAotMetadataAssemblyNames =
+        {
+            "Assembly-CSharp-firstpass",
+            "TGF.Game.Presentation.AOT",
+            "UniTask.DOTween",
+        };
+
         public static void ValidateShape(CodePackageDescriptor descriptor)
         {
             if (descriptor == null)
@@ -194,6 +207,13 @@ namespace TGF.Game.Resource
                     || !Sha256Utility.IsValidHex(file.sha256))
                 {
                     throw new InvalidDataException($"代码包文件描述无效，索引：{index}。");
+                }
+
+                if (file.kind == CodePackageFileKind.AotMetadata
+                    && IsLocalOnlyAotMetadataPath(file.relativePath))
+                {
+                    throw new InvalidDataException(
+                        $"代码包不得分发本机授权或表现实现的 AOT 元数据：{file.relativePath}。");
                 }
 
                 if (!fileAddresses.Add(file.address))
@@ -293,6 +313,41 @@ namespace TGF.Game.Resource
             }
 
             TopologicalSort(descriptor.assemblies);
+        }
+
+        public static bool IsLocalOnlyAotMetadataAssembly(string assemblyName)
+        {
+            if (string.IsNullOrWhiteSpace(assemblyName))
+            {
+                return false;
+            }
+
+            if (LocalOnlyAotMetadataAssemblyNames.Contains(
+                    assemblyName,
+                    StringComparer.Ordinal))
+            {
+                return true;
+            }
+
+            return LocalOnlyAotMetadataAssemblyPrefixes.Any(prefix =>
+                assemblyName.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
+        private static bool IsLocalOnlyAotMetadataPath(string relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath)
+                || !relativePath.StartsWith("metadata/", StringComparison.Ordinal)
+                || !relativePath.EndsWith(".dll.bytes", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            const string prefix = "metadata/";
+            const string suffix = ".dll.bytes";
+            string assemblyName = relativePath.Substring(
+                prefix.Length,
+                relativePath.Length - prefix.Length - suffix.Length);
+            return IsLocalOnlyAotMetadataAssembly(assemblyName);
         }
 
         public static string ComputeAotMetadataFingerprint(

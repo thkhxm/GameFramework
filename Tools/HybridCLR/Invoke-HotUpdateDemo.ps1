@@ -2,6 +2,7 @@
 param(
     [string]$ProjectPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [string]$UnityCommand = 'unity',
+    [string]$DOTweenProConfiguredPackagePath = '',
     [ValidateRange(1025, 65535)]
     [int]$Port = 18765,
     [ValidateRange(300, 14400)]
@@ -804,6 +805,26 @@ $embeddedManifestPath = Join-Path $demoRoot 'Player\Framework_Data\StreamingAsse
 $resumeToolingSha256 = ''
 if ($ResumeDataV2Only -and $SkipBuild) {
     throw 'data-v2 续建入口与 -SkipBuild 互斥；必须先续建，再单独执行一次 -SkipBuild。'
+}
+if (-not $ResumeDataV2Only -and -not $SkipBuild) {
+    $provisionArguments = @(
+        '-NoProfile',
+        '-File',
+        (Join-Path $resolvedProject 'Tools\DOTween\Invoke-DOTweenProProvisioning.ps1'),
+        '-ProjectPath',
+        $resolvedProject,
+        '-UnityCommand',
+        $UnityCommand
+    )
+    if (-not [string]::IsNullOrWhiteSpace($DOTweenProConfiguredPackagePath)) {
+        $provisionArguments += @(
+            '-ConfiguredPackagePath',
+            [IO.Path]::GetFullPath($DOTweenProConfiguredPackagePath))
+    }
+    & pwsh @provisionArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw '阶段三热更新演示的 DOTween Pro 自动供给失败。'
+    }
 }
 if ($ResumeDataV2Only) {
     $sourceRevision = $resumePlayerSourceRevision

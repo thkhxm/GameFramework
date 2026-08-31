@@ -2445,7 +2445,8 @@ try {
                         'Builds\Development\Windows\TGFFramework.exe'
                     }
                     & pwsh -NoProfile -File 'Tools\Build\Invoke-WindowsPlayerSmoke.ps1' `
-                        -PlayerPath $playerPath
+                        -PlayerPath $playerPath `
+                        -RequireDotweenAot
                 }
                 $script:platformSmokeCompleted = $true
 

@@ -72,10 +72,10 @@
 
 | 组件 | 要求版本 | 当前状态 | 解除阻塞条件 |
 | --- | ---: | --- | --- |
-| DOTween Pro / Core | Pro `1.0.430` / Core `1.3.030` | 受阻塞 | 本机包预检入口已提供；仍须完成 Setup、程序集边界、商业适配器、生命周期测试与四目标平台构建 |
+| DOTween Pro / Core | Pro `1.0.430` / Core `1.3.030` | 部分验证 | 本机一次性官方 Setup 配置包、自动供给、Presentation AOT 适配器、生命周期测试、Windows Generate All/IL2CPP/Player smoke 已落地；Android、WebGL、iOS 目标证据仍须完成 |
 | A* Pathfinding Project Pro | `5.4.6` | 受阻塞 | 用户提供合法资产，确认许可和精确版本；当前门禁固定 `isAvailable=false` |
 
-DOTween Pro 的公开锁定清单和本机包预检不包含付费文件，也不解除商业适配器验收项。内置表现 Tween、Grid A* 与 FlowField 是框架自身的默认实现，不会被写成商业资产已接入。
+DOTween Pro 的公开锁定清单、适配器模板和自动供给工具不包含付费文件。本机配置包、Setup 设置、激活源码与编译符号全部位于 Git 忽略边界；公共回退 Tween 不会被写成 DOTween 已接入。Windows 结果也不替代其余三个目标平台证据。
 
 ## Build Profile 与运行时语义
 

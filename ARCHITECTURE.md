@@ -102,7 +102,7 @@ ColdStart
 
 View 位于 AOT，只维护 Unity 引用、渲染和输入转发；Presenter/Controller 位于 HotUpdate。UI 统一由 `IUIService` 管理层级、打开、覆盖、返回、缓存和关闭。
 
-输入通过 `Gameplay`、`UI`、`Menu`、`Debug` Action Map 转换为普通业务命令；HotUpdate 不读取设备单例。摄像机通过 `ICameraService` 接收意图。DOTween 只允许在已合法导入时经适配器驱动非权威表现，并在 View 关闭或池化前清理。
+输入通过 `Gameplay`、`UI`、`Menu`、`Debug` Action Map 转换为普通业务命令；HotUpdate 不读取设备单例。摄像机通过 `ICameraService` 接收意图。DOTween 只允许在持证本机配置包通过门禁后进入 `TGF.Game.Presentation.AOT`，经稳定工厂驱动非权威表现，并在 View 关闭或池化前取消和清理；HotUpdate、CodePackage 和公共 Git 不承载其实现。
 
 ## 7. 网络边界
 

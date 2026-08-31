@@ -57,12 +57,31 @@ namespace TGF.Game.Tests.EditMode.Stage4
         }
 
         [Test]
-        public void 未授权商业Tween必须关闭并由内置实现提供完整能力()
+        public void Tween工厂必须与本机授权门禁保持一致()
         {
-            Assert.That(CommercialTweenAdapterGate.IsAvailable, Is.False);
             Assert.That(CommercialTweenAdapterGate.RequiredCoreVersion, Is.EqualTo("1.3.030"));
             Assert.That(CommercialTweenAdapterGate.RequiredProVersion, Is.EqualTo("1.0.430"));
-            Assert.DoesNotThrow(() => new BuiltInPresentationTweenService().Dispose());
+            Assert.DoesNotThrow(Stage4StaticValidator.ValidateTweenBackend);
+            using (IPresentationTweenService service = PresentationTweenServiceFactory.Create())
+            {
+                if (CommercialTweenAdapterGate.IsAvailable)
+                {
+                    Assert.That(service, Is.Not.TypeOf<BuiltInPresentationTweenService>());
+                    Assert.That(
+                        PresentationTweenServiceFactory.TryGetLicensedProvider(
+                            out string providerId,
+                            out string coreVersion,
+                            out string proVersion),
+                        Is.True);
+                    Assert.That(providerId, Is.EqualTo("demigiant.dotween.aot"));
+                    Assert.That(coreVersion, Is.EqualTo("1.3.030"));
+                    Assert.That(proVersion, Is.EqualTo("1.0.430"));
+                }
+                else
+                {
+                    Assert.That(service, Is.TypeOf<BuiltInPresentationTweenService>());
+                }
+            }
         }
 
         [Test]
