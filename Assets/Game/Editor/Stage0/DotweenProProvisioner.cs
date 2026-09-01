@@ -7,6 +7,7 @@ using System.Text;
 using TGF.Game.Presentation.Effects;
 using UnityEditor;
 using UnityEngine;
+using CompilationPipeline = UnityEditor.Compilation.CompilationPipeline;
 
 namespace TGF.Game.Editor.Stage0
 {
@@ -20,6 +21,7 @@ namespace TGF.Game.Editor.Stage0
         public const string ActivationReadyMarker = "[FRAMEWORK_DOTWEEN_AOT_ACTIVATION_READY]";
         public const string ValidationReadyMarker = "[FRAMEWORK_DOTWEEN_AOT_VALIDATED]";
         public const string CaptureReadyMarker = "[FRAMEWORK_DOTWEEN_CONFIGURED_PACKAGE_READY]";
+        public const string ProvisioningReadyMarker = "[FRAMEWORK_DOTWEEN_PROVISIONING_READY]";
 
         private const string VendorRoot = "Assets/Plugins/Demigiant";
         private const string CoreDllPath = VendorRoot + "/DOTween/DOTween.dll";
@@ -38,6 +40,8 @@ namespace TGF.Game.Editor.Stage0
         private const string CompilerResponseText = "-define:TGF_DOTWEEN_LICENSED_VALIDATED\n";
         private const string AssemblyReferenceText =
             "{\"reference\":\"GUID:3169e8391f21e2e498845982d5ac505f\"}\n";
+        private const string PendingConfiguredSha256SessionKey =
+            "TGF.Game.Framework.DOTween.PendingConfiguredSha256";
 
         private const long RawPackageLength = 603344;
         private const string RawPackageSha256 =
@@ -49,16 +53,37 @@ namespace TGF.Game.Editor.Stage0
         private const string EditorDllSha256 =
             "3ad165ba35862d087dd85c7b15b5d9fd9ec29014574774a38228fc09f415f10b";
 
-        [MenuItem("TGF/Game Framework/阶段 0/捕获已 Setup 的 DOTween Pro 本机包")]
         public static void CaptureConfiguredPackageFromMenu()
         {
             CaptureConfiguredPackage(DefaultConfiguredPackagePath());
         }
 
-        [MenuItem("TGF/Game Framework/阶段 0/验证 DOTween AOT 本机激活")]
         public static void ValidateFromMenu()
         {
             ValidateConfiguredForCli();
+        }
+
+        /// <summary>
+        /// 使用默认本机配置包完成导入、AOT 激活与重编译后验证。
+        /// </summary>
+        public static void ProvisionDefaultConfiguredPackageFromMenu()
+        {
+            ProvisionConfiguredPackage(DefaultConfiguredPackagePath());
+        }
+
+        /// <summary>
+        /// 让用户选择项目外配置包，然后完成正式供给流程。
+        /// </summary>
+        public static void ChooseAndProvisionConfiguredPackageFromMenu()
+        {
+            string selected = EditorUtility.OpenFilePanel(
+                "选择已完成官方 Setup 的 DOTween Pro 配置包",
+                Path.GetDirectoryName(DefaultConfiguredPackagePath()),
+                "unitypackage");
+            if (!string.IsNullOrWhiteSpace(selected))
+            {
+                ProvisionConfiguredPackage(selected);
+            }
         }
 
         public static void ActivateConfiguredForCli()
@@ -66,6 +91,11 @@ namespace TGF.Game.Editor.Stage0
             string configuredSha256 = RequireSha256(
                 RequireCommandLineValue("-tgfDotweenConfiguredSha256"),
                 "DOTween Pro 本机配置包");
+            ActivateConfigured(configuredSha256);
+        }
+
+        private static void ActivateConfigured(string configuredSha256)
+        {
             ValidateConfiguredVendorState();
 
             byte[] templateBytes = File.ReadAllBytes(AbsoluteProjectPath(TemplatePath));
@@ -98,7 +128,6 @@ namespace TGF.Game.Editor.Stage0
 
         public static void ValidateConfiguredForCli()
         {
-            ValidateConfiguredVendorState();
             string expectedConfiguredSha256 = ReadCommandLineValue(
                 "-tgfDotweenConfiguredSha256");
             if (expectedConfiguredSha256 != null)
@@ -107,6 +136,16 @@ namespace TGF.Game.Editor.Stage0
                     expectedConfiguredSha256,
                     "DOTween Pro 本机配置包");
             }
+
+            ValidateConfigured(expectedConfiguredSha256);
+        }
+
+        /// <summary>
+        /// 验证当前本机 DOTween、生成适配器、编译标记与实际工厂选择。
+        /// </summary>
+        public static void ValidateConfigured(string expectedConfiguredSha256 = null)
+        {
+            ValidateConfiguredVendorState();
 
             RequireExactLocalFile(CompilerResponsePath, new UTF8Encoding(false).GetBytes(CompilerResponseText));
             RequireExactLocalFile(
@@ -169,6 +208,107 @@ namespace TGF.Game.Editor.Stage0
                 $"{ValidationReadyMarker} provider={providerId} core={coreVersion} pro={proVersion}。");
         }
 
+        /// <summary>
+        /// 在当前 Editor 进程内执行与 PowerShell 正式入口一致的本机供给。
+        /// </summary>
+        public static void ProvisionConfiguredPackage(string configuredPackagePath)
+        {
+            string packagePath = RequireExternalUnityPackagePath(configuredPackagePath);
+            string configuredSha256 = ValidateConfiguredPackageAndReceipt(packagePath);
+            if (TryValidateConfigured(configuredSha256))
+            {
+                Debug.Log(
+                    $"{ProvisioningReadyMarker} DOTween Pro 本机供给已处于有效状态，无需重复导入。");
+                return;
+            }
+
+            bool corePresent = File.Exists(AbsoluteProjectPath(CoreDllPath));
+            bool proPresent = File.Exists(AbsoluteProjectPath(ProDllPath));
+            bool vendorPresent = Directory.Exists(AbsoluteProjectPath(VendorRoot));
+            bool settingsPresent = File.Exists(AbsoluteProjectPath(SettingsPath));
+            if (corePresent != proPresent
+                || vendorPresent && !(corePresent && proPresent)
+                || settingsPresent && !(corePresent && proPresent))
+            {
+                throw new InvalidOperationException("现有 DOTween Pro 是不完整或混合安装，拒绝自动覆盖。");
+            }
+
+            SessionState.SetString(PendingConfiguredSha256SessionKey, configuredSha256);
+            try
+            {
+                if (!corePresent)
+                {
+                    ImportConfiguredPackagePreservingProjectSettings(packagePath);
+                }
+
+                ValidateConfiguredVendorState();
+                ActivateConfigured(configuredSha256);
+                CompilationPipeline.RequestScriptCompilation();
+            }
+            catch (Exception)
+            {
+                SessionState.EraseString(PendingConfiguredSha256SessionKey);
+                throw;
+            }
+
+            Debug.Log(
+                $"{ActivationReadyMarker} 已请求脚本重编译；编译完成后会自动执行最终验证。");
+        }
+
+        [InitializeOnLoadMethod]
+        private static void ResumePendingProvisioningAfterReload()
+        {
+            if (!string.IsNullOrWhiteSpace(
+                    SessionState.GetString(PendingConfiguredSha256SessionKey, string.Empty)))
+            {
+                EditorApplication.delayCall += ValidatePendingProvisioning;
+            }
+        }
+
+        private static void ValidatePendingProvisioning()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += ValidatePendingProvisioning;
+                return;
+            }
+
+            string configuredSha256 = SessionState.GetString(
+                PendingConfiguredSha256SessionKey,
+                string.Empty);
+            if (string.IsNullOrWhiteSpace(configuredSha256))
+            {
+                return;
+            }
+
+            try
+            {
+                ValidateConfigured(configuredSha256);
+                SessionState.EraseString(PendingConfiguredSha256SessionKey);
+                Debug.Log(
+                    $"{ProvisioningReadyMarker} DOTween Pro 已完成导入、AOT 激活与最终验证。");
+                if (!Application.isBatchMode)
+                {
+                    EditorUtility.DisplayDialog(
+                        "DOTween Pro 自动供给",
+                        "DOTween Pro 已完成导入、AOT 激活与最终验证。",
+                        "确定");
+                }
+            }
+            catch (Exception exception)
+            {
+                SessionState.EraseString(PendingConfiguredSha256SessionKey);
+                Debug.LogException(exception);
+                if (!Application.isBatchMode)
+                {
+                    EditorUtility.DisplayDialog(
+                        "DOTween Pro 自动供给失败",
+                        exception.Message,
+                        "确定");
+                }
+            }
+        }
+
         public static void CaptureConfiguredPackageForCli()
         {
             string output = ReadCommandLineValue("-tgfDotweenConfiguredPackageOutput")
@@ -186,6 +326,88 @@ namespace TGF.Game.Editor.Stage0
                 "DOTweenPro",
                 ProVersion,
                 $"DOTweenPro-{ProVersion}-Unity-{Application.unityVersion}-configured.unitypackage");
+        }
+
+        private static bool TryValidateConfigured(string configuredSha256)
+        {
+            try
+            {
+                ValidateConfigured(configuredSha256);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static string ValidateConfiguredPackageAndReceipt(string packagePath)
+        {
+            if (!File.Exists(packagePath))
+            {
+                throw new FileNotFoundException(
+                    "缺少已完成官方 Setup 的 DOTween Pro 本机配置包。",
+                    packagePath);
+            }
+
+            string receiptPath = packagePath + ".receipt.json";
+            if (!File.Exists(receiptPath))
+            {
+                throw new FileNotFoundException("DOTween Pro 本机配置包缺少回执。", receiptPath);
+            }
+
+            var receipt = JsonUtility.FromJson<ConfiguredPackageReceipt>(
+                File.ReadAllText(receiptPath, Encoding.UTF8));
+            var packageFile = new FileInfo(packagePath);
+            string configuredSha256 = ComputeFileSha256(packagePath);
+            if (receipt == null
+                || !string.Equals(receipt.schemaVersion, "1", StringComparison.Ordinal)
+                || !string.Equals(receipt.unityVersion, Application.unityVersion, StringComparison.Ordinal)
+                || !string.Equals(receipt.coreVersion, CoreVersion, StringComparison.Ordinal)
+                || !string.Equals(receipt.proVersion, ProVersion, StringComparison.Ordinal)
+                || receipt.sourcePackageLength != RawPackageLength
+                || !string.Equals(receipt.sourcePackageSha256, RawPackageSha256, StringComparison.Ordinal)
+                || receipt.configuredPackageLength != packageFile.Length
+                || !string.Equals(
+                    receipt.configuredPackageSha256,
+                    configuredSha256,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    receipt.setupMethod,
+                    "official-dotween-utility-panel",
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    $"DOTween Pro 本机配置包回执或字节身份不匹配：{receiptPath}。");
+            }
+
+            return configuredSha256;
+        }
+
+        private static void ImportConfiguredPackagePreservingProjectSettings(string packagePath)
+        {
+            string projectSettingsPath = AbsoluteProjectPath("ProjectSettings/ProjectSettings.asset");
+            if (!File.Exists(projectSettingsPath))
+            {
+                throw new FileNotFoundException(
+                    "DOTween Pro 自动供给缺少 ProjectSettings.asset。",
+                    projectSettingsPath);
+            }
+
+            byte[] projectSettingsBytes = File.ReadAllBytes(projectSettingsPath);
+            try
+            {
+                AssetDatabase.ImportPackage(packagePath, false);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+            finally
+            {
+                if (!File.Exists(projectSettingsPath)
+                    || !File.ReadAllBytes(projectSettingsPath).SequenceEqual(projectSettingsBytes))
+                {
+                    File.WriteAllBytes(projectSettingsPath, projectSettingsBytes);
+                }
+            }
         }
 
         private static void CaptureConfiguredPackage(string outputPath)

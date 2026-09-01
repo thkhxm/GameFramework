@@ -14,7 +14,6 @@ namespace TGF.Game.Editor.Build
     {
         public const string ReadyMarker = "[FRAMEWORK_BUILD_PROFILES_READY]";
 
-        [MenuItem("TGF/构建/生成全部 Build Profiles")]
         public static void GenerateFromMenu()
         {
             GenerateAll();

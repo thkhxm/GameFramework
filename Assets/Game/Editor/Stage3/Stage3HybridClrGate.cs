@@ -58,7 +58,6 @@ namespace TGF.Game.Editor.Stage3
             "TGF.Game.Presentation.AOT.dll",
         };
 
-        [MenuItem("TGF/阶段三/验证 HybridCLR 安装状态")]
         public static void ValidateInstallation()
         {
             if (!CommercialTweenAdapterGate.IsAvailable)
@@ -120,16 +119,12 @@ namespace TGF.Game.Editor.Stage3
                 $"[STAGE3_HYBRIDCLR_INSTALL_OK] HybridCLR {RequiredPackageVersion} 安装状态、入口与 AOT 排除门禁通过。");
         }
 
-        [MenuItem("TGF/阶段三/HybridCLR Generate All/Windows")]
         public static void GenerateAllWindows() => GenerateAll(BuildTarget.StandaloneWindows64);
 
-        [MenuItem("TGF/阶段三/HybridCLR Generate All/Android")]
         public static void GenerateAllAndroid() => GenerateAll(BuildTarget.Android);
 
-        [MenuItem("TGF/阶段三/HybridCLR Generate All/iOS")]
         public static void GenerateAllIos() => GenerateAll(BuildTarget.iOS);
 
-        [MenuItem("TGF/阶段三/HybridCLR Generate All/WebGL")]
         public static void GenerateAllWebGl() => GenerateAll(BuildTarget.WebGL);
 
         public static void GenerateAll(BuildTarget target)

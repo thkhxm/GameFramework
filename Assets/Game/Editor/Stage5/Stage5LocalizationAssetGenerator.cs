@@ -57,7 +57,6 @@ namespace TGF.Game.Editor.Stage5
             new LocalizedRecord("ui.stage4.title", "<b>配置与表现层</b>", "<b>Configuration and Presentation</b>"),
         };
 
-        [MenuItem("TGF/阶段5/生成本地化语言表")]
         public static void Generate()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);

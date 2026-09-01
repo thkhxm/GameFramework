@@ -32,7 +32,6 @@ namespace TGF.Game.Editor.Stage7
             "JobHandle",
         };
 
-        [MenuItem("TGF/阶段7/验证性能层静态门禁")]
         public static void Validate()
         {
             ValidateOrThrow();

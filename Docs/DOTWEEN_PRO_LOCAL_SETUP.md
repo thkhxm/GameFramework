@@ -57,6 +57,15 @@ DOTween 版本后，需要在该持证电脑重新执行本节。
 
 ## 3. 新项目自动供给
 
+Unity Editor 中的正式入口为：
+
+```text
+TGF Framework/项目初始化/DOTween Pro/自动供给并验证
+```
+
+默认配置包不存在时，使用“选择配置包并自动供给”。菜单在当前 Editor 内完成导入和激活，并在脚本
+重编译后自动验证，不会为同一项目启动第二个 Unity。CLI 与 CI 继续使用以下脚本入口。
+
 完成一次本机捕获后，标准 HybridCLR 和 Player 构建入口会先自动供给 DOTween：
 
 ```powershell

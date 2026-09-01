@@ -1,0 +1,27 @@
+{
+  "name": "TGF.Game.FrameworkTools.Editor",
+  "rootNamespace": "TGF.Game.Editor.FrameworkTools",
+  "references": [
+    "TGF.Game.Editor",
+    "TGF.Game.Stage0.Editor",
+    "TGF.Game.Stage3.Editor",
+    "TGF.Game.Stage4.Editor",
+    "TGF.Game.Stage5.Editor",
+    "TGF.Game.Stage7.Editor",
+    "TGF.Game.Build.Editor",
+    "TGF.Game.Architecture.Editor",
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Resource.AOT"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

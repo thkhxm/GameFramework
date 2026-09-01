@@ -74,7 +74,7 @@ Build Settings 只允许以下两个启用场景，并固定顺序：
 
 ## 生成与验证
 
-- 菜单入口：`TGF/Game Framework/阶段 1/生成项目骨架与场景`。
+- 菜单入口：`TGF Framework/项目初始化/生成项目骨架与基础场景`。
 - 批处理入口：`TGF.Game.Editor.Stage1ProjectGenerator.GenerateForCommandLine`。
 - 生成器在批处理模式发现未保存场景会立即失败；生成完成后会重新打开两个场景并验证根对象、组件与摄像机。
 - EditMode 测试验证项目设置、URP 2D、Input System、TMP、Build Settings 和场景结构。

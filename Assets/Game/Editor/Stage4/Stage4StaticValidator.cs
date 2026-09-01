@@ -27,7 +27,6 @@ namespace TGF.Game.Editor.Stage4
         private const string Stage4PresentationRoot = "Assets/Game/Content/UI/Stage4";
         private const string PresentationLinkXmlPath = "Assets/Game/AOT/Presentation/link.xml";
 
-        [MenuItem("TGF/阶段4/验证表现层静态门禁")]
         public static void Validate()
         {
             ValidateOrThrow();

@@ -15,6 +15,7 @@
 
 架构与专题说明：
 
+- [TGF Framework 正式菜单与 Agent 开发约束](Docs/FRAMEWORK_MENU.md)
 - [开发规划与完成定义](Docs/DEVELOPMENT_PLAN.md)
 - [版本与兼容性矩阵](Docs/VERSION_MATRIX.md)
 - [架构契约](ARCHITECTURE.md)
@@ -26,6 +27,11 @@
 - [结构化日志、遥测与运行证据](Docs/OBSERVABILITY.md)
 
 ## 本机入口
+
+在 Unity Editor 中优先使用菜单 `TGF Framework/打开框架控制台`。它集中提供依赖初始化、
+DOTween Pro 自动供给、代码与数据生成、HybridCLR/YooAsset 和 Player 正式构建，并把验证、Demo 与
+性能证据隔离到单独分区。菜单架构和扩展规则见
+[TGF Framework 正式菜单开发指南](Docs/FRAMEWORK_MENU.md)。
 
 检查项目与锁定编辑器：
 

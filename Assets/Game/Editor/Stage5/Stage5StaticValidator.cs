@@ -28,7 +28,6 @@ namespace TGF.Game.Editor.Stage5
             "</?[^>]+>|\\{[^{}]+\\}|%[A-Za-z]",
             RegexOptions.CultureInvariant);
 
-        [MenuItem("TGF/阶段5/验证存档与本地化静态门禁")]
         public static void Validate()
         {
             ValidateOrThrow();

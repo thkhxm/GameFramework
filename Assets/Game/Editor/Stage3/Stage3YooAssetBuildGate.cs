@@ -20,14 +20,12 @@ namespace TGF.Game.Editor.Stage3
         private static readonly Dictionary<ResourcePackageId, string> editorRoots =
             new Dictionary<ResourcePackageId, string>();
 
-        [MenuItem("TGF/阶段三/构建 YooAsset/六包 EditorSimulate")]
         public static void BuildAllEditorSimulate()
         {
             EnsureActiveBuildTarget(GetBuildTargetFromCommandLine());
             BuildAllEditorSimulate(GetPackageVersionFromCommandLine());
         }
 
-        [MenuItem("TGF/阶段三/构建 YooAsset/六包 SBP")]
         public static void BuildAllSbp()
         {
             EnsureActiveBuildTarget(GetBuildTargetFromCommandLine());

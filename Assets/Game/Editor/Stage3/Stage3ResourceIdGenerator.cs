@@ -33,7 +33,6 @@ namespace TGF.Game.Editor.Stage3
                 ".rsp",
             };
 
-        [MenuItem("TGF/阶段三/生成强类型资源 ID")]
         public static void Generate()
         {
             var expected = BuildExpectedSource();

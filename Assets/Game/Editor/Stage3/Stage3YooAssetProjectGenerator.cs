@@ -16,7 +16,6 @@ namespace TGF.Game.Editor.Stage3
         public const string RuntimeSettingAssetPath =
             "Assets/Game/Settings/Stage3/Resources/YooAssetSettings.asset";
 
-        [MenuItem("TGF/阶段三/生成 YooAsset 六包设置")]
         public static void Generate()
         {
             EnsureYooAssetRuntimeSetting();

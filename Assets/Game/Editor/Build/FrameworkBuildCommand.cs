@@ -17,24 +17,44 @@ namespace TGF.Game.Editor.Build
 
         public static void BuildFromCli()
         {
-            var profileId = ReadCommandLineValue("-tgfBuildProfile", "development-windows");
+            Build(
+                ReadCommandLineValue("-tgfBuildProfile", "development-windows"),
+                ReadCommandLineValue("-tgfBuildOutput", string.Empty),
+                ReadCommandLineValue(
+                    "-stage3PackageVersion",
+                    Environment.GetEnvironmentVariable("TGF_RESOURCE_VERSION")),
+                false);
+        }
+
+        /// <summary>
+        /// 使用已准备且通过相容性验证的内容，在当前 Editor 中执行正式 Player 构建。
+        /// </summary>
+        public static void Build(
+            string profileId,
+            string outputPath,
+            string packageVersion,
+            bool cleanOutput)
+        {
             var definition = FrameworkBuildProfileCatalog.GetRequired(profileId);
             FrameworkBuildProfileGenerator.GenerateAll();
             FrameworkBuildStaticValidator.Validate();
             var profile = FrameworkBuildProfileGenerator.FindProfile(definition)
                 ?? throw new InvalidOperationException($"缺少 BuildProfile：{definition.AssetName}。");
-            var outputPath = ResolveOutputPath(
-                ReadCommandLineValue("-tgfBuildOutput", definition.OutputPath));
+            outputPath = ResolveOutputPath(
+                string.IsNullOrWhiteSpace(outputPath) ? definition.OutputPath : outputPath);
 
             var preparedManifest = FrameworkBuildManifestGenerator.ReadAndValidate();
             ValidatePreparedManifest(definition, preparedManifest);
             var requestedPackageVersion = FrameworkReleaseCompatibilityValidator
-                .RequireSafePackageVersion(ReadCommandLineValue(
-                    "-stage3PackageVersion",
-                    Environment.GetEnvironmentVariable("TGF_RESOURCE_VERSION")));
+                .RequireSafePackageVersion(packageVersion);
             FrameworkReleaseCompatibilityValidator.ValidatePreparedContent(
                 definition,
                 requestedPackageVersion);
+            if (cleanOutput)
+            {
+                DeleteOwnedBuildOutput(outputPath);
+            }
+
             using (var scope = new PlayerSettingsScope(definition))
             {
                 scope.ApplySigningFromEnvironment();
@@ -71,6 +91,33 @@ namespace TGF.Game.Editor.Build
 
                 Debug.Log(
                     $"{ReadyMarker} profile={definition.ProfileId} output={outputPath} size={report.summary.totalSize}。");
+            }
+        }
+
+        private static void DeleteOwnedBuildOutput(string outputPath)
+        {
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var buildsRoot = Path.GetFullPath(Path.Combine(projectRoot, "Builds"))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var resolvedOutput = Path.GetFullPath(outputPath);
+            if (!resolvedOutput.StartsWith(
+                    buildsRoot + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"正式构建只允许清理 Builds 下的目标产物：{resolvedOutput}。");
+            }
+
+            string ownedRoot = Path.HasExtension(resolvedOutput)
+                ? Path.GetDirectoryName(resolvedOutput)
+                : resolvedOutput;
+            if (Directory.Exists(ownedRoot))
+            {
+                Directory.Delete(ownedRoot, true);
+            }
+            else if (File.Exists(resolvedOutput))
+            {
+                File.Delete(resolvedOutput);
             }
         }
 

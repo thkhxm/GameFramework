@@ -94,7 +94,6 @@ namespace TGF.Game.Editor.Stage3
         private const string BuildManifestAssetAddress =
             "Assets/Game/Content/BootstrapPackage/Build/BuildManifest.json";
 
-        [MenuItem("TGF/阶段三/构建同一 Player 代码热更演示")]
         public static void BuildDemo()
         {
             using (new DemoManifestScope())

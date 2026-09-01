@@ -36,7 +36,6 @@ namespace TGF.Game.Editor.Stage7
         private const string ProfileAnalyzerPackage = "com.unity.performance.profile-analyzer";
         private const string ProfileAnalyzerVersion = "1.4.0";
 
-        [MenuItem("TGF/阶段7/导入 Windows Player 原始性能证据")]
         public static void ImportFromMenu()
         {
             string directory = EditorUtility.OpenFolderPanel("选择阶段7 Windows Player 采集目录", string.Empty, string.Empty);

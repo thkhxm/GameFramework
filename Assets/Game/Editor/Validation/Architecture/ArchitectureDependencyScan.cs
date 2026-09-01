@@ -12,7 +12,6 @@ namespace TGF.Game.Editor.Validation.Architecture
     {
         public const string ReadyMarker = "[FRAMEWORK_ARCHITECTURE_SCAN_READY]";
 
-        [MenuItem("TGF/验证/架构依赖扫描")]
         public static void RunFromMenu()
         {
             var diagnostics = ScanProject();

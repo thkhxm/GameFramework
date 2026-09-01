@@ -34,7 +34,6 @@ namespace TGF.Game.Editor.Stage4
             "Assets/Game/Content/ContentPackage/Audio/FrameworkAudioMixer.mixer";
         public const string LauncherScenePath = "Assets/Game/Scenes/Launcher.unity";
 
-        [MenuItem("TGF/阶段4/生成表现层资产")]
         public static void Generate()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);

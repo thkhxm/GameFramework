@@ -60,7 +60,6 @@ namespace TGF.Game.Editor.Stage7
         public const string ReportPath = "Logs/Stage7/benchmark-report.json";
         public const string SourceRevisionEnvironmentVariable = "TGF_SOURCE_REVISION";
 
-        [MenuItem("TGF/阶段7/运行一万对象基准")]
         public static void RunFromMenu()
         {
             Stage7BenchmarkOutcome outcome = Run(DefaultEntityCount, true);

@@ -167,7 +167,7 @@ FlowField 从共享目标反向计算积分代价，再为每个可达单元格�
 
 ### 7.1 可复现编辑器基准
 
-菜单 `TGF/阶段7/运行一万对象基准` 或 CLI 方法
+菜单 `TGF Framework/示例与性能/运行一万对象基准` 或 CLI 方法
 `TGF.Game.Editor.Stage7.Stage7BenchmarkRunner.RunForCli` 生成
 `Logs/Stage7/benchmark-report.json`。报告包含固定种子、对象数、预热次数、每轮采样、两侧中位数、
 快照哈希、包版本、Burst 开关和当前四十位 Git 修订号。生成报告前必须保持 Git 工作区干净；

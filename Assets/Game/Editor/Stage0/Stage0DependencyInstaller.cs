@@ -24,7 +24,6 @@ namespace TGF.Game.Editor.Stage0
         /// <summary>
         /// 安装并核验 MessagePack 的精确 NuGet 版本及其传递依赖。
         /// </summary>
-        [MenuItem("TGF/Game Framework/阶段 0/安装 MessagePack NuGet 依赖")]
         public static void InstallMessagePack()
         {
             var package = new NugetPackageIdentifier(MessagePackPackageId, MessagePackVersion)
@@ -50,7 +49,6 @@ namespace TGF.Game.Editor.Stage0
         /// <summary>
         /// 安装与当前 Unity 版本匹配的 HybridCLR 本地 IL2CPP 工具链。
         /// </summary>
-        [MenuItem("TGF/Game Framework/阶段 0/安装 HybridCLR 工具链")]
         public static void InstallHybridClr()
         {
             var settings = HybridCLRSettings.Instance;

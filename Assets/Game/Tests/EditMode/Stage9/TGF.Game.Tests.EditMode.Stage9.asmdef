@@ -3,6 +3,7 @@
   "rootNamespace": "TGF.Game.Tests.EditMode.Stage9",
   "references": [
     "TGF.Game.Build.Editor",
+    "TGF.Game.FrameworkTools.Editor",
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Resource.AOT",
     "TGF.Game.Bootstrap.AOT",

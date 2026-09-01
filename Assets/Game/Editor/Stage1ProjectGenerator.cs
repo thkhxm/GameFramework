@@ -40,7 +40,6 @@ namespace TGF.Game.Editor
         /// <summary>
         /// 从编辑器菜单执行阶段一项目生成。
         /// </summary>
-        [MenuItem("TGF/Game Framework/阶段 1/生成项目骨架与场景")]
         public static void GenerateFromMenu()
         {
             Generate();

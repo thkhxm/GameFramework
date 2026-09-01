@@ -36,7 +36,6 @@ namespace TGF.Game.Editor.Stage0
         /// <summary>
         /// 执行源生成格式化器与 Unity 类型扩展的往返验证。
         /// </summary>
-        [MenuItem("TGF/Game Framework/阶段 0/验证 MessagePack")]
         public static void Run()
         {
             var generatedResolver = Stage0GeneratedMessagePackResolver.Instance;
