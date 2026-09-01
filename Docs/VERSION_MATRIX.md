@@ -1,6 +1,6 @@
 # 版本与兼容性矩阵
 
-核验日期：2026-08-28
+核验日期：2026-09-01
 
 编辑器基线：Unity `6000.5.10f1`
 
@@ -21,7 +21,7 @@
 
 | 组件 | 锁定版本 | 当前状态 | 已确认事实 | 剩余门禁 | 官方来源 |
 | --- | ---: | --- | --- | --- | --- |
-| Unity CLI | `1.0.0-beta.5` | 已验证 | 本机版本已确认；官方仍标记实验性 | CI 固定版本并解析结构化退出码 | [Unity Local Tools CLI](https://docs.unity.com/en-us/unity-production-pipeline/local-tools-cli) |
+| Unity CLI | `1.0.0-beta.6` | 部分验证 | 本机版本、项目元数据查询和所需命令参数已确认；官方仍标记实验性 | 完整 CI 与 Unity 测试需按新基线复验 | [Unity Local Tools CLI](https://docs.unity.com/en-us/unity-production-pipeline/local-tools-cli) |
 | Unity Editor | `6000.5.10f1` | 已验证 | 项目和本机安装路径均固定完整补丁版本 | 四目标 IL2CPP 最终构建 | [Unity 6000.5.10f1](https://unity.com/releases/editor/whats-new/6000.5.10f1) |
 | Universal 2D 模板 | `6.1.5` | 已验证 | 已用于创建 URP 2D 种子并完成导入 | 不作为运行时依赖 | Unity Editor 随附模板 |
 | 平台模块 | Windows、Android、WebGL、iOS | 已验证安装 | Android SDK/NDK/JDK 与 iOS Build Support 均存在 | Android 物理设备；macOS/Xcode/iOS 设备 | [使用 Unity CLI](https://docs.unity.com/en-us/unity-cli/use-unity-cli) |

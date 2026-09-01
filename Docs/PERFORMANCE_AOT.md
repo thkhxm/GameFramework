@@ -107,7 +107,7 @@ pwsh -NoProfile -File Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1 `
   -MaxJobsToManagedRatio <已批准的相对回归上限>
 ```
 
-脚本执行真实 Unity CLI 基准，要求 Unity CLI `1.0.0-beta.5`、干净 Git 工作区，并把报告绑定到
+脚本执行真实 Unity CLI 基准，要求 Unity CLI `1.0.0-beta.6`、干净 Git 工作区，并把报告绑定到
 当前四十位 HEAD；它会拒绝本次运行未更新或源码修订不一致的旧报告。成功时
 产生：
 

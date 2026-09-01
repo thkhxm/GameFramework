@@ -2,6 +2,9 @@
 
 核验日期：2026-08-27
 
+> 本文记录的是当时使用 Unity CLI `1.0.0-beta.5` 取得的历史证据，不代表继续兼容该版本；当前正式
+> 工具基线仅为 `1.0.0-beta.6`，以 `Docs/VERSION_MATRIX.md` 和实际脚本门禁为准。
+
 ## 1. 验证范围
 
 本记录证明阶段 0 已经启动，并完成 Unity 工具链、Universal 2D 项目种子、官方包解析、全部开源依赖锁定以及 Editor 路径的首轮验证。它不代表完整阶段 0 已通过；YooAsset 双构建管线、HybridCLR Generate/All、真实 IL2CPP Player 和目标平台 Player 仍需后续实测。

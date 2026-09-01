@@ -122,8 +122,8 @@ function Get-UnityCliPath {
     $command = Get-Command -Name $CommandName -CommandType Application -ErrorAction Stop
     $path = $command.Source
     $version = (& $path --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $version -cne '1.0.0-beta.5') {
-        throw "阶段三演示要求 Unity CLI 1.0.0-beta.5，当前结果为：$version"
+    if ($LASTEXITCODE -ne 0 -or $version -cne '1.0.0-beta.6') {
+        throw "阶段三演示要求 Unity CLI 1.0.0-beta.6，当前结果为：$version"
     }
 
     return $path

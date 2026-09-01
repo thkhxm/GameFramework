@@ -17,6 +17,26 @@ namespace TGF.Game.Tests.EditMode.Stage9
     public sealed class FrameworkCiContractTests
     {
         [Test]
+        public void UnityCli基线必须只接受Beta6()
+        {
+            var entrypoints = new[]
+            {
+                "Tools/Build/Invoke-FrameworkBuild.ps1",
+                "Tools/CI/Invoke-FrameworkCI.ps1",
+                "Tools/HybridCLR/Invoke-HotUpdateDemo.ps1",
+                "Tools/Stage7/Invoke-Stage7EditorBenchmark.ps1",
+                "Tools/Stage7/Invoke-Stage7WindowsPlayerCapture.ps1"
+            };
+
+            foreach (var entrypoint in entrypoints)
+            {
+                var script = ReadProjectFile(entrypoint);
+                Assert.That(script, Does.Contain("1.0.0-beta.6"), entrypoint);
+                Assert.That(script, Does.Not.Contain("1.0.0-beta.5"), entrypoint);
+            }
+        }
+
+        [Test]
         public void 受跟踪文件事务应在生成身份前快照并在归档后恢复()
         {
             var ci = ReadProjectFile("Tools/CI/Invoke-FrameworkCI.ps1");

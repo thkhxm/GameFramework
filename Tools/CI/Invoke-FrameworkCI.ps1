@@ -1882,8 +1882,8 @@ New-Item -ItemType Directory -Path $script:logRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $script:testRoot -Force | Out-Null
 
 $cliVersion = (& unity --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $cliVersion -ne '1.0.0-beta.5') {
-    throw "CI 要求 Unity CLI 1.0.0-beta.5，当前结果为：$cliVersion。"
+if ($LASTEXITCODE -ne 0 -or $cliVersion -ne '1.0.0-beta.6') {
+    throw "CI 要求 Unity CLI 1.0.0-beta.6，当前结果为：$cliVersion。"
 }
 
 $projectInfoText = & unity projects info $script:resolvedProject --non-interactive --format json

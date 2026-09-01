@@ -1,6 +1,10 @@
 # Unity 6.5 2D 游戏框架开发状态
 
 更新时间：2026-08-31T20:04:20.2839336+08:00
+
+当前工具基线勘误（2026-09-01）：正式 Unity CLI 已切换为且只支持 `1.0.0-beta.6`。本文后续出现的
+`1.0.0-beta.5` 均为对应历史运行的真实证据，不代表当前兼容范围。
+
 任务结果：**当前 `A0/C2` 里程碑 `DOTWEEN-AOT-AUTO` 已在合法持证本机验证：官方 Utility Panel Setup 只需执行一次，随后由项目外精确配置包自动供给新检出；Presentation AOT partial 已实际选择 DOTween Core `1.3.030` / Pro `1.0.430`，公共 Git 仍不包含付费字节、本机源码、Settings 或编译符号。独立全新 worktree 从无 Demigiant、无 Library 状态完成导入、激活、验证且 `ProjectSettings.asset` 字节身份不变；公共无资产 worktree 继续使用内置回退并通过受影响测试，标准 Generate All 则先因缺少 DOTween AOT 明确失败。Windows Generate All、SBP、IL2CPP Player 和真实 DOTween AOT smoke 已取得阶段内证据；Android、WebGL、macOS/Xcode/iOS 目标证据仍未完成，不得据此宣称四目标或 Framework 总合同完成。**
 
 ## 1. 当前任务与单一目标

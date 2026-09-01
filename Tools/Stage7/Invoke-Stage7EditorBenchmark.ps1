@@ -37,8 +37,8 @@ $cliVersionText = (& $UnityCommand --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) {
     throw "无法执行 Unity CLI：$UnityCommand。"
 }
-if ($cliVersionText -ne '1.0.0-beta.5') {
-    throw "要求 Unity CLI 1.0.0-beta.5，当前结果为：$cliVersionText。"
+if ($cliVersionText -ne '1.0.0-beta.6') {
+    throw "要求 Unity CLI 1.0.0-beta.6，当前结果为：$cliVersionText。"
 }
 
 $sourceRevision = (& git -C $resolvedProject rev-parse --verify HEAD | Out-String).Trim().ToLowerInvariant()

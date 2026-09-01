@@ -1,6 +1,16 @@
 # 构建、签名与平台冒烟
 
-本项目固定使用 Unity `6000.5.10f1` 与 Unity CLI `1.0.0-beta.5`。Unity CLI 仍是实验性工具；脚本会校验精确版本并依赖结构化退出码，不解析人类可读进度文本。
+本项目固定使用 Unity `6000.5.10f1` 与 Unity CLI `1.0.0-beta.6`。Unity CLI 仍是实验性工具；脚本只接受该精确版本并依赖结构化退出码，不兼容更早版本，也不解析人类可读进度文本。
+
+Windows Runner 使用与 `beta.6` 对应的 MSIX 四段版本安装，并在执行任何项目脚本前核对 CLI 自报版本：
+
+```powershell
+winget install --id Unity.CLI --exact --version 1.0.0.20006 `
+  --accept-package-agreements --accept-source-agreements
+unity --version
+```
+
+第二条命令必须精确输出 `1.0.0-beta.6`。
 
 ## 1. 平台模块
 
@@ -187,7 +197,7 @@ Android 与 iOS 物理设备都是不可替代的外部硬门禁。没有对应�
 
 这些任务没有平台条件跳过、`continue-on-error` 或允许失败的矩阵项。GitHub-hosted Runner 不能提供本项目的 Unity 许可证、常驻 TGF/资源夹具和绑定的 Android/iOS 物理设备，因此使用精确自托管标签。标签对应的 Runner 不存在时任务应保持排队并阻塞完整门禁，不能删除任务或把静态检查改名为设备通过。只有实际启用与分支策略匹配的事件触发后，才可把上表六个任务一起配置为 required status checks；当前工作流覆盖 `main` 推送与人工完整验收，不把尚未触发的任务宣称为合并前证据。
 
-每个 Runner 都必须安装 `pwsh`、Git LFS、Node.js `20+`、Unity CLI `1.0.0-beta.5`、Unity `6000.5.10f1` 及对应平台模块，并为 Editor 准备可用许可证。工作流使用完整提交 SHA 锁定 GitHub 官方 `actions/checkout` `v7.0.1` 与 `actions/setup-node` `v7.0.0`；checkout 只允许 `persist-credentials: false`、`fetch-depth: 1`、`lfs: true` 三项输入，setup-node 统一配置 Node.js `24` 且关闭不需要的自动包缓存。自托管 GitHub Actions Runner 必须满足两个 Action 的 Node 24 运行时要求。官方资料见 [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) 与 [actions/setup-node v7.0.0](https://github.com/actions/setup-node/tree/v7.0.0)。六个任务只能通过 `Tools/CI/Invoke-FrameworkWorkflowGate.ps1` 调用统一 CI：框架门禁 step 的 PowerShell AST 必须只有一条顶层命令，PowerShell 入口使用当前进程 `MainModule.FileName` 的绝对路径，包装器入口使用受保护的 `GITHUB_WORKSPACE` 与 `IO.Path.Combine` 生成绝对路径，不经过可被同名函数、别名或工作目录重定向劫持的命令解析。每次调用都把 `ExpectedSourceRevision` 绑定到不可由工作流覆盖的 `GITHUB_SHA`；包装器拒绝大小写变体的 Git 仓库/索引/对象/配置重定向环境变量，Windows 只使用 Program Files 下 Authenticode 有效且产品身份匹配的 Git for Windows，macOS 固定使用 `/usr/bin/git`，随后要求真实 HEAD 与事件 SHA 逐字一致并重置 `TGF_SOURCE_REVISION`。专用包装器立即捕获子进程退出码；完整链必须且只能输出一次同时匹配 ProfileId 与目标平台的 `[FRAMEWORK_CI_READY]` 且不得输出部分标记，Android 正式首轮必须且只能输出一次匹配 `release-android/Android` 的 `[FRAMEWORK_CI_PARTIAL_READY]` 且不得输出完整标记。Stage 9 同时通过临时复制的真实 CLI 与同名假 CI 动态执行参数转发、错误退出、标记身份、源码身份和 Git 重定向正负契约，并按规范 YAML 映射结构、PowerShell AST 与经 LF 规范化的工作流全文 SHA-256 复核全部 job、step 与参数；禁止用额外语句、动态退出、`trap`、输出覆写、工作目录、job 级 `if`、`needs`、`defaults`、`strategy`、重复键或 `continue-on-error` 伪造成功。`production-fixture` 与生产类移动/WebGL Runner 还必须提供 CI 隔离的 HTTPS 资源服务和 WSS TGF 服务：配置的资源根必须能在 Player 启动前暴露当前工作区本轮 `Bundles/Stage3/SBP` 包版本，设备必须能从局域网或受控网络访问它们。Production 凭据由运行环境中的受信凭据提供器注入；仓库和构建清单不保存凭据。
+每个 Runner 都必须安装 `pwsh`、Git LFS、Node.js `20+`、Unity CLI `1.0.0-beta.6`、Unity `6000.5.10f1` 及对应平台模块，并为 Editor 准备可用许可证。工作流使用完整提交 SHA 锁定 GitHub 官方 `actions/checkout` `v7.0.1` 与 `actions/setup-node` `v7.0.0`；checkout 只允许 `persist-credentials: false`、`fetch-depth: 1`、`lfs: true` 三项输入，setup-node 统一配置 Node.js `24` 且关闭不需要的自动包缓存。自托管 GitHub Actions Runner 必须满足两个 Action 的 Node 24 运行时要求。官方资料见 [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) 与 [actions/setup-node v7.0.0](https://github.com/actions/setup-node/tree/v7.0.0)。六个任务只能通过 `Tools/CI/Invoke-FrameworkWorkflowGate.ps1` 调用统一 CI：框架门禁 step 的 PowerShell AST 必须只有一条顶层命令，PowerShell 入口使用当前进程 `MainModule.FileName` 的绝对路径，包装器入口使用受保护的 `GITHUB_WORKSPACE` 与 `IO.Path.Combine` 生成绝对路径，不经过可被同名函数、别名或工作目录重定向劫持的命令解析。每次调用都把 `ExpectedSourceRevision` 绑定到不可由工作流覆盖的 `GITHUB_SHA`；包装器拒绝大小写变体的 Git 仓库/索引/对象/配置重定向环境变量，Windows 只使用 Program Files 下 Authenticode 有效且产品身份匹配的 Git for Windows，macOS 固定使用 `/usr/bin/git`，随后要求真实 HEAD 与事件 SHA 逐字一致并重置 `TGF_SOURCE_REVISION`。专用包装器立即捕获子进程退出码；完整链必须且只能输出一次同时匹配 ProfileId 与目标平台的 `[FRAMEWORK_CI_READY]` 且不得输出部分标记，Android 正式首轮必须且只能输出一次匹配 `release-android/Android` 的 `[FRAMEWORK_CI_PARTIAL_READY]` 且不得输出完整标记。Stage 9 同时通过临时复制的真实 CLI 与同名假 CI 动态执行参数转发、错误退出、标记身份、源码身份和 Git 重定向正负契约，并按规范 YAML 映射结构、PowerShell AST 与经 LF 规范化的工作流全文 SHA-256 复核全部 job、step 与参数；禁止用额外语句、动态退出、`trap`、输出覆写、工作目录、job 级 `if`、`needs`、`defaults`、`strategy`、重复键或 `continue-on-error` 伪造成功。`production-fixture` 与生产类移动/WebGL Runner 还必须提供 CI 隔离的 HTTPS 资源服务和 WSS TGF 服务：配置的资源根必须能在 Player 启动前暴露当前工作区本轮 `Bundles/Stage3/SBP` 包版本，设备必须能从局域网或受控网络访问它们。Production 凭据由运行环境中的受信凭据提供器注入；仓库和构建清单不保存凭据。
 
 六个 GitHub Actions 任务每次调用统一 CI 都显式传入 `-RequiredNodeMajor 24`，在任何 Player 构建前动态要求 `node --version` 主版本精确为 `24`；未传入该参数的本地契约保留 Node `20+` 基线。
 

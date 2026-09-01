@@ -1,6 +1,6 @@
 # Unity 6.5 2D 游戏框架
 
-本仓库依据 [Unity 6.5 2D 游戏框架搭建指南](Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md) 实施，固定编辑器为 Unity `6000.5.10f1`，Unity CLI 为 `1.0.0-beta.5`。阶段 1–9 的框架代码、生成器、测试程序集和构建入口已经落入仓库；最终状态仍以本轮全量生成、测试、四目标 IL2CPP 构建与对应冒烟证据为准，未执行的门禁不会被描述为通过。
+本仓库依据 [Unity 6.5 2D 游戏框架搭建指南](Docs/Unity_6.5_2D_Game_Framework_Codex_Guide.md) 实施，固定编辑器为 Unity `6000.5.10f1`，Unity CLI 为 `1.0.0-beta.6`。阶段 1–9 的框架代码、生成器、测试程序集和构建入口已经落入仓库；最终状态仍以本轮全量生成、测试、四目标 IL2CPP 构建与对应冒烟证据为准，未执行的门禁不会被描述为通过。
 
 ## 已落地范围
 
@@ -64,7 +64,7 @@ pwsh -NoProfile -File Tools/CI/Invoke-FrameworkCI.ps1 `
   -PackageVersion local-validation
 ```
 
-Unity CLI `1.0.0-beta.5` 仍是实验版本；自动化固定精确版本、显式项目路径并依赖结构化退出码，不解析人类可读进度文本。
+Unity CLI `1.0.0-beta.6` 仍是实验版本；自动化只接受该精确版本、显式项目路径并依赖结构化退出码，不兼容更早版本，也不解析人类可读进度文本。
 
 ## 尚未解除的外部门禁
 

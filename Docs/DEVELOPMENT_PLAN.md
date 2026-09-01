@@ -19,7 +19,7 @@
 
 | 项目 | 当前结果 | 约束 |
 | --- | --- | --- |
-| Unity CLI | `1.0.0-beta.5`，本机可执行 | 官方仍标记为实验性；入口校验精确版本并使用结构化退出码 |
+| Unity CLI | `1.0.0-beta.6`，本机可执行 | 官方仍标记为实验性；入口只接受该精确版本并使用结构化退出码 |
 | Unity Editor | `6000.5.10f1` | 所有 Profile、包和生成物以该完整补丁版本为基线 |
 | 平台模块 | Windows IL2CPP、Android + SDK/NDK/JDK、WebGL、iOS Build Support | Windows 可构建四个 Unity 目标；iOS 最终签名/设备门禁必须转入 macOS/Xcode |
 | 项目模板 | Universal 2D `6.1.5` | 仅作为 URP 2D 种子；实际包版本以 manifest/lock 为准 |
