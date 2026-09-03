@@ -1,6 +1,6 @@
 # 版本与兼容性矩阵
 
-核验日期：2026-08-28
+核验日期：2026-09-04
 
 编辑器基线：Unity `6000.5.10f1`
 
@@ -68,6 +68,25 @@
 | Google.Protobuf | `3.36.0` | 已验证依赖 | 官方 nupkg 和 `netstandard2.0` DLL 摘要由门禁校验 | [官方 NuGet 包](https://www.nuget.org/packages/Google.Protobuf/3.36.0) |
 | Noto Sans CJK | `Sans2.004` | 已验证资源 | 字体、提交、Git blob、大小、SHA-256 与 OFL 1.1 均固定 | [官方仓库](https://github.com/notofonts/noto-cjk) |
 
+## 可选第三方 SDK
+
+默认 `sdk-none` 不把下列包写入根 manifest 或 packages-lock。2026-09-04 已在隔离切换中分别完成
+`sdk-google-android` 与 `sdk-apple-google-ios` 的官方工件摘要复验、Unity Package Manager 实际解析、
+根依赖闭包匹配及其 PGS/GMA/Firebase/Apple 适配程序集的 Editor API 编译，并受控切回无厂商依赖的默认图。
+产品配置、目标 IL2CPP、后端、账号和设备门禁仍须逐项目完成。
+
+| 能力 / 组件 | 锁定版本 | 当前状态 | 已落地事实与剩余门禁 | 官方来源 |
+| --- | ---: | --- | --- | --- |
+| Sign in with Apple | iOS 系统 `AuthenticationServices` | 部分验证 | 独立 iOS 包、受控协议、原生桥与 Xcode 后处理已落地；静态包门禁通过；macOS/Xcode/签名/真机回调待验证 | [Apple Authentication Services](https://developer.apple.com/documentation/authenticationservices) |
+| Google Play Games Unity plugin | `2.2.1` / `050198623594baf4d333ab99095ae41244f64335` | 部分验证 | 官方 release 字节与提交已锁定；Android 选择 UPM 解析闭包通过；项目 OAuth、目标 IL2CPP、后端换码与真机待验证 | [PGS Unity 概览](https://developer.android.com/games/pgs/unity/overview) |
+| Google Mobile Ads Unity plugin | `11.4.0` / `fa80d8ef9dd9eca506aa39fff19e28a2d926929c` | 部分验证 | Android/iOS 独立广告适配包、选择图和官方工件已锁定；双选择 UPM 解析通过；App ID、广告位、目标 IL2CPP 与设备回调待验证 | [官方快速入门](https://developers.google.com/admob/unity/quick-start) |
+| Firebase Unity SDK App + Analytics | `13.16.0` / `7df5dfd91754dc3d35de40c388c03a432ecd554b` | 部分验证 | 官方 tgz 长度/SHA 与双平台选择 UPM 解析通过；默认拒绝采集、强类型参数映射已落地；项目配置、同意策略、目标 IL2CPP 与控制台观测待验证 | [Firebase Unity 设置](https://firebase.google.com/docs/unity/setup) |
+| External Dependency Manager for Unity | `1.2.189` / `1a9384872d6b8b954a8c0115fdcdf146c995062a` | 部分验证 | 官方 tgz 长度/SHA 已锁定；PGS/GMA/Firebase 合并图只保留一个 Editor/构建期根并完成双选择 Resolve；Android Maven 与 iOS CocoaPods 最终导出待验证 | [EDM4U 官方仓库](https://github.com/googlesamples/unity-jar-resolver) |
+
+PGS、GMA 和 Firebase 不构成一个共享 Google 运行时；共享的只有 EDM4U 构建期节点。Apple token/code 与
+PGS server authorization code 均必须由受信后端验证或交换。完整接入流程见
+[第三方 SDK 接入与物理隔离](THIRD_PARTY_SDK.md)。
+
 ## 授权资产
 
 | 组件 | 要求版本 | 当前状态 | 解除阻塞条件 |
@@ -81,7 +100,7 @@ DOTween Pro 的公开锁定清单、适配器模板和自动供给工具不包�
 
 | Profile | 目标 | 资源模式 | 服务器环境 | 日志 | 本轮构建/冒烟状态 |
 | --- | --- | --- | --- | --- | --- |
-| `development-windows` | Windows64 | Offline | Development | Trace | 待本轮实测 |
+| `development-windows` | Windows64 | Offline | Development | Trace | 2026-09-04 `sdk-none` IL2CPP、Player smoke 与最终 SDK 缺席审计通过 |
 | `release-windows` | Windows64 | Host | Production | Information | 入口已配置；发布需要资源与服务器端点 |
 | `development-android` | Android APK | Offline | Development | Trace | 构建待本轮实测；物理设备受阻塞 |
 | `release-android` | Android AAB | Host | Production | Information | 入口已配置；AAB 不替代 APK 设备冒烟 |
@@ -106,7 +125,7 @@ DOTween Pro 的公开锁定清单、适配器模板和自动供给工具不包�
 
 | 平台 | 已有能力 | 不可替代的最终门禁 |
 | --- | --- | --- |
-| Windows | 模块、Profile、完整构建与冒烟脚本 | 本轮 IL2CPP Player、完整就绪标记与性能证据 |
+| Windows | 模块、Profile、`sdk-none` IL2CPP Player、完整就绪冒烟与 SDK 缺席审计 | 性能证据仍按阶段 7 专项门禁维护 |
 | Android | 模块、SDK/NDK/JDK、APK/AAB Profile、ADB 冒烟脚本 | 已授权物理设备上的 APK 冒烟与性能证据 |
 | WebGL | 模块、Web 模式、`.jslib`、HTTP/Playwright 冒烟脚本 | 本轮真实浏览器 Player 冒烟与 WebGL 专属性能证据 |
 | iOS | Build Support、Xcode 工程 Profile、结构门禁与 macOS 脚本 | macOS、完整 Xcode、签名身份、真实设备上的构建/冒烟/性能证据 |

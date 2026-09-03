@@ -1844,6 +1844,9 @@ namespace TGF.Game.Tests.EditMode.Stage3
             public INetworkService Network => null;
             public ISaveService Save => null;
             public IPlatformService Platform => null;
+            public IAuthenticationService Authentication => null;
+            public IAdvertisementService Advertisements => null;
+            public IAnalyticsService Analytics => null;
             public ILocalizationService Localization => null;
             public IAudioService Audio => null;
             public IPerformanceService Performance => null;

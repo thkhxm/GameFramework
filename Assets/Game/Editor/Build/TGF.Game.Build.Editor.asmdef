@@ -6,6 +6,7 @@
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Network.Contracts.AOT",
     "TGF.Game.Resource.AOT",
+    "TGF.Game.SDK.Editor",
     "HybridCLR.Runtime",
     "YooAsset"
   ],

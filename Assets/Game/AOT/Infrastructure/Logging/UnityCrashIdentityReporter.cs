@@ -66,6 +66,8 @@ namespace TGF.Game.Logging
             Set("tgf.unityVersion", identity.UnityVersion);
             Set("tgf.profileId", identity.ProfileId);
             Set("tgf.target", identity.Target);
+            Set("tgf.sdkSelectionId", identity.SdkSelectionId);
+            Set("tgf.sdkGraphSha256", identity.SdkGraphSha256);
             Set("tgf.resourceVersion", identity.ResourceVersion);
             Set("tgf.codeVersion", identity.CodeVersion);
             Set("tgf.configVersion", identity.ConfigVersion);

@@ -1,0 +1,18 @@
+{
+  "name": "TGF.Game.SDK.Analytics.Firebase.Editor",
+  "rootNamespace": "TGF.Game.SDK.Analytics.Firebase.Editor",
+  "references": [
+    "UnityEditor.iOS.Extensions.Xcode"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -10,6 +10,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+$unityEvidenceSecurityModule = Join-Path `
+    $PSScriptRoot `
+    '..\Validation\UnityEvidenceSecurity.psm1'
+Import-Module $unityEvidenceSecurityModule -Force
+
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
 $projectVersionPath = Join-Path $resolvedProject 'ProjectSettings\ProjectVersion.txt'
 if (-not (Test-Path -LiteralPath $projectVersionPath -PathType Leaf)) {
@@ -59,9 +64,16 @@ function Invoke-UnityMethod {
         '-logFile',
         $LogPath
     ) + $ExtraArguments
-    & $UnityCommand @arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "DOTween Pro Unity 步骤失败：$Method；日志：$LogPath。"
+    try {
+        & $UnityCommand @arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "DOTween Pro Unity 步骤失败：$Method；日志：$LogPath。"
+        }
+    }
+    finally {
+        Protect-UnityEvidenceLog `
+            -Path $LogPath `
+            -AllowedRoot ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($LogPath)))
     }
 }
 
@@ -88,9 +100,16 @@ function Invoke-UnityPackageImport {
         '-logFile',
         $LogPath
     )
-    & $UnityCommand @arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "DOTween Pro 本机配置包导入失败；日志：$LogPath。"
+    try {
+        & $UnityCommand @arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "DOTween Pro 本机配置包导入失败；日志：$LogPath。"
+        }
+    }
+    finally {
+        Protect-UnityEvidenceLog `
+            -Path $LogPath `
+            -AllowedRoot ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($LogPath)))
     }
 }
 

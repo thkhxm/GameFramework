@@ -110,11 +110,25 @@ AOT 拥有 HTTP/WebSocket 连接、TLS/Header、握手、认证、心跳、超�
 
 所有协议生成前必须先验证公开 `tgfctl` 与 `github.com/thkhxm/tgf/v2` 的精确来源。真实服务器凭据不进入聊天、命令行、仓库或日志。
 
-## 8. 性能演进原则
+## 8. 第三方 SDK 边界
+
+登录、广告与产品埋点使用稳定能力门面和中立 provider SPI。真实 Apple、Google 或未来供应商实现必须位于
+独立的可选本地 UPM 包；未选择的包不得出现在根 manifest、解析 lock、Composition、Linker 图或最终 Player。
+
+SDK 组合以 catalog、selection 和规范 lock 为事实源，通过生成的强类型 Composition 显式构造，不使用宏作为
+包隔离手段，不使用反射、字符串服务定位器或全量常驻后再依赖 IL2CPP 裁剪。默认选择是 `sdk-none`。
+
+框架基础服务先初始化，随后按 vendor/adapter/facade 拓扑初始化 SDK，最后启动 HotUpdate；关闭严格反序。
+广告和产品埋点先进入不调用厂商 API 的 dormant 状态，在产品激活策略明确允许后才延迟初始化；撤回许可必须
+发布主线程变化事件并清理队列、句柄和厂商采集状态。第三方认证凭据只能交给后端验证，不能成为客户端自行签发
+游戏 Session 的依据，也不能进入日志、遥测、存档或构建证据。详细流程见
+`Docs/THIRD_PARTY_SDK.md` 与 `Docs/ADR/0007-第三方SDK按能力物理隔离.md`。
+
+## 9. 性能演进原则
 
 先建立可复现预算和 Profiler 基线，再将批量计算迁移到 Jobs/Burst。只有普通实现和 Jobs/Burst 均无法达到明确目标，且存在大规模同构数据时，才评估 Entities。Entities 开关不得改变 HotUpdate 对外协议，关闭后必须由普通/Jobs 实现无缝接替。
 
-## 9. 变更门禁
+## 10. 变更门禁
 
 任何跨边界变更至少需要：
 

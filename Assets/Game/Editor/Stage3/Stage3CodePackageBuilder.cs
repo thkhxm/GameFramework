@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using HybridCLR.Editor;
 using TGF.Game.Foundation;
 using TGF.Game.Resource;
@@ -154,6 +155,7 @@ namespace TGF.Game.Editor.Stage3
                 new UTF8Encoding(false));
             ValidateGeneratedClosure(CodePackageDescriptorSerializer.Deserialize(
                 File.ReadAllText(ToAbsoluteAssetPath(DescriptorAssetPath))));
+            RemoveOrphanedMetaFiles();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log(
                 $"[STAGE3_CODE_PACKAGE_READY] 代码版本 {codeVersion}：{descriptor.assemblies.Length} 个热更新程序集、{descriptor.metadataAddresses.Length} 个 AOT 补充元数据、{descriptor.files.Length} 个 SHA-256 文件描述。");
@@ -361,23 +363,67 @@ namespace TGF.Game.Editor.Stage3
                          ManifestDirectory,
                      })
             {
-                var guids = AssetDatabase.FindAssets(string.Empty, new[] { directory });
-                foreach (var guid in guids)
-                {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
-                    if (!AssetDatabase.IsValidFolder(path))
-                    {
-                        AssetDatabase.DeleteAsset(path);
-                    }
-                }
-
                 var absoluteDirectory = ToAbsoluteAssetPath(directory);
                 foreach (var residualFile in Directory.GetFiles(
                              absoluteDirectory,
                              "*",
                              SearchOption.TopDirectoryOnly))
                 {
-                    File.Delete(residualFile);
+                    if (string.Equals(
+                            Path.GetExtension(residualFile),
+                            ".meta",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    DeleteResidualFileWithRetry(residualFile);
+                }
+            }
+        }
+
+        private static void RemoveOrphanedMetaFiles()
+        {
+            foreach (var directory in new[]
+                     {
+                         AssembliesDirectory,
+                         SymbolsDirectory,
+                         MetadataDirectory,
+                         ManifestDirectory,
+                     })
+            {
+                var absoluteDirectory = ToAbsoluteAssetPath(directory);
+                foreach (var metaFile in Directory.GetFiles(
+                             absoluteDirectory,
+                             "*.meta",
+                             SearchOption.TopDirectoryOnly))
+                {
+                    var assetFile = metaFile.Substring(
+                        0,
+                        metaFile.Length - ".meta".Length);
+                    if (!File.Exists(assetFile) && !Directory.Exists(assetFile))
+                    {
+                        DeleteResidualFileWithRetry(metaFile);
+                    }
+                }
+            }
+        }
+
+        private static void DeleteResidualFileWithRetry(string path)
+        {
+            const int maximumAttempts = 30;
+            const int retryDelayMilliseconds = 100;
+            for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+            {
+                try
+                {
+                    File.Delete(path);
+                    return;
+                }
+                catch (IOException) when (attempt < maximumAttempts)
+                {
+                    // Unity 资产刷新或安全扫描可能短暂持有刚生成的元数据；只对共享冲突做有界重试。
+                    Thread.Sleep(retryDelayMilliseconds);
                 }
             }
         }

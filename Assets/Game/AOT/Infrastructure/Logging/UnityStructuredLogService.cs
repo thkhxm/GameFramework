@@ -119,6 +119,8 @@ namespace TGF.Game.Logging
             Append(builder, "target", identity.Target);
             Append(builder, "resourceMode", identity.ResourceMode);
             Append(builder, "serverEnvironment", identity.ServerEnvironment);
+            Append(builder, "sdkSelectionId", identity.SdkSelectionId);
+            Append(builder, "sdkGraphSha256", identity.SdkGraphSha256);
             Append(builder, "resourceVersion", identity.ResourceVersion);
             Append(builder, "codeVersion", identity.CodeVersion);
             Append(builder, "configVersion", identity.ConfigVersion);

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "selectionId": "sdk-apple-google-ios",
+  "target": "ios",
+  "selectedNodes": [
+    "sdk.advertisements.google-mobile-ads",
+    "sdk.analytics.firebase",
+    "sdk.authentication.apple"
+  ],
+  "configRefs": {
+    "sdk.advertisements.google-mobile-ads": "project-config:admob-ios",
+    "sdk.analytics.firebase": "project-config:firebase-ios",
+    "sdk.authentication.apple": "project-config:apple-sign-in-ios"
+  }
+}

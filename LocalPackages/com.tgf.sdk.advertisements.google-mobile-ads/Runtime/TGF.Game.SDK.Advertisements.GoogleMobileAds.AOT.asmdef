@@ -1,0 +1,27 @@
+{
+  "name": "TGF.Game.SDK.Advertisements.GoogleMobileAds.AOT",
+  "rootNamespace": "TGF.Game.SDK.Advertisements.GoogleMobileAds",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Android",
+    "iOS",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "GoogleMobileAds.dll",
+    "GoogleMobileAds.Common.dll",
+    "GoogleMobileAds.Core.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

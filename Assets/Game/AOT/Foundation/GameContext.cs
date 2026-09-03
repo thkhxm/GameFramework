@@ -18,6 +18,12 @@ namespace TGF.Game.Foundation
 
         IPlatformService Platform { get; }
 
+        IAuthenticationService Authentication { get; }
+
+        IAdvertisementService Advertisements { get; }
+
+        IAnalyticsService Analytics { get; }
+
         ILocalizationService Localization { get; }
 
         IAudioService Audio { get; }
@@ -38,6 +44,9 @@ namespace TGF.Game.Foundation
             INetworkService network,
             ISaveService save,
             IPlatformService platform,
+            IAuthenticationService authentication,
+            IAdvertisementService advertisements,
+            IAnalyticsService analytics,
             ILocalizationService localization,
             IAudioService audio,
             IPerformanceService performance)
@@ -49,6 +58,9 @@ namespace TGF.Game.Foundation
             Network = network ?? throw new ArgumentNullException(nameof(network));
             Save = save ?? throw new ArgumentNullException(nameof(save));
             Platform = platform ?? throw new ArgumentNullException(nameof(platform));
+            Authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
+            Advertisements = advertisements ?? throw new ArgumentNullException(nameof(advertisements));
+            Analytics = analytics ?? throw new ArgumentNullException(nameof(analytics));
             Localization = localization ?? throw new ArgumentNullException(nameof(localization));
             Audio = audio ?? throw new ArgumentNullException(nameof(audio));
             Performance = performance ?? throw new ArgumentNullException(nameof(performance));
@@ -67,6 +79,12 @@ namespace TGF.Game.Foundation
         public ISaveService Save { get; }
 
         public IPlatformService Platform { get; }
+
+        public IAuthenticationService Authentication { get; }
+
+        public IAdvertisementService Advertisements { get; }
+
+        public IAnalyticsService Analytics { get; }
 
         public ILocalizationService Localization { get; }
 

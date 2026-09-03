@@ -13,6 +13,8 @@ using TGF.Game.Performance.Jobs;
 using TGF.Game.Platform;
 using TGF.Game.Resource;
 using TGF.Game.Save;
+using TGF.Game.SDK.Composition;
+using TGF.Game.SDK.Runtime;
 using TGF.Game.Telemetry;
 using UnityEngine;
 
@@ -52,10 +54,7 @@ namespace TGF.Game.Bootstrap
             IPerformanceService performance,
             ITelemetryService telemetry,
             IHotUpdateRuntime hotUpdate = null)
-        {
-            Log = log ?? throw new ArgumentNullException(nameof(log));
-            Telemetry = telemetry ?? throw new ArgumentNullException(nameof(telemetry));
-            Context = new GameContext(
+            : this(
                 log,
                 time,
                 resources,
@@ -65,9 +64,47 @@ namespace TGF.Game.Bootstrap
                 platform,
                 localization,
                 audio,
+                performance,
+                telemetry,
+                SdkCompositionFactory.Create(),
+                hotUpdate)
+        {
+        }
+
+        internal BootstrapCompositionRoot(
+            ILogService log,
+            ITimeService time,
+            IResourceService resources,
+            IConfigService config,
+            INetworkService network,
+            ISaveService save,
+            IPlatformService platform,
+            ILocalizationService localization,
+            IAudioService audio,
+            IPerformanceService performance,
+            ITelemetryService telemetry,
+            SdkComposition sdkComposition,
+            IHotUpdateRuntime hotUpdate = null)
+        {
+            Log = log ?? throw new ArgumentNullException(nameof(log));
+            Telemetry = telemetry ?? throw new ArgumentNullException(nameof(telemetry));
+            Sdk = sdkComposition ?? throw new ArgumentNullException(nameof(sdkComposition));
+            Context = new GameContext(
+                log,
+                time,
+                resources,
+                config,
+                network,
+                save,
+                platform,
+                Sdk.Authentication,
+                Sdk.Advertisements,
+                Sdk.Analytics,
+                localization,
+                audio,
                 performance);
 
-            servicesInStartOrder = new IFrameworkService[]
+            var services = new List<IFrameworkService>
             {
                 telemetry,
                 platform,
@@ -79,6 +116,11 @@ namespace TGF.Game.Bootstrap
                 network,
                 performance,
             };
+            for (var index = 0; index < Sdk.ServicesInStartOrder.Count; index++)
+            {
+                services.Add(Sdk.ServicesInStartOrder[index]);
+            }
+            servicesInStartOrder = services.AsReadOnly();
 
             bootstrapContext = new BootstrapContext(Context, telemetry);
             this.hotUpdate = hotUpdate;
@@ -96,6 +138,11 @@ namespace TGF.Game.Bootstrap
         public ILogService Log { get; }
 
         public ITelemetryService Telemetry { get; }
+
+        internal SdkComposition Sdk { get; }
+
+        internal IReadOnlyList<IFrameworkService> ServicesInStartOrder =>
+            servicesInStartOrder;
 
         public IHotUpdateRuntime HotUpdate => hotUpdate;
 
@@ -331,11 +378,6 @@ namespace TGF.Game.Bootstrap
                 for (var index = servicesInStartOrder.Count - 1; index >= 0; index--)
                 {
                     var service = servicesInStartOrder[index];
-                    if (!service.IsInitialized)
-                    {
-                        continue;
-                    }
-
                     try
                     {
                         await service.ShutdownAsync(token);
@@ -478,11 +520,6 @@ namespace TGF.Game.Bootstrap
             for (var index = servicesInStartOrder.Count - 1; index >= 0; index--)
             {
                 var service = servicesInStartOrder[index];
-                if (!service.IsInitialized)
-                {
-                    continue;
-                }
-
                 try
                 {
                     await service.ShutdownAsync(token);

@@ -1,0 +1,21 @@
+{
+  "name": "TGF.Game.SDK.Authentication.Apple.Tests.Editor",
+  "rootNamespace": "TGF.Game.SDK.Authentication.Apple.Tests.Editor",
+  "references": [
+    "TGF.Game.SDK.Authentication.Apple.Protocol.AOT"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

@@ -32,6 +32,9 @@ namespace TGF.Game.Tests.EditMode.Stage2
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null));
         }
 
@@ -316,6 +319,29 @@ namespace TGF.Game.Tests.EditMode.Stage2
         }
 
         [Test]
+        public void CompositionRoot应在基础服务之后装配Sdk并为反向关闭保留顺序()
+        {
+            var root = CreateRoot(new List<string>(), null);
+            var services = root.ServicesInStartOrder;
+
+            Assert.That(services, Has.Count.EqualTo(12));
+            for (var index = 0; index < 9; index++)
+            {
+                Assert.That(services[index].GetType().Name, Is.EqualTo("ServiceDouble"));
+            }
+
+            Assert.That(
+                services[9].GetType().Name,
+                Is.EqualTo("DisabledAuthenticationService"));
+            Assert.That(
+                services[10].GetType().Name,
+                Is.EqualTo("DisabledAdvertisementService"));
+            Assert.That(
+                services[11].GetType().Name,
+                Is.EqualTo("DisabledAnalyticsService"));
+        }
+
+        [Test]
         public async Task CompositionRoot按热更新表现层与基础服务的固定顺序关闭且保持幂等()
         {
             var events = new List<string>();
@@ -421,7 +447,7 @@ namespace TGF.Game.Tests.EditMode.Stage2
         }
 
         [Test]
-        public async Task CompositionRootRollsBackStartedServicesAfterClassifiedFailure()
+        public async Task CompositionRoot初始化失败后应逆序释放全部服务()
         {
             var events = new List<string>();
             var root = CreateRoot(events, "save");
@@ -439,6 +465,11 @@ namespace TGF.Game.Tests.EditMode.Stage2
                 "start:resource",
                 "start:config",
                 "start:save",
+                "stop:performance",
+                "stop:network",
+                "stop:audio",
+                "stop:localization",
+                "stop:save",
                 "stop:config",
                 "stop:resource",
                 "stop:platform",

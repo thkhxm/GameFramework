@@ -1,0 +1,11 @@
+{
+  "name": "com.tgf.sdk.analytics.firebase",
+  "version": "1.0.0",
+  "displayName": "TGF Firebase Analytics Adapter",
+  "description": "TGF 的可选 Firebase App 与 Analytics 13.16.0 适配器；仅供 Android/iOS 选择图装配。",
+  "unity": "6000.5",
+  "dependencies": {
+    "com.google.firebase.app": "13.16.0",
+    "com.google.firebase.analytics": "13.16.0"
+  }
+}

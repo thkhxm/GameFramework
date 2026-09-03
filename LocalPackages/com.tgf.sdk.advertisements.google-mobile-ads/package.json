@@ -1,0 +1,24 @@
+{
+  "name": "com.tgf.sdk.advertisements.google-mobile-ads",
+  "version": "1.0.0",
+  "displayName": "TGF Google Mobile Ads Adapter",
+  "description": "TGF 的 Google Mobile Ads v11.4.0 可选广告 provider 适配包。",
+  "unity": "2022.3",
+  "author": {
+    "name": "TGF"
+  },
+  "keywords": [
+    "tgf",
+    "advertisements",
+    "google-mobile-ads"
+  ],
+  "tgf": {
+    "upstreamPackage": "com.google.ads.mobile",
+    "upstreamVersion": "11.4.0",
+    "upstreamAssemblies": [
+      "GoogleMobileAds",
+      "GoogleMobileAds.Common",
+      "GoogleMobileAds.Core"
+    ]
+  }
+}

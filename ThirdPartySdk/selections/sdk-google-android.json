@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "selectionId": "sdk-google-android",
+  "target": "android",
+  "selectedNodes": [
+    "sdk.advertisements.google-mobile-ads",
+    "sdk.analytics.firebase",
+    "sdk.authentication.play-games"
+  ],
+  "configRefs": {
+    "sdk.advertisements.google-mobile-ads": "project-config:admob-android",
+    "sdk.analytics.firebase": "project-config:firebase-android",
+    "sdk.authentication.play-games": "project-config:play-games-android"
+  }
+}

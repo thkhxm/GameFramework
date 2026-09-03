@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using TGF.Game.Contracts;
 using TGF.Game.Network.Contracts;
+using TGF.Game.SDK.Composition;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -61,7 +62,7 @@ namespace TGF.Game.Bootstrap
                 throw new InvalidDataException("运行时 BuildManifest.json 无法解析。");
             }
 
-            if (manifest.schemaVersion != 1)
+            if (manifest.schemaVersion != 2)
             {
                 throw new InvalidDataException(
                     $"不支持 BuildManifest schemaVersion={manifest.schemaVersion}。");
@@ -76,6 +77,32 @@ namespace TGF.Game.Bootstrap
             RequireValue(manifest.serverEnvironment, nameof(manifest.serverEnvironment));
             RequireValue(manifest.logLevel, nameof(manifest.logLevel));
             RequireValue(manifest.channel, nameof(manifest.channel));
+            RequireValue(manifest.sdkSelectionId, nameof(manifest.sdkSelectionId));
+            RequireSha256(manifest.sdkGraphSha256, nameof(manifest.sdkGraphSha256));
+            RequireSha256(
+                manifest.packagesManifestSha256,
+                nameof(manifest.packagesManifestSha256));
+            RequireSha256(
+                manifest.packagesLockSha256,
+                nameof(manifest.packagesLockSha256));
+            ValidateSortedStableIds(
+                manifest.sdkCapabilityIds,
+                nameof(manifest.sdkCapabilityIds));
+            ValidateSortedStableIds(
+                manifest.sdkProviderIds,
+                nameof(manifest.sdkProviderIds));
+            if (!string.Equals(
+                    manifest.sdkSelectionId,
+                    SdkCompositionFactory.SelectionId,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.sdkGraphSha256,
+                    SdkCompositionFactory.GraphSha256,
+                    StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    "BuildManifest 的 SDK 选择身份与当前编译的 Composition 不一致。");
+            }
             RequireValue(manifest.resourceVersion, nameof(manifest.resourceVersion));
             RequireValue(manifest.codeVersion, nameof(manifest.codeVersion));
             RequireSafePackageVersion(
@@ -317,6 +344,29 @@ namespace TGF.Game.Bootstrap
                     throw new InvalidDataException(
                         $"BuildManifest 字段 {field} 包含非十六进制字符。");
                 }
+            }
+        }
+
+        private static void ValidateSortedStableIds(string[] values, string field)
+        {
+            if (values == null)
+            {
+                throw new InvalidDataException($"BuildManifest 字段 {field} 不能为空引用。");
+            }
+
+            string previous = null;
+            for (var index = 0; index < values.Length; index++)
+            {
+                var value = values[index];
+                RequireValue(value, field + "[" + index + "]");
+                if (previous != null
+                    && string.CompareOrdinal(previous, value) >= 0)
+                {
+                    throw new InvalidDataException(
+                        $"BuildManifest 字段 {field} 必须按 Ordinal 严格递增且不重复。");
+                }
+
+                previous = value;
             }
         }
 

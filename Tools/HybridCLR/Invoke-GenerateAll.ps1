@@ -9,6 +9,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$unityEvidenceSecurityModule = Join-Path `
+    $PSScriptRoot `
+    '..\Validation\UnityEvidenceSecurity.psm1'
+Import-Module $unityEvidenceSecurityModule -Force
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
 $provisionArguments = @(
     '-NoProfile',
@@ -38,16 +42,21 @@ $methods = @{
 
 $logDirectory = Split-Path -Parent $LogPath
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-& $UnityCommand run $resolvedProject `
-    --timeout 3600 `
-    --non-interactive `
-    --format json `
-    -- `
-    -nographics `
-    -executeMethod $methods[$Target] `
-    -logFile $LogPath
-if ($LASTEXITCODE -ne 0) {
-    throw "HybridCLR Generate All 失败，退出码：$LASTEXITCODE，日志：$LogPath"
+try {
+    & $UnityCommand run $resolvedProject `
+        --timeout 3600 `
+        --non-interactive `
+        --format json `
+        -- `
+        -nographics `
+        -executeMethod $methods[$Target] `
+        -logFile $LogPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "HybridCLR Generate All 失败，退出码：$LASTEXITCODE，日志：$LogPath"
+    }
+}
+finally {
+    Protect-UnityEvidenceLog -Path $LogPath -AllowedRoot $logDirectory
 }
 
 if (-not (Select-String -LiteralPath $LogPath -SimpleMatch '[STAGE3_HYBRIDCLR_GENERATE_ALL_OK]' -Quiet)) {

@@ -14,6 +14,8 @@
     "TGF.Game.Presentation.AOT",
     "TGF.Game.Resource.AOT",
     "TGF.Game.Save.AOT",
+    "TGF.Game.SDK.Composition.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
     "TGF.Game.Telemetry.AOT",
     "HybridCLR.Runtime",
     "UniTask"

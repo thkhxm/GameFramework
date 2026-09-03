@@ -342,6 +342,7 @@ namespace TGF.Game.Editor.Stage3
                 true,
                 false,
                 true,
+                "sdk-none",
                 requirements.ScriptingDefines.ToArray());
         }
 

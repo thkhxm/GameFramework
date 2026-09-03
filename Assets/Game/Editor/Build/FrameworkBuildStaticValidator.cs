@@ -176,7 +176,11 @@ namespace TGF.Game.Editor.Build
                 && string.Equals(settings.RequiredModuleId, definition.RequiredModuleId, StringComparison.Ordinal)
                 && settings.DevelopmentBuild == definition.DevelopmentBuild
                 && settings.AndroidAppBundle == definition.AndroidAppBundle
-                && settings.PlayerSmokeSupported == definition.PlayerSmokeSupported;
+                && settings.PlayerSmokeSupported == definition.PlayerSmokeSupported
+                && string.Equals(
+                    settings.DefaultSdkSelectionId,
+                    definition.DefaultSdkSelectionId,
+                    StringComparison.Ordinal);
         }
 
         private static void ValidatePlayerSettings(FrameworkBuildTarget target)

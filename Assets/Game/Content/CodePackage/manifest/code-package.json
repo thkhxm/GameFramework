@@ -1,60 +1,60 @@
 {
     "schemaVersion": 2,
     "appVersion": "1.0",
-    "codeVersion": "framework-final-20260827",
+    "codeVersion": "sdk-layer-validation-20260904",
     "target": "StandaloneWindows64",
     "unityVersion": "6000.5.10f1",
     "hybridClrVersion": "8.14.1",
-    "aotMetadataFingerprintSha256": "6e427c5ef42973f0a304b37c8f5fc3247f0e40b3374d16b0b877510eb77b33d5",
+    "aotMetadataFingerprintSha256": "57311aca29dcca117690c8eade4240e32be50f71dae1e8865600bca517c99053",
     "entryAssembly": "TGF.Game.HotUpdate.Entry",
     "entryType": "TGF.Game.HotUpdate.Entry.FrameworkHotUpdateEntry",
     "files": [
         {
             "address": "assemblies/TGF.Game.HotUpdate.Activities.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.Activities.dll.bytes",
-            "sha256": "4f91468881bd39d16940761f9f11072370f253621f2a103d0fdc71a43ea86ec0",
+            "sha256": "1094579d76894fea3f5093bf21c8504ffc744dd2d3c7ef7741bd2e75960309dc",
             "size": 8192,
             "kind": 0
         },
         {
             "address": "assemblies/TGF.Game.HotUpdate.ConfigGenerated.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.ConfigGenerated.dll.bytes",
-            "sha256": "ea2e978bbda7329f06ef62c96d1bcc4e649f737bbecbfe3f4502e7fb484c30dc",
+            "sha256": "f43f179bb597e6b935503282ef6942411fea0c29952ecd6b499c97be05b5fb96",
             "size": 14336,
             "kind": 0
         },
         {
             "address": "assemblies/TGF.Game.HotUpdate.Entry.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.Entry.dll.bytes",
-            "sha256": "6adea3bd563ff673f38eee7ae043b4a8e1c77cbfacfe1d2a0428ebb415a22892",
+            "sha256": "7724c58732e6d005edda41d67ba545d0a9841d3709b77056093d4c32e55d27a3",
             "size": 18432,
             "kind": 0
         },
         {
             "address": "assemblies/TGF.Game.HotUpdate.Gameplay.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.Gameplay.dll.bytes",
-            "sha256": "2e8991bc5d2b0c2d4232cd94d01ead24526b31981ee54c8e723ce3b23e356426",
+            "sha256": "4d01ef3867394015ceef22ddce696203c344bca89fb20dc74198bdbe63a6785d",
             "size": 8704,
             "kind": 0
         },
         {
             "address": "assemblies/TGF.Game.HotUpdate.NetworkHandlers.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.NetworkHandlers.dll.bytes",
-            "sha256": "47074e7d4eed764b4c41974c34b9a69c809b489d25d566385385311d58476560",
+            "sha256": "d5fd389bc8ac156dc61516fc7b12d3e1540c1678d67fba79c7e752b8bbb6afba",
             "size": 6144,
             "kind": 0
         },
         {
             "address": "assemblies/TGF.Game.HotUpdate.UI.dll",
             "relativePath": "assemblies/TGF.Game.HotUpdate.UI.dll.bytes",
-            "sha256": "a676112438d019cf03ef0c9a78c295b16ea06e97b8e16ace508c320dbb9327dc",
+            "sha256": "04b808b6e32c924c23f6815eebe373e737d591db7939bfa9f5f33b9c5356f5d8",
             "size": 6656,
             "kind": 0
         },
         {
             "address": "metadata/Assembly-CSharp.dll",
             "relativePath": "metadata/Assembly-CSharp.dll.bytes",
-            "sha256": "8986d696c9125ee1f1d2133b8cb3c22edead0df55c4473300c2a024a7f00e8fb",
+            "sha256": "af8f021ab44e3c05c9818a906ce7f52ac93a2eaf67ae371ef5f17f063fe414d7",
             "size": 3584,
             "kind": 2
         },
@@ -68,14 +68,14 @@
         {
             "address": "metadata/HybridCLR.Runtime.dll",
             "relativePath": "metadata/HybridCLR.Runtime.dll.bytes",
-            "sha256": "e5c5cea3ecb57b1df3af77851f524c8d9286e98813da4221767c5839e51c87b1",
+            "sha256": "9c849fbc69be59152cf8eaa8ebd6d4ad15d9f7675259e8fe183ff6215a1a1c2d",
             "size": 4096,
             "kind": 2
         },
         {
             "address": "metadata/Luban.Runtime.dll",
             "relativePath": "metadata/Luban.Runtime.dll.bytes",
-            "sha256": "f6c460832d6dbe0b8e8a9b65b0db61ed15841cf6013ea74fc8e768f39ac1dffc",
+            "sha256": "d6ff56059d8ec31e3a5f32c4177e78da80de0e29da1551cf8c9565a1510bb7b6",
             "size": 22016,
             "kind": 2
         },
@@ -173,133 +173,147 @@
         {
             "address": "metadata/System.dll",
             "relativePath": "metadata/System.dll.bytes",
-            "sha256": "d02c1c4c04e096705cf4fab4419f571014e16da2758771890955a2ba5b638a96",
+            "sha256": "5806241661b4e23543fefc88ccbf8e4fc4fe25d56236f408be652e166a616d9b",
             "size": 887296,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Audio.AOT.dll",
             "relativePath": "metadata/TGF.Game.Audio.AOT.dll.bytes",
-            "sha256": "bac361b0c49112dc6217dcf2519f3dd46eefedd4de236b0f6fbbb1494d3c4645",
+            "sha256": "ef84bad94c43b5a44a91bc61e3047a02e63173f850d5183310a8b88ba8ebfe1c",
             "size": 17408,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Bootstrap.AOT.dll",
             "relativePath": "metadata/TGF.Game.Bootstrap.AOT.dll.bytes",
-            "sha256": "3598da2f83ca843e3568493eec8efdc06381ba93199118bfbae2bc7fc7fef0f9",
-            "size": 67072,
+            "sha256": "22d5021b4e05379b61f0cfef51b9baddb03df1e420d14f9cc176dd754ffc726e",
+            "size": 82944,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Contracts.AOT.dll",
             "relativePath": "metadata/TGF.Game.Contracts.AOT.dll.bytes",
-            "sha256": "bcb076aab3625c67bf96c8ac6a6d011916014b2d4cde7f724ad157fe63e9d8b0",
-            "size": 17920,
+            "sha256": "c0a77a4142e3acf729a7f7538432ea2687d34302070d075322b7b8de6015f03a",
+            "size": 21504,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Foundation.AOT.dll",
             "relativePath": "metadata/TGF.Game.Foundation.AOT.dll.bytes",
-            "sha256": "b7c0a2e55891a46176cd79de10a5816ae6c89c46ff497f0cd511a02c123f90d1",
-            "size": 13824,
+            "sha256": "02ea61bdca34abbd6ba28f01d8e5ac01b9f06d0b0249376de1072eb805b04f44",
+            "size": 16384,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Localization.AOT.dll",
             "relativePath": "metadata/TGF.Game.Localization.AOT.dll.bytes",
-            "sha256": "1abdaf1a283b2edfcaa36b17098ecc6587bc2a5f31d2850299cf46e89cc2c93b",
+            "sha256": "cff89327a418b49ce38d6f39061063a1040303e200ca60f9ab45306c57130260",
             "size": 15360,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Logging.AOT.dll",
             "relativePath": "metadata/TGF.Game.Logging.AOT.dll.bytes",
-            "sha256": "2584e25a647a7c6b6e7f47c0bf16bf6fa9f02e329638c1b8303d960bcfa008e7",
+            "sha256": "2167d6bfadaaf336aaaa926e8b0186539a0f152720431589a2948c825189f914",
             "size": 10752,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Network.Contracts.AOT.dll",
             "relativePath": "metadata/TGF.Game.Network.Contracts.AOT.dll.bytes",
-            "sha256": "5676a75f5391b0c08144b135f2426191f349a2e6648d320389205e37273af074",
+            "sha256": "f37f1ddd2062e26b54ad3beced1079451b7f52d7a7c66bdc08aceec0d40c31e3",
             "size": 57344,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Network.Transport.AOT.dll",
             "relativePath": "metadata/TGF.Game.Network.Transport.AOT.dll.bytes",
-            "sha256": "91069155917449faad3dd233a825f8c0f658c1a2fc087869014ed3263e99f171",
+            "sha256": "af2ebf0ab9588b7a11e8182e205623c24e1871f259c62a9b151f42b5b4dca64a",
             "size": 56832,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Performance.Jobs.AOT.dll",
             "relativePath": "metadata/TGF.Game.Performance.Jobs.AOT.dll.bytes",
-            "sha256": "907ad0f3f5c4561e1ff150d93d400c9826c225c8af12784b9e8f2dd276dfd476",
-            "size": 26624,
+            "sha256": "1627f7b5d8a1d5c91ba51baa5cf2f034abf1857e20b3333d0c71c4d23e7f01f8",
+            "size": 39424,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Platform.AOT.dll",
             "relativePath": "metadata/TGF.Game.Platform.AOT.dll.bytes",
-            "sha256": "c3a1c8928216d7fa3b2d3e9b93210ca878f2c1cfee8b7e40eeead233f8266271",
+            "sha256": "00e0ffa8473b064e5f15b1ee544db69c7bced881d7cdb41f18af404cde1189dc",
             "size": 5632,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Resource.AOT.dll",
             "relativePath": "metadata/TGF.Game.Resource.AOT.dll.bytes",
-            "sha256": "dcf59b8d1f212e53b4b0351cb40126ba7a07ca9998976b0d9c908456cb9cb4b0",
-            "size": 104448,
+            "sha256": "87acc2b12d3bdf1f98964e08b28a3e27dd3c6a77e068526204248ed34b785143",
+            "size": 106496,
+            "kind": 2
+        },
+        {
+            "address": "metadata/TGF.Game.SDK.Composition.AOT.dll",
+            "relativePath": "metadata/TGF.Game.SDK.Composition.AOT.dll.bytes",
+            "sha256": "d94dfb3ae6ffe0dc0ca4780edc6db64b2853d6ed332f3761ab4b35df7cd4acb3",
+            "size": 4096,
+            "kind": 2
+        },
+        {
+            "address": "metadata/TGF.Game.SDK.Runtime.AOT.dll",
+            "relativePath": "metadata/TGF.Game.SDK.Runtime.AOT.dll.bytes",
+            "sha256": "a9d651252fb45f1de7d027f0d11757e2b35e3cc84c149bfe57b0183faee87a7e",
+            "size": 14848,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Save.AOT.dll",
             "relativePath": "metadata/TGF.Game.Save.AOT.dll.bytes",
-            "sha256": "cb8aad182c99f6bee1664cc6adedd46d9ff15b9ac624e9f0f52b709cb4fb0c84",
+            "sha256": "8f148064c7783344c1d2ea4ffbd28672c3209c67ae5a8febdd35e8de904debe4",
             "size": 11776,
             "kind": 2
         },
         {
             "address": "metadata/TGF.Game.Telemetry.AOT.dll",
             "relativePath": "metadata/TGF.Game.Telemetry.AOT.dll.bytes",
-            "sha256": "ca4f32bcfc22e03f949eeca387d24e8d5f54f9fcc2ff3944488af905f4aac3b1",
+            "sha256": "7f0c54e21620b83361005d648e92edafa2ce9225fc6d15c07a0062382e1eb1a6",
             "size": 5120,
             "kind": 2
         },
         {
             "address": "metadata/UniTask.dll",
             "relativePath": "metadata/UniTask.dll.bytes",
-            "sha256": "be5708c63b11ca2f60b33839b2958ed015ca2fecacd880aacafefa2bceb7beee",
+            "sha256": "f75e88e39b96fb57bb95aff916d0f939e5eb85c802bb546d3f8fff2ec7563a70",
             "size": 444416,
             "kind": 2
         },
         {
             "address": "metadata/Unity.2D.Animation.Runtime.dll",
             "relativePath": "metadata/Unity.2D.Animation.Runtime.dll.bytes",
-            "sha256": "7fd1219abbf29e51873e8e1c0f72cbdd6c105a65f2bf986e9164f9e32b0bc7d9",
+            "sha256": "5a9d804c193684c3b8bb03291370bafcb56580ae1a871d12916e8dda33f93221",
             "size": 69120,
             "kind": 2
         },
         {
             "address": "metadata/Unity.2D.Common.Runtime.dll",
             "relativePath": "metadata/Unity.2D.Common.Runtime.dll.bytes",
-            "sha256": "e68050fdd991b0a2fabe16d783711de9f6ed9f1ad5d481cf42f14e3f41eb45c3",
+            "sha256": "a8acd7ddc818ea30e315ed430294f972c2d818c1d82b1db0debd9d2d37cf6a34",
             "size": 32256,
             "kind": 2
         },
         {
             "address": "metadata/Unity.2D.SpriteShape.Runtime.dll",
             "relativePath": "metadata/Unity.2D.SpriteShape.Runtime.dll.bytes",
-            "sha256": "4cd8b60ac6527715a7bae9ff2cf253b7b5d9aa07de69c4ffb4e86af5eafd1a06",
+            "sha256": "3d992d6dffce201b0de24ac83a46591f85bf96b9d6409c530fe6f2bc22094db5",
             "size": 109056,
             "kind": 2
         },
         {
             "address": "metadata/Unity.Addressables.dll",
             "relativePath": "metadata/Unity.Addressables.dll.bytes",
-            "sha256": "a18c45bb9b967104cee4b37abb5c9f3a43134399aa6f52dff535627686a83e64",
+            "sha256": "b6c23ac9cd27cd50de1f97105344f324fffc4a44f96fbab5682b4c3fb546fe3a",
             "size": 62976,
             "kind": 2
         },
@@ -313,126 +327,126 @@
         {
             "address": "metadata/Unity.Burst.dll",
             "relativePath": "metadata/Unity.Burst.dll.bytes",
-            "sha256": "fb910f1c4aa79c75ddc1ff0b265b867532a554b6b385396c4f96127a62c98934",
+            "sha256": "3c928205f38ec1edd628f56c64d11c02bb1b0f11c6da3381dd1448a76575e5d3",
             "size": 33280,
             "kind": 2
         },
         {
             "address": "metadata/Unity.Cinemachine.dll",
             "relativePath": "metadata/Unity.Cinemachine.dll.bytes",
-            "sha256": "5909ac037e77887e6caac4154b9cce1facf076d68340355eb2852e6c7da018f8",
+            "sha256": "ef6d901268caeb8190ea2269a40f1e46f42d2616fe15f61278b15f102aeb5648",
             "size": 184320,
             "kind": 2
         },
         {
             "address": "metadata/Unity.Collections.dll",
             "relativePath": "metadata/Unity.Collections.dll.bytes",
-            "sha256": "462f27290d5291b9dc1634e1935de0f50f4107bd9d837ec7c4ad22bd2ce7633c",
+            "sha256": "f776b3a087971e92927c57a3d9221c07593dda91ce69a65e85b206bf93f24213",
             "size": 105472,
             "kind": 2
         },
         {
             "address": "metadata/Unity.InputSystem.ForUI.dll",
             "relativePath": "metadata/Unity.InputSystem.ForUI.dll.bytes",
-            "sha256": "431f11f71f2a0e3f72ea4b7f4cd37c8c96481fe57d4713bdb2af1406a4f57a68",
+            "sha256": "d9666274ea59a84cdc21ce00f4cf9b4d75433e36797ba9be059456aebcbc8f02",
             "size": 15360,
             "kind": 2
         },
         {
             "address": "metadata/Unity.InputSystem.dll",
             "relativePath": "metadata/Unity.InputSystem.dll.bytes",
-            "sha256": "7f6cca5f33244e0276e51e3cfb50df4d46b681757ad7b1a49e5baab6bec464a0",
+            "sha256": "820c2b5850b19a6a4c6380f258e8af5efcda8d333c886fcaea827e314dec878f",
             "size": 984576,
             "kind": 2
         },
         {
             "address": "metadata/Unity.InternalAPIEngineBridge.001.dll",
             "relativePath": "metadata/Unity.InternalAPIEngineBridge.001.dll.bytes",
-            "sha256": "722c6aa19aacdf2645d16fcd0c915b432cb2c8fc82538f7ecf0d113e54c59def",
+            "sha256": "f945fc5618afadf23999f3d4b658e197049421a3e54e58a4a2a8afe762c24d97",
             "size": 4608,
             "kind": 2
         },
         {
             "address": "metadata/Unity.InternalAPIEngineBridge.004.dll",
             "relativePath": "metadata/Unity.InternalAPIEngineBridge.004.dll.bytes",
-            "sha256": "518dae74685d122b13500584310be72796879def41f527eba4337ea0555ff19b",
+            "sha256": "ef44cd9b3154b3fab2e7c009e05585370de8da41d57e89f829d512bc3561f6a7",
             "size": 4096,
             "kind": 2
         },
         {
             "address": "metadata/Unity.Localization.dll",
             "relativePath": "metadata/Unity.Localization.dll.bytes",
-            "sha256": "1b6d57d65499f9287758934f12c947d35c2759bbeb4fdadac8ede38dea4cab5f",
+            "sha256": "5f61e9e79ddbacb5e1db50f76d6cbd12782c2826af4a8618ecbb9a1f9e14b18f",
             "size": 176128,
             "kind": 2
         },
         {
             "address": "metadata/Unity.MemoryProfiler.dll",
             "relativePath": "metadata/Unity.MemoryProfiler.dll.bytes",
-            "sha256": "a1e9bd084f0f52eeeee6df6643814683ba9de2bae856c4a95c1eb9c513f7800d",
+            "sha256": "8e06b2787422fa53514014c7283439d5198638999d37dc191341155d328ca493",
             "size": 5632,
             "kind": 2
         },
         {
             "address": "metadata/Unity.PathTracing.Runtime.dll",
             "relativePath": "metadata/Unity.PathTracing.Runtime.dll.bytes",
-            "sha256": "7b5fe827e70acb4136c85eb6bb61ee115a8e5c57a2a2de5ec5e7d17a3db6c305",
+            "sha256": "0264cf7f9abed1c23b7f24ef9f9d4d17b5c0d900fa69bff117ec844b9b9cadde",
             "size": 9216,
             "kind": 2
         },
         {
             "address": "metadata/Unity.Profiling.Core.dll",
             "relativePath": "metadata/Unity.Profiling.Core.dll.bytes",
-            "sha256": "cbd92190a44c8cbd3c51464ae647919ab51bc533b528dd6aec51f39e72f4b171",
+            "sha256": "65f82c8a9da2ba8dc7a809521148282662d9ddaa6898212911baaf88d088fc82",
             "size": 5120,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipeline.Universal.ShaderLibrary.dll",
             "relativePath": "metadata/Unity.RenderPipeline.Universal.ShaderLibrary.dll.bytes",
-            "sha256": "96d37a14eeb4a6999d500dd5be6eb327f5a07742ba5ecc42f364264f0acfd7a4",
+            "sha256": "e6e04ae02c721accd791ee2b561bcd8a6bfd7eb0bedec92cb5c70e19693984b8",
             "size": 7168,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipelines.Core.Runtime.Shared.dll",
             "relativePath": "metadata/Unity.RenderPipelines.Core.Runtime.Shared.dll.bytes",
-            "sha256": "f53e25c87487f9f5e84df5dda9cebcff720b071244603888ef8d6393143f368a",
+            "sha256": "1590a8294c711be21e163188406672deaf82a1ed34016f203f750778d73ce2f1",
             "size": 10240,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipelines.Core.Runtime.dll",
             "relativePath": "metadata/Unity.RenderPipelines.Core.Runtime.dll.bytes",
-            "sha256": "ebc7abe766cfaf5d9e3a8ce957048ee08900a49ec1e5a2283678bd375a2dd81a",
+            "sha256": "b905279071b95e2b3369af30a41e9d1e061a9d8d22fdc24378ac0052f99fb90e",
             "size": 658944,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipelines.GPUDriven.Runtime.dll",
             "relativePath": "metadata/Unity.RenderPipelines.GPUDriven.Runtime.dll.bytes",
-            "sha256": "692b3e7f2460c8a2ee60721a5057e596d7e573157b48b862218b4fae22253d26",
+            "sha256": "531217e97edc7ff56a2249b2427c9d238a4df3bcd364b4e9e4d25b0b55fc13e0",
             "size": 261632,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipelines.Universal.2D.Runtime.dll",
             "relativePath": "metadata/Unity.RenderPipelines.Universal.2D.Runtime.dll.bytes",
-            "sha256": "71b9adf4ebc01947437373b8819486319c16af8e71af36507f88232fb4f14931",
+            "sha256": "42b2620b2ff53d579336aff79bbcf53766f327fbe50c83a2be48d8734795d7ed",
             "size": 187392,
             "kind": 2
         },
         {
             "address": "metadata/Unity.RenderPipelines.Universal.Runtime.dll",
             "relativePath": "metadata/Unity.RenderPipelines.Universal.Runtime.dll.bytes",
-            "sha256": "8ab4db18b561b6e2911537d8b8fb960843d6885db49a0ca8857966502ac65c0e",
+            "sha256": "6699206abbaceb561b8f3fb31f5afd4b1b86f869397c1b178de5ab93f965fe93",
             "size": 585216,
             "kind": 2
         },
         {
             "address": "metadata/Unity.ResourceManager.dll",
             "relativePath": "metadata/Unity.ResourceManager.dll.bytes",
-            "sha256": "fc36392359edda4b53580765f4280b8c9a7f9cc37ff02beb21c8301938ef3945",
+            "sha256": "60b6c766e7900773fa7d8e5156fdd560db9439433a176e25f363dac67eda539a",
             "size": 102912,
             "kind": 2
         },
@@ -446,14 +460,14 @@
         {
             "address": "metadata/Unity.TextMeshPro.dll",
             "relativePath": "metadata/Unity.TextMeshPro.dll.bytes",
-            "sha256": "6638f9168d45f9f87b34cf68985a79086fb1a1a1bc47a580a40f6b091aa6490c",
+            "sha256": "8b6f317e730286499b64b4c90c063618610bd0e85e76ebd9b16974ba21aa3e28",
             "size": 499200,
             "kind": 2
         },
         {
             "address": "metadata/Unity.UnifiedRayTracing.Runtime.dll",
             "relativePath": "metadata/Unity.UnifiedRayTracing.Runtime.dll.bytes",
-            "sha256": "b9a384da95da40b3470a3879a758490dbc67c76b074e471aed1cbed8928d425e",
+            "sha256": "07ff27b5e88ce31bc0e099449b868aaed50ff06d113b62b7b6a9e1475048f4b8",
             "size": 8704,
             "kind": 2
         },
@@ -516,8 +530,8 @@
         {
             "address": "metadata/UnityEngine.CoreModule.dll",
             "relativePath": "metadata/UnityEngine.CoreModule.dll.bytes",
-            "sha256": "01d7be828b7b34c2a7645459b4c1d85fb766560e76c82779c1d655a74d4cebe9",
-            "size": 726528,
+            "sha256": "aad8543467b6d9559013833dd0a1e993346bf5ba8194e7db93e36822003b2252",
+            "size": 730624,
             "kind": 2
         },
         {
@@ -607,8 +621,8 @@
         {
             "address": "metadata/UnityEngine.Physics2DModule.dll",
             "relativePath": "metadata/UnityEngine.Physics2DModule.dll.bytes",
-            "sha256": "d9eff02c8fd70b7966ee55e6a8ff3a2033cb71b409c3c436cc55e9bbf6e28423",
-            "size": 29184,
+            "sha256": "8383aa2923d976fe2bd18cde9f81d1a8a61011248a000082b4a95288acd97304",
+            "size": 29696,
             "kind": 2
         },
         {
@@ -621,8 +635,8 @@
         {
             "address": "metadata/UnityEngine.PhysicsModule.dll",
             "relativePath": "metadata/UnityEngine.PhysicsModule.dll.bytes",
-            "sha256": "aa09a1161b58cec7d9f746db0d59339c548b2a53b78cb9e0358c1f92b42b2b0d",
-            "size": 33792,
+            "sha256": "03e6c9a70f35f13134ef613f35c35dab3994368b01c441b4977c464beeeff475",
+            "size": 34304,
             "kind": 2
         },
         {
@@ -712,7 +726,7 @@
         {
             "address": "metadata/UnityEngine.UI.dll",
             "relativePath": "metadata/UnityEngine.UI.dll.bytes",
-            "sha256": "c8ba52a6868fde5b34453da6282beaf2b077776fcf44d59002fe751309c3b206",
+            "sha256": "624fa92a29b207a4e21ff70de3bbb44230026d5cffd10e31e250353d75412c22",
             "size": 279552,
             "kind": 2
         },
@@ -789,64 +803,64 @@
         {
             "address": "metadata/UnityEngine.dll",
             "relativePath": "metadata/UnityEngine.dll.bytes",
-            "sha256": "57fba2b56dba1187b83486bd52a46b91bcc07262f925f2b9ec9dd34896c1dd0d",
+            "sha256": "621161f745ed860f23d81a2f05e18054695b292274eb50be5317f16efc686367",
             "size": 98304,
             "kind": 2
         },
         {
             "address": "metadata/YooAsset.dll",
             "relativePath": "metadata/YooAsset.dll.bytes",
-            "sha256": "917e4dba9540a1bb1a0cc8e0b655d16c7ccceb57c39000a384312d1dcf29205f",
+            "sha256": "67adc5521ada9662b0552a9660e9f6c951ecd48d9e512070656efcdb60f30cbc",
             "size": 188416,
             "kind": 2
         },
         {
             "address": "metadata/mscorlib.dll",
             "relativePath": "metadata/mscorlib.dll.bytes",
-            "sha256": "3510604c1cabc9bb15cb680ad5d37a865778bc1811c823bb1652ea199f317824",
-            "size": 2362368,
+            "sha256": "dfbcf5e570721e06b788286fcfecd159a0d046045366036c1c5c70366652ca39",
+            "size": 2362880,
             "kind": 2
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.Activities.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.Activities.pdb.bytes",
-            "sha256": "87ad4d989e7cec499060c6fe95581ac0c55c61220a22ca86eaf13e6b57d1bb93",
-            "size": 13404,
+            "sha256": "7634f80d8b50e675650a6b2e92be7c93a5aa200018a785c5b373046ae4423468",
+            "size": 13552,
             "kind": 1
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.ConfigGenerated.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.ConfigGenerated.pdb.bytes",
-            "sha256": "ce425001a6d880686fa59d3f081ca2ccd2ac0c762bc79bc7198a10709c3175fe",
-            "size": 15552,
+            "sha256": "be6399d565e81c75f823c7a15aff330e2cfdf6295fd21b2018b5f03904034326",
+            "size": 15700,
             "kind": 1
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.Entry.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.Entry.pdb.bytes",
-            "sha256": "0c863911ef9807407ed3238b937c6f69417a1095503f31ba06ad94f8e7aa5fc5",
-            "size": 20248,
+            "sha256": "85df8b86688fee17f4229ba15a836864300a9ac1b1b746bfbe51811ace6f7b8b",
+            "size": 20396,
             "kind": 1
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.Gameplay.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.Gameplay.pdb.bytes",
-            "sha256": "1addc0dc80800401e068c57f0cbb284d9b713108716b0d987f0de68dd17230df",
-            "size": 13524,
+            "sha256": "1fd08d0fa07b1bd78798f0ef2696d4cda3d6cb82fc3317e474bc7340cad1a67f",
+            "size": 13672,
             "kind": 1
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.NetworkHandlers.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.NetworkHandlers.pdb.bytes",
-            "sha256": "9c34cd6ac51942ac1eca0448922766d3874ec535f357d9753271f24381e29b4d",
-            "size": 12256,
+            "sha256": "151421f6e5d34998c274f7925c52f190930b32fadf115204fa1fee960ff6f2bb",
+            "size": 12288,
             "kind": 1
         },
         {
             "address": "symbols/TGF.Game.HotUpdate.UI.pdb",
             "relativePath": "symbols/TGF.Game.HotUpdate.UI.pdb.bytes",
-            "sha256": "ddbab71bfcd6bee38400ad62107a99eb47bde807a04151d3fd2fc527d39be386",
-            "size": 17836,
+            "sha256": "845880f2f051418644d3a1c508f31c2235dc18d33cce474b37287c7c8b4b4ee6",
+            "size": 17984,
             "kind": 1
         }
     ],
@@ -928,6 +942,8 @@
         "metadata/TGF.Game.Performance.Jobs.AOT.dll",
         "metadata/TGF.Game.Platform.AOT.dll",
         "metadata/TGF.Game.Resource.AOT.dll",
+        "metadata/TGF.Game.SDK.Composition.AOT.dll",
+        "metadata/TGF.Game.SDK.Runtime.AOT.dll",
         "metadata/TGF.Game.Save.AOT.dll",
         "metadata/TGF.Game.Telemetry.AOT.dll",
         "metadata/UniTask.dll",

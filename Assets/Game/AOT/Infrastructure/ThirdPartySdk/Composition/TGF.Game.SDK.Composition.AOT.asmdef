@@ -1,0 +1,17 @@
+{
+  "name": "TGF.Game.SDK.Composition.AOT",
+  "rootNamespace": "TGF.Game.SDK.Composition",
+  "references": [
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

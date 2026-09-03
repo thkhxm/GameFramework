@@ -7,6 +7,7 @@
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Resource.AOT",
     "TGF.Game.Bootstrap.AOT",
+    "TGF.Game.SDK.Composition.AOT",
     "TGF.Game.Network.Contracts.AOT",
     "YooAsset"
   ],

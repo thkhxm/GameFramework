@@ -1,0 +1,10 @@
+{
+  "name": "com.tgf.sdk.authentication.play-games",
+  "version": "1.0.0",
+  "displayName": "TGF Play Games 认证适配器",
+  "description": "仅 Android 的 Google Play Games v2 认证适配器。",
+  "unity": "6000.5",
+  "author": {
+    "name": "TGF"
+  }
+}

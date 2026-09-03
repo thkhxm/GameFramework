@@ -21,6 +21,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$unityEvidenceSecurityModule = Join-Path `
+    $PSScriptRoot `
+    '..\Validation\UnityEvidenceSecurity.psm1'
+Import-Module $unityEvidenceSecurityModule -Force
 $method = if ($Pipeline -eq 'SBP') {
     'TGF.Game.Editor.Stage3.Stage3YooAssetBuildGate.BuildAllSbp'
 } else {
@@ -60,9 +64,14 @@ if ($IncludeSymbols) {
 }
 $unityArguments += @('-logFile', $LogPath)
 
-& $UnityCommand @unityArguments
-if ($LASTEXITCODE -ne 0) {
-    throw "YooAsset 六包构建失败，退出码：$LASTEXITCODE，日志：$LogPath"
+try {
+    & $UnityCommand @unityArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "YooAsset 六包构建失败，退出码：$LASTEXITCODE，日志：$LogPath"
+    }
+}
+finally {
+    Protect-UnityEvidenceLog -Path $LogPath -AllowedRoot $logDirectory
 }
 
 if (-not (Select-String -LiteralPath $LogPath -SimpleMatch $marker -Quiet)) {

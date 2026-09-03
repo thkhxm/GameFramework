@@ -1,0 +1,5 @@
+/* 选中 sdk.authentication.apple 后必须出现的 Xcode 工程契约片段。 */
+/* TGFAppleSignInBridge.mm in Sources */
+TGFAppleSignInBridge.mm /* in Sources */ = {isa = PBXBuildFile; };
+AuthenticationServices.framework /* in Frameworks */ = {isa = PBXBuildFile; };
+CODE_SIGN_ENTITLEMENTS = TGFAppleAuthentication.entitlements;

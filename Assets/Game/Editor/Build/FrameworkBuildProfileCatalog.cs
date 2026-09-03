@@ -22,6 +22,7 @@ namespace TGF.Game.Editor.Build
             bool developmentBuild,
             bool androidAppBundle,
             bool playerSmokeSupported,
+            string defaultSdkSelectionId,
             params string[] scriptingDefines)
         {
             ProfileId = profileId;
@@ -37,6 +38,9 @@ namespace TGF.Game.Editor.Build
             DevelopmentBuild = developmentBuild;
             AndroidAppBundle = androidAppBundle;
             PlayerSmokeSupported = playerSmokeSupported;
+            DefaultSdkSelectionId = string.IsNullOrWhiteSpace(defaultSdkSelectionId)
+                ? throw new ArgumentException("默认 SDK 选择不能为空。", nameof(defaultSdkSelectionId))
+                : defaultSdkSelectionId;
             ScriptingDefines = scriptingDefines ?? Array.Empty<string>();
         }
 
@@ -66,6 +70,8 @@ namespace TGF.Game.Editor.Build
 
         public bool PlayerSmokeSupported { get; }
 
+        public string DefaultSdkSelectionId { get; }
+
         public IReadOnlyList<string> ScriptingDefines { get; }
     }
 
@@ -93,6 +99,7 @@ namespace TGF.Game.Editor.Build
                 true,
                 false,
                 true,
+                "sdk-none",
                 "TGF_BUILD_DEVELOPMENT",
                 "TGF_RESOURCE_OFFLINE",
                 "TGF_LOG_TRACE",
@@ -111,6 +118,7 @@ namespace TGF.Game.Editor.Build
                 false,
                 false,
                 true,
+                "sdk-none",
                 "TGF_BUILD_RELEASE",
                 "TGF_RESOURCE_HOST",
                 "TGF_LOG_INFORMATION",
@@ -129,6 +137,7 @@ namespace TGF.Game.Editor.Build
                 true,
                 false,
                 false,
+                "sdk-none",
                 "TGF_BUILD_DEVELOPMENT",
                 "TGF_RESOURCE_OFFLINE",
                 "TGF_LOG_TRACE",
@@ -147,6 +156,7 @@ namespace TGF.Game.Editor.Build
                 false,
                 true,
                 false,
+                "sdk-none",
                 "TGF_BUILD_RELEASE",
                 "TGF_RESOURCE_HOST",
                 "TGF_LOG_INFORMATION",
@@ -165,6 +175,7 @@ namespace TGF.Game.Editor.Build
                 false,
                 false,
                 false,
+                "sdk-none",
                 "TGF_BUILD_RELEASE",
                 "TGF_RESOURCE_HOST",
                 "TGF_LOG_INFORMATION",
@@ -183,6 +194,7 @@ namespace TGF.Game.Editor.Build
                 false,
                 false,
                 false,
+                "sdk-none",
                 "TGF_BUILD_RELEASE",
                 "TGF_RESOURCE_WEB",
                 "TGF_LOG_INFORMATION",

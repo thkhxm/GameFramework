@@ -441,6 +441,12 @@ namespace TGF.Game.Tests.EditMode.Stage4
 
             public IPlatformService Platform => null;
 
+            public IAuthenticationService Authentication => null;
+
+            public IAdvertisementService Advertisements => null;
+
+            public IAnalyticsService Analytics => null;
+
             public ILocalizationService Localization { get; }
 
             public IAudioService Audio => null;
