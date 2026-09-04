@@ -4,12 +4,8 @@
   "references": [
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
-    "TGF.Game.HotUpdate.Activities",
     "TGF.Game.HotUpdate.ConfigGenerated",
-    "TGF.Game.HotUpdate.Gameplay",
-    "TGF.Game.HotUpdate.NetworkHandlers",
     "TGF.Game.HotUpdate.UI",
-    "TGF.Game.Network.Contracts.AOT",
     "UniTask"
   ],
   "includePlatforms": [],

@@ -9,6 +9,8 @@ using TGF.Game.Bootstrap;
 using TGF.Game.Contracts;
 using TGF.Game.Editor.Build;
 using TGF.Game.Foundation;
+using TGF.Game.Presentation.Runtime;
+using TGF.Game.Presentation.UI;
 using TGF.Game.Resource;
 using UnityEditor;
 using UnityEditor.Build;
@@ -93,6 +95,15 @@ namespace TGF.Game.Editor.Stage3
         private const string BaselineProfileId = "development-windows";
         private const string BuildManifestAssetAddress =
             "Assets/Game/Content/BootstrapPackage/Build/BuildManifest.json";
+        private const string DemoPanelSourcePath =
+            "Tools/HybridCLR/Demo/Assets/Stage4DemoPanel.prefab";
+        private const string DemoPanelAssetPath =
+            "Assets/Game/Content/UI/Presentation/Stage4DemoPanel.prefab";
+        private const string PresentationSettingsAssetPath =
+            "Assets/Game/Settings/Presentation/PresentationSettings.asset";
+        private const string DemoPanelId = "ui.stage4.demo";
+        private const string DemoPanelContentAddress =
+            "content:UI/Presentation/Stage4DemoPanel";
 
         public static void BuildDemo()
         {
@@ -396,7 +407,20 @@ namespace TGF.Game.Editor.Stage3
                 $"/pdb:{Quote(pdb)}",
             };
             response.AddRange(references.Select(path => $"/reference:{Quote(path)}"));
-            response.Add(Quote(source));
+            var commonSourceRoot = Path.Combine(
+                projectRoot,
+                "Tools",
+                "HybridCLR",
+                "Demo",
+                "Common");
+            string[] sources = Directory.GetFiles(
+                    commonSourceRoot,
+                    "*.cs",
+                    SearchOption.TopDirectoryOnly)
+                .Append(source)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            response.AddRange(sources.Select(Quote));
             File.WriteAllLines(rsp, response, new UTF8Encoding(false));
 
             var unityContents = EditorApplication.applicationContentsPath;
@@ -1609,7 +1633,18 @@ namespace TGF.Game.Editor.Stage3
                 {
                     Capture(FrameworkBuildManifestGenerator.ManifestAssetPath),
                     Capture(FrameworkBuildManifestGenerator.StreamingManifestAssetPath),
+                    Capture(PresentationSettingsAssetPath),
+                    Capture(DemoPanelAssetPath),
                 };
+                try
+                {
+                    PrepareDemoPresentation();
+                }
+                catch
+                {
+                    RestoreAll();
+                    throw;
+                }
             }
 
             public void Dispose()
@@ -1620,11 +1655,67 @@ namespace TGF.Game.Editor.Stage3
                 }
 
                 disposed = true;
+                RestoreAll();
+            }
+
+            private void RestoreAll()
+            {
                 for (var index = 0; index < snapshots.Length; index++)
                 {
                     Restore(snapshots[index]);
                 }
 
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                Stage3ResourceIdGenerator.Generate();
+            }
+
+            private static void PrepareDemoPresentation()
+            {
+                string source = ToAbsolute(DemoPanelSourcePath);
+                string sourceMeta = source + ".meta";
+                if (!File.Exists(source) || !File.Exists(sourceMeta))
+                {
+                    throw new FileNotFoundException(
+                        "热更新 Demo 表现资产不存在。",
+                        source);
+                }
+
+                string target = ToAbsolute(DemoPanelAssetPath);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)
+                    ?? throw new InvalidOperationException("Demo Panel 目标目录无效。"));
+                File.Copy(source, target, true);
+                File.Copy(sourceMeta, target + ".meta", true);
+                AssetDatabase.ImportAsset(
+                    DemoPanelAssetPath,
+                    ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+
+                PresentationSettings settings =
+                    AssetDatabase.LoadAssetAtPath<PresentationSettings>(
+                        PresentationSettingsAssetPath)
+                    ?? throw new InvalidOperationException("热更新 Demo 缺少表现层设置资产。");
+                var entries = settings.Panels
+                    .Where(entry => entry != null)
+                    .Where(entry => !string.Equals(
+                        entry.CreateRegistration().Id.Value,
+                        DemoPanelId,
+                        StringComparison.Ordinal))
+                    .ToList();
+                var demoEntry = new UiPanelAssetEntry();
+                demoEntry.Configure(
+                    DemoPanelId,
+                    DemoPanelContentAddress,
+                    UiLayer.Popup,
+                    UiCachePolicy.RetainInstance,
+                    true,
+                    true,
+                    true);
+                entries.Add(demoEntry);
+                settings.Configure(
+                    settings.InputActions,
+                    settings.UiRootPrefab,
+                    entries.ToArray());
+                EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
             }
 

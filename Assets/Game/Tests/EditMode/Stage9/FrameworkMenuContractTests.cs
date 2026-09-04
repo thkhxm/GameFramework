@@ -32,11 +32,16 @@ namespace TGF.Game.Tests.EditMode.Stage9
         }
 
         [Test]
-        public void 项目中的TGF菜单应只由统一命令类声明()
+        public void 项目MenuItem应只由统一命令类声明()
         {
             var actual = new List<string>();
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
+                string assemblyName = assembly.GetName().Name ?? string.Empty;
+                bool isProjectAssembly = assemblyName.StartsWith(
+                        "TGF.Game.",
+                        StringComparison.Ordinal)
+                    || assemblyName.StartsWith("AGame.", StringComparison.Ordinal);
                 foreach (Type type in GetLoadableTypes(assembly))
                 {
                     foreach (MethodInfo method in type.GetMethods(
@@ -53,6 +58,14 @@ namespace TGF.Game.Tests.EditMode.Stage9
                             }
 
                             string path = attribute.ConstructorArguments[0].Value as string;
+                            if (isProjectAssembly)
+                            {
+                                Assert.That(
+                                    type,
+                                    Is.EqualTo(typeof(FrameworkMenuCommands)),
+                                    $"项目代码不得分散声明菜单：{type.FullName}.{method.Name} -> {path}");
+                            }
+
                             if (path != null && path.StartsWith("TGF", StringComparison.Ordinal))
                             {
                                 actual.Add(path);
@@ -110,6 +123,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
             string document = File.ReadAllText(documentPath);
             Assert.That(document, Does.Contain(FrameworkMenuPaths.OpenControlCenter));
             Assert.That(document, Does.Contain("FrameworkMenuCommands.cs"));
+            Assert.That(document, Does.Contain("业务 Editor 菜单约束"));
             Assert.That(document, Does.Contain("Invoke-DOTweenProProvisioning.ps1"));
             Assert.That(
                 typeof(FrameworkBuildCommand).GetMethod(

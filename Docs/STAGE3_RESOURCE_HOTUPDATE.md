@@ -27,7 +27,7 @@ YooAsset Builtin 构建会确定性生成 `Assets/StreamingAssets/yoo/`。该目
 
 `ResourcePackageCatalog` 是包名、前缀与目录的唯一来源。运行时地址必须使用 `包前缀:包内相对地址`，例如 `content:Scenes/Stage3LeaseTest`；裸地址、未知前缀和空地址会在进入 YooAsset 前转成分类错误。
 
-业务代码不直接书写上述文本。`Stage3ResourceIdGenerator` 从六包目录确定性生成 `Assets/Game/Generated/Resources/GameResourceIds.Generated.cs`，提供 AOT 安全程序集 `TGF.Game.Generated.Resources.AOT` 中的 `GameAssetIds` 与 `GameSceneIds`。例如租约测试场景只能通过 `GameSceneIds.Content.Scenes_Stage3LeaseTest` 传入资源服务。六包设置生成入口会同步生成该源码，EditorSimulate 与 SBP 的直接构建入口还会再次验证源码未过期。
+业务代码不直接书写上述文本。`Stage3ResourceIdGenerator` 从六包目录确定性生成 `Assets/Game/HotUpdate/ConfigGenerated/Generated/Resources/GameResourceIds.Generated.cs`，由 `TGF.Game.HotUpdate.ConfigGenerated` 提供可随业务代码更新的 `GameAssetIds` 与 `GameSceneIds`。例如租约测试场景只能通过 `GameSceneIds.Content.Scenes_Stage3LeaseTest` 传入资源服务。六包设置生成入口会同步生成该源码，EditorSimulate 与 SBP 的直接构建入口还会再次验证源码未过期。
 
 CodePackage 的 `assemblies/`、`symbols/`、`metadata/` 是按目标平台变化的描述清单载荷，不进入业务 ID；运行时只通过已校验的 `code:manifest/code-package` 解析它们。`PackageMarker.txt` 同样不是业务资产。其余 Bootstrap、Config、Localization、Content 与 Platform 内容按包序、地址序生成，字段冲突直接阻断生成，保证生成 API 可审查、可重复且不会静默改名。
 

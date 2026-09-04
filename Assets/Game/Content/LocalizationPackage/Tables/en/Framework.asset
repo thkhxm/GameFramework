@@ -46,14 +46,6 @@ MonoBehaviour:
     m_Localized: Welcome, {0}
     m_Metadata:
       m_Items: []
-  - m_Id: 8
-    m_Localized: There are no items to display
-    m_Metadata:
-      m_Items: []
-  - m_Id: 9
-    m_Localized: <b>Configuration and Presentation</b>
-    m_Metadata:
-      m_Items: []
   references:
     version: 2
     RefIds: []

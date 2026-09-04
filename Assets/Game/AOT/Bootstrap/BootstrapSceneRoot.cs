@@ -682,7 +682,7 @@ namespace TGF.Game.Bootstrap
             root.Log.Information(
                 "Bootstrap",
                 "InitializePresentation",
-                "[STAGE4_PRESENTATION_INTEGRATED] Launcher、AOT 表现门面与热更新演示面板已完成同链装配。");
+                "[PRESENTATION_INTEGRATED] Launcher、AOT 表现门面与热更新业务入口已完成装配。");
         }
     }
 

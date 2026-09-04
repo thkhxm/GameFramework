@@ -24,7 +24,7 @@ namespace TGF.Game.Editor.Stage4
         private const string ManifestPath =
             "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json";
         private const string ConfigDataPath = "Assets/Game/Content/ConfigPackage/Data";
-        private const string Stage4PresentationRoot = "Assets/Game/Content/UI/Stage4";
+        private const string PresentationRoot = "Assets/Game/Content/UI/Presentation";
         private const string PresentationLinkXmlPath = "Assets/Game/AOT/Presentation/link.xml";
 
         public static void Validate()
@@ -192,34 +192,27 @@ namespace TGF.Game.Editor.Stage4
 
         private static void ValidateUiAssets()
         {
-            Stage4PresentationSettings settings =
-                AssetDatabase.LoadAssetAtPath<Stage4PresentationSettings>(Stage4AssetGenerator.SettingsPath);
+            PresentationSettings settings =
+                AssetDatabase.LoadAssetAtPath<PresentationSettings>(Stage4AssetGenerator.SettingsPath);
             if (settings == null)
             {
-                throw new InvalidOperationException("阶段4表现层设置资产不存在。");
+                throw new InvalidOperationException("表现层设置资产不存在。");
             }
 
             settings.ValidateOrThrow();
-            UiPanelRegistration demoRegistration = settings.Panels
-                .Select(entry => entry.CreateRegistration())
-                .SingleOrDefault(entry => string.Equals(
-                    entry.Id.Value,
-                    "ui.stage4.demo",
-                    StringComparison.Ordinal));
-            if (demoRegistration == null
-                || !string.Equals(
-                    demoRegistration.PrefabAssetId.Value,
-                    Stage4AssetGenerator.DemoPanelContentAddress,
-                    StringComparison.Ordinal))
+            if (settings.Panels
+                .Where(entry => entry != null)
+                .Select(entry => entry.CreateRegistration().Id.Value)
+                .Any(id => string.Equals(id, "ui.stage4.demo", StringComparison.Ordinal)))
             {
                 throw new InvalidOperationException(
-                    "阶段4演示 Panel 必须使用 ContentPackage 内的稳定资源地址。");
+                    "正式表现层设置不得继续注册阶段4演示面板。");
             }
 
             UiRoot root = AssetDatabase.LoadAssetAtPath<UiRoot>(Stage4AssetGenerator.UiRootPrefabPath);
             if (root == null)
             {
-                throw new InvalidOperationException("阶段4 UiRoot Prefab 不存在。");
+                throw new InvalidOperationException("表现层 UiRoot Prefab 不存在。");
             }
 
             foreach (UiLayer layer in Enum.GetValues(typeof(UiLayer)))
@@ -231,17 +224,6 @@ namespace TGF.Game.Editor.Stage4
                 }
             }
 
-            GameObject demo = AssetDatabase.LoadAssetAtPath<GameObject>(Stage4AssetGenerator.DemoPanelPrefabPath);
-            bool hasPanel = demo != null
-                && demo.GetComponents<MonoBehaviour>().Any(component => component is IUiPanel);
-            if (demo == null
-                || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(demo) != 0
-                || !hasPanel
-                || demo.GetComponent<ReusableListView>() == null)
-            {
-                throw new InvalidOperationException(
-                    "阶段4演示 Panel 包含缺失脚本，或缺少 IUiPanel/复用列表组件。");
-            }
         }
 
         /// <summary>
@@ -252,7 +234,7 @@ namespace TGF.Game.Editor.Stage4
             string[] contentRoots =
             {
                 ResourcePackageCatalog.GetContentDirectory(ResourcePackageId.Content),
-                Stage4PresentationRoot,
+                PresentationRoot,
             };
             string[] foreignPackageRoots = ResourcePackageCatalog.OrderedIds
                 .Where(id => id != ResourcePackageId.Content)
@@ -377,7 +359,14 @@ namespace TGF.Game.Editor.Stage4
         {
             string generatedRoot = AbsoluteProjectPath(
                 "Assets/Game/HotUpdate/ConfigGenerated/Generated");
-            string[] files = Directory.GetFiles(generatedRoot, "*.cs", SearchOption.AllDirectories);
+            string generatedGameRoot = Path.Combine(generatedRoot, "Game");
+            string generatedTablesPath = Path.Combine(generatedRoot, "Tables.cs");
+            string[] files = Directory.GetFiles(
+                    generatedGameRoot,
+                    "*.cs",
+                    SearchOption.AllDirectories)
+                .Append(generatedTablesPath)
+                .ToArray();
             if (files.Length != 8)
             {
                 throw new InvalidOperationException($"Luban 生成代码应为 8 个文件，实际为 {files.Length} 个。");
@@ -400,7 +389,6 @@ namespace TGF.Game.Editor.Stage4
             {
                 "UnityEngine.InputSystem",
                 "Unity.Cinemachine",
-                "DG.Tweening",
                 "Keyboard.current",
                 "Gamepad.current",
                 "Touchscreen.current",

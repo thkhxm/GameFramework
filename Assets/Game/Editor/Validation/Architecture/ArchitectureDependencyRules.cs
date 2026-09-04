@@ -29,12 +29,7 @@ namespace TGF.Game.Editor.Validation.Architecture
                 "Unity.Mathematics",
                 EntitiesAotAssemblyName,
                 "Assembly-CSharp-firstpass",
-                "DOTween",
-                "DOTweenPro",
-                "DOTween.Modules",
-                "DOTweenPro.Scripts",
                 "DemiLib",
-                "UniTask.DOTween",
             },
             StringComparer.Ordinal);
 

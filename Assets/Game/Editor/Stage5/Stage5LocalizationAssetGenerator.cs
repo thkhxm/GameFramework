@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using TMPro;
 using TGF.Game.Editor.Stage3;
 using TGF.Game.Localization;
@@ -38,13 +39,13 @@ namespace TGF.Game.Editor.Stage5
             BootstrapFontDirectory + "/NotoSansSC-Regular SDF.asset";
         public const string LocalizationPackageRoot =
             "Assets/Game/Content/LocalizationPackage";
+        public const string AdditionalSourceRoot =
+            "Assets/Game/LocalizationSources";
         public const string TmpSettingsPath =
             "Assets/TextMesh Pro/Resources/TMP Settings.asset";
-        public const string Stage4DemoPanelPrefabPath =
-            "Assets/Game/Content/UI/Stage4/Stage4DemoPanel.prefab";
         public const long MaximumSerializedTmpFontBytes = 12L * 1024L * 1024L;
 
-        private static readonly LocalizedRecord[] Records =
+        private static readonly LocalizedRecord[] BuiltInRecords =
         {
             new LocalizedRecord("framework.failed", "框架服务启动失败", "Framework services failed to start"),
             new LocalizedRecord("framework.ready", "框架基础服务已就绪", "Framework services are ready"),
@@ -53,25 +54,26 @@ namespace TGF.Game.Editor.Stage5
             new LocalizedRecord("network.disconnected", "网络连接已断开", "Network connection was lost"),
             new LocalizedRecord("save.recovered", "已从备份恢复存档", "Save data was restored from backup"),
             new LocalizedRecord("ui.player.welcome", "欢迎，{0}", "Welcome, {0}"),
-            new LocalizedRecord("ui.stage4.empty", "当前没有可显示的项目", "There are no items to display"),
-            new LocalizedRecord("ui.stage4.title", "<b>配置与表现层</b>", "<b>Configuration and Presentation</b>"),
         };
 
         public static void Generate()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             EnsureDirectories();
+            IReadOnlyList<LocalizedRecord> records = LoadRecords();
             var shared = LoadOrCreate<SharedTableData>(SharedTablePath);
-            ConfigureSharedData(shared);
+            ConfigureSharedData(shared, records);
             ConfigureTable(
                 ChineseTablePath,
                 FrameworkLocalizationCatalog.DefaultLocaleCode,
                 shared,
+                records,
                 record => record.Chinese);
             ConfigureTable(
                 EnglishTablePath,
                 FrameworkLocalizationCatalog.EnglishLocaleCode,
                 shared,
+                records,
                 record => record.English);
             EnsureTmpFontAsset(FontPath, TmpFontAssetPath, "语言包");
             TMP_FontAsset defaultFontAsset = EnsureBootstrapDefaultFontAsset();
@@ -88,7 +90,6 @@ namespace TGF.Game.Editor.Stage5
                     $"Bootstrap 默认 TMP 字体资产持久化后无法重新加载："
                     + $"{BootstrapDefaultTmpFontAssetPath}。");
             ConfigureTmpSettings(defaultFontAsset);
-            ClearStage4DemoPanelFontOverrides();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -269,84 +270,18 @@ namespace TGF.Game.Editor.Stage5
                 StringComparison.Ordinal);
         }
 
-        private static void ClearStage4DemoPanelFontOverrides()
-        {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(Stage4DemoPanelPrefabPath) == null)
-            {
-                throw new InvalidOperationException(
-                    $"阶段4演示面板不存在，无法清理跨包字体覆写：{Stage4DemoPanelPrefabPath}。");
-            }
-
-            TMP_FontAsset previousDefaultFont = TMP_Settings.defaultFontAsset;
-            GameObject root = null;
-            try
-            {
-                // 激活的 TMP 组件会把空字体重新绑定为全局默认值；保存期间必须抑制该写回。
-                TMP_Settings.defaultFontAsset = null;
-                root = PrefabUtility.LoadPrefabContents(Stage4DemoPanelPrefabPath);
-                TMP_Text[] labels = root.GetComponentsInChildren<TMP_Text>(true);
-                if (labels.Length == 0)
-                {
-                    throw new InvalidOperationException("阶段4演示面板不包含任何 TMP 文本组件。");
-                }
-
-                bool changed = false;
-                foreach (TMP_Text label in labels)
-                {
-                    var serializedLabel = new SerializedObject(label);
-                    SerializedProperty fontProperty = serializedLabel.FindProperty("m_fontAsset")
-                        ?? throw new InvalidOperationException(
-                            $"TMP 文本缺少 m_fontAsset 序列化字段：{label.name}。");
-                    SerializedProperty materialProperty =
-                        serializedLabel.FindProperty("m_sharedMaterial")
-                        ?? throw new InvalidOperationException(
-                            $"TMP 文本缺少 m_sharedMaterial 序列化字段：{label.name}。");
-                    if (fontProperty.objectReferenceValue == null
-                        && materialProperty.objectReferenceValue == null)
-                    {
-                        continue;
-                    }
-
-                    fontProperty.objectReferenceValue = null;
-                    materialProperty.objectReferenceValue = null;
-                    serializedLabel.ApplyModifiedPropertiesWithoutUndo();
-                    EditorUtility.SetDirty(label);
-                    changed = true;
-                }
-
-                if (changed)
-                {
-                    GameObject saved = PrefabUtility.SaveAsPrefabAsset(
-                        root,
-                        Stage4DemoPanelPrefabPath);
-                    if (saved == null)
-                    {
-                        throw new InvalidOperationException(
-                            $"阶段4演示面板字体覆写清理保存失败：{Stage4DemoPanelPrefabPath}。");
-                    }
-                }
-            }
-            finally
-            {
-                if (root != null)
-                {
-                    PrefabUtility.UnloadPrefabContents(root);
-                }
-
-                TMP_Settings.defaultFontAsset = previousDefaultFont;
-            }
-        }
-
         public static void GenerateForCli()
         {
             Generate();
         }
 
-        private static void ConfigureSharedData(SharedTableData shared)
+        private static void ConfigureSharedData(
+            SharedTableData shared,
+            IReadOnlyList<LocalizedRecord> records)
         {
             shared.TableCollectionName = "Framework";
             shared.Clear();
-            var ordered = Records.OrderBy(record => record.Key, StringComparer.Ordinal).ToArray();
+            var ordered = records.OrderBy(record => record.Key, StringComparer.Ordinal).ToArray();
             for (var index = 0; index < ordered.Length; index++)
             {
                 shared.AddKey(ordered[index].Key, index + 1L);
@@ -359,18 +294,80 @@ namespace TGF.Game.Editor.Stage5
             string assetPath,
             string localeCode,
             SharedTableData shared,
+            IReadOnlyList<LocalizedRecord> records,
             Func<LocalizedRecord, string> valueSelector)
         {
             var table = LoadOrCreate<StringTable>(assetPath);
             table.SharedData = shared;
             table.LocaleIdentifier = new LocaleIdentifier(localeCode);
             table.Clear();
-            foreach (var record in Records.OrderBy(item => item.Key, StringComparer.Ordinal))
+            foreach (var record in records.OrderBy(item => item.Key, StringComparer.Ordinal))
             {
                 table.AddEntry(record.Key, valueSelector(record));
             }
 
             EditorUtility.SetDirty(table);
+        }
+
+        private static IReadOnlyList<LocalizedRecord> LoadRecords()
+        {
+            var records = new Dictionary<string, LocalizedRecord>(StringComparer.Ordinal);
+            foreach (LocalizedRecord record in BuiltInRecords)
+            {
+                AddRecord(records, record, "框架内建语言记录");
+            }
+
+            string absoluteRoot = AbsoluteProjectPath(AdditionalSourceRoot);
+            if (!Directory.Exists(absoluteRoot))
+            {
+                return records.Values.OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
+            }
+
+            foreach (string sourcePath in Directory.GetFiles(
+                         absoluteRoot,
+                         "*.json",
+                         SearchOption.AllDirectories)
+                     .OrderBy(path => path, StringComparer.Ordinal))
+            {
+                LocalizationSourceDocument document = JsonUtility.FromJson<LocalizationSourceDocument>(
+                    File.ReadAllText(sourcePath, Encoding.UTF8));
+                if (document?.records == null || document.records.Length == 0)
+                {
+                    throw new InvalidDataException($"本地化源文件不包含 records：{sourcePath}。");
+                }
+
+                foreach (LocalizationSourceRecord source in document.records)
+                {
+                    if (source == null
+                        || string.IsNullOrWhiteSpace(source.key)
+                        || string.IsNullOrWhiteSpace(source.zhCN)
+                        || string.IsNullOrWhiteSpace(source.en))
+                    {
+                        throw new InvalidDataException(
+                            $"本地化源文件包含空键或空翻译：{sourcePath}。");
+                    }
+
+                    AddRecord(
+                        records,
+                        new LocalizedRecord(source.key.Trim(), source.zhCN, source.en),
+                        sourcePath);
+                }
+            }
+
+            return records.Values.OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
+        }
+
+        private static void AddRecord(
+            IDictionary<string, LocalizedRecord> records,
+            LocalizedRecord record,
+            string source)
+        {
+            if (records.ContainsKey(record.Key))
+            {
+                throw new InvalidDataException($"本地化键重复：{record.Key}（{source}）。");
+            }
+
+            records.Add(record.Key, record);
         }
 
         private static T LoadOrCreate<T>(string assetPath)
@@ -428,6 +425,20 @@ namespace TGF.Game.Editor.Stage5
             public string Chinese { get; }
 
             public string English { get; }
+        }
+
+        [Serializable]
+        private sealed class LocalizationSourceDocument
+        {
+            public LocalizationSourceRecord[] records = Array.Empty<LocalizationSourceRecord>();
+        }
+
+        [Serializable]
+        private sealed class LocalizationSourceRecord
+        {
+            public string key = string.Empty;
+            public string zhCN = string.Empty;
+            public string en = string.Empty;
         }
     }
 }

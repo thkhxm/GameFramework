@@ -72,7 +72,7 @@ namespace TGF.Game.Presentation.Runtime
 
             public async UniTask OpenAsync(
                 string panelId,
-                IHotUpdateListDataSource dataSource,
+                IHotUpdateUiPayload payload,
                 CancellationToken token)
             {
                 if (string.IsNullOrWhiteSpace(panelId))
@@ -80,15 +80,19 @@ namespace TGF.Game.Presentation.Runtime
                     throw new ArgumentException("面板标识不能为空。", nameof(panelId));
                 }
 
-                if (dataSource == null)
+                if (payload == null)
                 {
-                    throw new ArgumentNullException(nameof(dataSource));
+                    throw new ArgumentNullException(nameof(payload));
                 }
+
+                object runtimePayload = payload is IHotUpdateListDataSource dataSource
+                    ? new ReusableListDataSourceAdapter(dataSource)
+                    : payload;
 
                 await service.OpenAsync(
                     new UiOpenContext(
                         new UiPanelId(panelId),
-                        payload: new ReusableListDataSourceAdapter(dataSource)),
+                        payload: runtimePayload),
                     token);
             }
 

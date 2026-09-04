@@ -46,14 +46,6 @@ MonoBehaviour:
     m_Localized: "\u6B22\u8FCE\uFF0C{0}"
     m_Metadata:
       m_Items: []
-  - m_Id: 8
-    m_Localized: "\u5F53\u524D\u6CA1\u6709\u53EF\u663E\u793A\u7684\u9879\u76EE"
-    m_Metadata:
-      m_Items: []
-  - m_Id: 9
-    m_Localized: "<b>\u914D\u7F6E\u4E0E\u8868\u73B0\u5C42</b>"
-    m_Metadata:
-      m_Items: []
   references:
     version: 2
     RefIds: []

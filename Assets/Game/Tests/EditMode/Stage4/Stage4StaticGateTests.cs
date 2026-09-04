@@ -4,6 +4,8 @@ using TMPro;
 using TGF.Game.Editor.Stage4;
 using TGF.Game.Presentation.Effects;
 using TGF.Game.Presentation.Input;
+using TGF.Game.Presentation.Runtime;
+using TGF.Game.Presentation.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,6 +18,28 @@ namespace TGF.Game.Tests.EditMode.Stage4
         public void 阶段4静态门禁应完整通过()
         {
             Assert.DoesNotThrow(Stage4StaticValidator.ValidateOrThrow);
+        }
+
+        [Test]
+        public void 表现层设置必须允许框架在没有业务面板时初始化()
+        {
+            InputActionAsset input = AssetDatabase.LoadAssetAtPath<InputActionAsset>(
+                Stage4AssetGenerator.InputAssetPath);
+            UiRoot uiRoot = AssetDatabase.LoadAssetAtPath<UiRoot>(
+                Stage4AssetGenerator.UiRootPrefabPath);
+            Assert.That(input, Is.Not.Null);
+            Assert.That(uiRoot, Is.Not.Null);
+
+            PresentationSettings settings = ScriptableObject.CreateInstance<PresentationSettings>();
+            try
+            {
+                settings.Configure(input, uiRoot, Array.Empty<UiPanelAssetEntry>());
+                Assert.DoesNotThrow(settings.ValidateOrThrow);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]

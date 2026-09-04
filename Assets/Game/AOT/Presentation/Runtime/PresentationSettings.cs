@@ -4,6 +4,7 @@ using TGF.Game.Contracts;
 using TGF.Game.Presentation.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Scripting.APIUpdating;
 
 namespace TGF.Game.Presentation.Runtime
 {
@@ -63,10 +64,15 @@ namespace TGF.Game.Presentation.Runtime
     }
 
     /// <summary>
-    /// 阶段 4 的可更新注册数据；业务不直接散落 Prefab 地址和层级策略。
+    /// 表现层可更新注册数据；业务不直接散落 Prefab 地址和层级策略。
     /// </summary>
-    [CreateAssetMenu(fileName = "Stage4PresentationSettings", menuName = "TGF/阶段4/表现层设置")]
-    public sealed class Stage4PresentationSettings : ScriptableObject
+    [MovedFrom(
+        true,
+        "TGF.Game.Presentation.Runtime",
+        "TGF.Game.Presentation.AOT",
+        "Stage4PresentationSettings")]
+    [CreateAssetMenu(fileName = "PresentationSettings", menuName = "TGF/表现层设置")]
+    public sealed class PresentationSettings : ScriptableObject
     {
         [SerializeField]
         private InputActionAsset inputActions;
@@ -99,12 +105,12 @@ namespace TGF.Game.Presentation.Runtime
         {
             if (inputActions == null)
             {
-                throw new InvalidOperationException("阶段 4 表现层设置缺少 InputActionAsset。");
+                throw new InvalidOperationException("表现层设置缺少 InputActionAsset。");
             }
 
             if (uiRootPrefab == null)
             {
-                throw new InvalidOperationException("阶段 4 表现层设置缺少 UiRoot Prefab。");
+                throw new InvalidOperationException("表现层设置缺少 UiRoot Prefab。");
             }
 
             var ids = new HashSet<UiPanelId>();
@@ -112,13 +118,13 @@ namespace TGF.Game.Presentation.Runtime
             {
                 if (entry == null)
                 {
-                    throw new InvalidOperationException("阶段 4 面板注册表包含空条目。");
+                    throw new InvalidOperationException("表现层面板注册表包含空条目。");
                 }
 
                 UiPanelRegistration registration = entry.CreateRegistration();
                 if (!ids.Add(registration.Id))
                 {
-                    throw new InvalidOperationException($"阶段 4 面板标识重复：{registration.Id}。");
+                    throw new InvalidOperationException($"表现层面板标识重复：{registration.Id}。");
                 }
             }
         }

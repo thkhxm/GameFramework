@@ -357,7 +357,7 @@ Docs/
 - UPM 包优先通过 `Packages/manifest.json` 安装。
 - 允许公开再分发的 Asset Store 插件统一放入 `Assets/ThirdParty/<Vendor>/<Package>`，不要散落到业务目录。
 - 按席位授权且禁止公开再分发的插件保留供应商安装路径，本体必须受精确 Git 忽略；公开仓库只提交版本/哈希锁定、只读预检和接入说明。
-- DOTween Pro 由持证开发者在每台开发机执行一次官方 Setup 并捕获到项目外本机配置包；以后新项目由标准构建入口自动导入和激活。公开分支不得提交供应商文件、Setup 设置、本机 asmref/partial、编译宏或配置包，HotUpdate 与 CodePackage 也不得发布商业实现。
+- DOTween Pro 由持证开发者在每台开发机执行一次官方 Setup 并捕获到项目外本机配置包；以后新项目由标准构建入口自动导入和激活。公开分支不得提交供应商文件、Setup 设置、本机 asmref/partial、编译宏或配置包。业务 HotUpdate 可以引用 Player AOT 已提供的 DOTween API，但 CodePackage 不得再次发布供应商 DLL 或商业实现。
 - A* Pathfinding Project Pro 属于授权资产；Codex 只能生成适配层和安装说明，不得伪造或重新分发付费文件。
 - 第三方插件不得直接被 HotUpdate 的领域模型广泛引用，必须经过项目适配器。
 

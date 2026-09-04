@@ -234,7 +234,6 @@ namespace TGF.Game.Editor
 
             var launcherRoot = new GameObject(BootstrapSceneCatalog.LauncherRootName);
             launcherRoot.AddComponent<LauncherSceneRoot>();
-            launcherRoot.AddComponent<FrameworkSmokeProbe>();
 
             var cameraObject = new GameObject(BootstrapSceneCatalog.MainCameraName);
             cameraObject.tag = "MainCamera";
@@ -323,11 +322,6 @@ namespace TGF.Game.Editor
             if (launcherRoot == null || launcherRoot.GetComponent<LauncherSceneRoot>() == null)
             {
                 throw new InvalidOperationException("LauncherRoot 缺少 LauncherSceneRoot 组件。");
-            }
-
-            if (launcherRoot.GetComponent<FrameworkSmokeProbe>() == null)
-            {
-                throw new InvalidOperationException("LauncherRoot 缺少 FrameworkSmokeProbe 组件。");
             }
 
             if (camera == null || !camera.orthographic || !cameraRoot.CompareTag("MainCamera"))

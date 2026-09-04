@@ -11,17 +11,19 @@ using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.HotUpdate.Entry;
 using TGF.Game.Network.Contracts;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TGF.Game.Tests.EditMode.Stage4
 {
     /// <summary>
-    /// 验证热更新组合根只使用 AOT 稳定表现门面，并且失败时不会保留就绪状态。
+    /// 验证框架热更新组合根可由产品扩展，并且不再强制装配阶段演示。
     /// </summary>
     public sealed class HotUpdateCompositionTests
     {
         [Test]
-        public async Task 热更新入口应显式装配业务网络与阶段4演示面板()
+        public async Task 热更新入口应装配当前产品模块且不启动阶段演示()
         {
             var log = new RecordingLogService();
             var network = new RecordingNetworkService();
@@ -32,60 +34,58 @@ namespace TGF.Game.Tests.EditMode.Stage4
             await entry.EnterGameAsync(CancellationToken.None);
             await entry.BindPresentationAsync(presentation, CancellationToken.None);
 
-            Assert.That(entry.Catalog, Is.Not.Null);
-            Assert.That(entry.Gameplay, Is.Not.Null);
-            Assert.That(entry.Activities, Is.Not.Null);
-            Assert.That(entry.DemoPanel, Is.Not.Null);
-            Assert.That(entry.EchoNetwork, Is.Not.Null);
-            Assert.That(entry.NotificationPush, Is.Not.Null);
             Assert.That(entry.IsPresentationBound, Is.True);
-            Assert.That(presentation.Input.GameplayModeApplied, Is.True);
-            Assert.That(presentation.Camera.PriorityRigIds, Is.EqualTo(new[] { "launcher.main" }));
-            Assert.That(presentation.Camera.BoundaryRigIds, Is.EqualTo(new[] { "launcher.main" }));
-            Assert.That(presentation.Animation.AcquiredActorIds, Is.EqualTo(new[] { "launcher.animation-sample" }));
-            Assert.That(presentation.Ui.OpenedPanelIds, Is.EqualTo(new[] { "ui.stage4.demo" }));
-            Assert.That(presentation.Ui.LastItemCount, Is.EqualTo(2));
-            Assert.That(network.SubscribeCount, Is.EqualTo(1));
+            Assert.That(
+                presentation.Ui.OpenedPanelIds,
+                Does.Not.Contain("ui.stage4.demo"));
+            Assert.That(presentation.Input.GameplayModeApplied, Is.False);
+            Assert.That(presentation.Camera.PriorityRigIds, Is.Empty);
+            Assert.That(presentation.Camera.BoundaryRigIds, Is.Empty);
+            Assert.That(presentation.Animation.AcquiredActorIds, Is.Empty);
+            Assert.That(network.SubscribeCount, Is.Zero);
+
+            HotUpdateConfigCatalogSnapshot catalog =
+                await entry.ReadCurrentConfigCatalogAsync(CancellationToken.None);
+            Assert.That(catalog.ItemCount, Is.EqualTo(2));
 
             await entry.ShutdownAsync(CancellationToken.None);
 
-            Assert.That(presentation.Ui.ClosedPanelIds, Is.EqualTo(new[] { "ui.stage4.demo" }));
-            Assert.That(presentation.Animation.RecycledActorIds, Is.EqualTo(new[] { "launcher.animation-sample" }));
-            Assert.That(network.DisposeSubscriptionCount, Is.EqualTo(1));
+            Assert.That(
+                presentation.Ui.ClosedPanelIds,
+                Does.Not.Contain("ui.stage4.demo"));
+            Assert.That(presentation.Animation.RecycledActorIds, Is.Empty);
+            Assert.That(network.DisposeSubscriptionCount, Is.Zero);
         }
 
         [Test]
-        public async Task 表现层打开失败应回滚且不能声明绑定完成()
+        public async Task 表现层门面未就绪时不得声明绑定完成()
         {
             var log = new RecordingLogService();
             var entry = new FrameworkHotUpdateEntry();
             var presentation = new RecordingPresentationFacade
             {
-                ThrowWhenOpening = true,
+                IsReady = false,
             };
 
             await entry.InitializeAsync(CreateContext(log, null), CancellationToken.None);
             await entry.EnterGameAsync(CancellationToken.None);
 
-            FrameworkOperationException failure = null;
+            InvalidOperationException failure = null;
             try
             {
                 await entry.BindPresentationAsync(presentation, CancellationToken.None);
             }
-            catch (FrameworkOperationException exception)
+            catch (InvalidOperationException exception)
             {
                 failure = exception;
             }
 
             Assert.That(failure, Is.Not.Null);
-            Assert.That(failure.Operation, Is.EqualTo("HotUpdate.BindPresentation"));
             Assert.That(entry.IsPresentationBound, Is.False);
-            Assert.That(presentation.Ui.OpenedPanelIds, Is.EqualTo(new[] { "ui.stage4.demo" }));
-            Assert.That(presentation.Ui.ClosedPanelIds, Is.EqualTo(new[] { "ui.stage4.demo" }));
-            Assert.That(presentation.Animation.RecycledActorIds, Is.EqualTo(new[] { "launcher.animation-sample" }));
-            Assert.That(
-                log.Warnings,
-                Does.Contain("[STAGE4_NETWORK_NOT_CONFIGURED] 当前 IGameContext.Network 未实现 ITgfNetworkClient；继续离线业务流程。"));
+            Assert.That(presentation.Ui.OpenedPanelIds, Is.Empty);
+            Assert.That(presentation.Ui.ClosedPanelIds, Is.Empty);
+            Assert.That(presentation.Animation.RecycledActorIds, Is.Empty);
+            Assert.That(log.Warnings, Is.Empty);
 
             await entry.ShutdownAsync(CancellationToken.None);
         }
@@ -113,7 +113,7 @@ namespace TGF.Game.Tests.EditMode.Stage4
 
             public bool ThrowWhenOpening { get; set; }
 
-            public bool IsReady { get; private set; } = true;
+            public bool IsReady { get; set; } = true;
 
             public RecordingUiFacade Ui { get; }
 
@@ -150,18 +150,19 @@ namespace TGF.Game.Tests.EditMode.Stage4
 
             public List<string> ClosedPanelIds { get; } = new List<string>();
 
-            public int LastItemCount { get; private set; }
+            public List<IHotUpdateUiPayload> OpenedPayloads { get; } =
+                new List<IHotUpdateUiPayload>();
 
             public bool IsReady => true;
 
             public UniTask OpenAsync(
                 string panelId,
-                IHotUpdateListDataSource dataSource,
+                IHotUpdateUiPayload payload,
                 CancellationToken token)
             {
                 token.ThrowIfCancellationRequested();
                 OpenedPanelIds.Add(panelId);
-                LastItemCount = dataSource.Count;
+                OpenedPayloads.Add(payload);
                 if (owner.ThrowWhenOpening)
                 {
                     throw new InvalidOperationException("模拟面板打开失败。");
@@ -424,6 +425,7 @@ namespace TGF.Game.Tests.EditMode.Stage4
                 Config = config;
                 Network = network;
                 Time = time;
+                Resources = new NoOpResourceService();
                 Localization = new IdentityLocalizationService();
             }
 
@@ -431,7 +433,7 @@ namespace TGF.Game.Tests.EditMode.Stage4
 
             public ITimeService Time { get; }
 
-            public IResourceService Resources => null;
+            public IResourceService Resources { get; }
 
             public IConfigService Config { get; }
 
@@ -446,6 +448,64 @@ namespace TGF.Game.Tests.EditMode.Stage4
             public IAudioService Audio => null;
 
             public IPerformanceService Performance => null;
+        }
+
+        private sealed class NoOpResourceService : IResourceService
+        {
+            public bool IsInitialized => true;
+
+            public UniTask InitializeAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.CompletedTask;
+            }
+
+            public UniTask ShutdownAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.CompletedTask;
+            }
+
+            public UniTask<AssetLease<T>> LoadAssetAsync<T>(AssetId id, CancellationToken token)
+                where T : UnityEngine.Object
+            {
+                token.ThrowIfCancellationRequested();
+                Font font = AssetDatabase.LoadAssetAtPath<Font>(
+                    "Assets/Game/Content/BootstrapPackage/Fonts/NotoSansSC-Regular.otf");
+                if (typeof(T) != typeof(Font) || font == null)
+                {
+                    throw new NotSupportedException("该测试只提供登录面板中文字体。");
+                }
+
+                var asset = (T)(UnityEngine.Object)font;
+                return UniTask.FromResult(
+                    new AssetLease<T>(Guid.NewGuid(), id, asset, Release));
+            }
+
+            public UniTask<SceneLease> LoadSceneAsync(
+                SceneId id,
+                LoadSceneMode mode,
+                CancellationToken token)
+            {
+                throw new NotSupportedException("该测试不会触发登录场景加载。");
+            }
+
+            public UniTask DownloadAsync(
+                ResourceDownloadPlan plan,
+                IProgress<float> progress,
+                CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return UniTask.CompletedTask;
+            }
+
+            public void Release(IAssetLease lease)
+            {
+            }
+
+            public void Release(ISceneLease lease)
+            {
+            }
         }
 
         private sealed class IdentityLocalizationService : ILocalizationService

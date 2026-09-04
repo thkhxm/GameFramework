@@ -170,7 +170,11 @@ TGF_BUILD_NUMBER=stage3-demo-<UTC 时间戳>
 9. 第三次以单独状态目录启动同一 Player 的 v1 基线；Player 写出基线就绪文件后，脚本才将 live 根的 ConfigPackage 和 ContentPackage 同时换为 `data-v2`，再写入继续文件。验收必须读取真实 `GameConfigCatalog` 的 `dataVersion=1.0.1` 和 `starterItemCount=20`，读取真实 `content:PackageMarker`，并确认本轮本地 HTTP 日志在基线和切换后都命中了 ConfigPackage、ContentPackage。
 10. 替换前后 Player SHA-256 完全一致，构建计数始终为 `1`。脚本必须保存 v1、v2、data-v2 三份绑定证据；不得把重新构建、模拟工厂或伪造结果文件视为通过。
 
-阶段4以后，`IHotUpdatePresentationBinder` 是固定热更新入口的一部分。`Tools/HybridCLR/Demo/v1` 与 `v2` 的 Entry 必须各自真实装配配置、玩法、活动和可选网络处理器，并在 `BindPresentationAsync` 中经 AOT 稳定门面设置输入、相机和动画，以 Luban 配置及本地化数据打开 `ui.stage4.demo`。禁止用空实现通过接口检查；关闭时必须按 UI、动画、网络、玩法的逆序继续清理。任一表现层绑定异常都会使 Bootstrap 拒绝写入完整就绪标记。
+`IHotUpdatePresentationBinder` 是固定热更新入口的一部分。`Tools/HybridCLR/Demo/v1` 与 `v2` 仍作为独立 Sample 验证配置、玩法、活动和可选网络处理器；正式产品入口不得因此自动打开 Demo 面板或取得示例镜头、动画对象。产品通过 AOT 稳定门面取得框架能力，再由 HotUpdate 自行装配当前业务 UI。禁止用空实现通过接口检查；任一表现层绑定异常都会使 Bootstrap 拒绝写入完整就绪标记。
+
+Demo 专属 Presenter、数据源与 Prefab 分别保存在 `Tools/HybridCLR/Demo/Common` 和
+`Tools/HybridCLR/Demo/Assets`。Demo 构建作用域会临时复制并注册这些资产，结束或失败时恢复正式
+`PresentationSettings` 并重新生成资源 ID；它们不进入产品 HotUpdate DLL、ContentPackage 或 Launcher。
 
 只有 `Logs/Stage3Validation/HotUpdateDemo/summary.txt` 同时出现以下内容，并且 `v1-binding.txt`、`v2-binding.txt`、`data-v2-binding.txt` 均存在，才能宣称通过：
 

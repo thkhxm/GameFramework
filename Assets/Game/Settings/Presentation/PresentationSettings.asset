@@ -10,15 +10,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cc4cb46d1767c4f428703727d4bd76de, type: 3}
-  m_Name: Stage4PresentationSettings
-  m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.Runtime.Stage4PresentationSettings
+  m_Name: PresentationSettings
+  m_EditorClassIdentifier: TGF.Game.Presentation.AOT::TGF.Game.Presentation.Runtime.PresentationSettings
   inputActions: {fileID: -944628639613478452, guid: 274ec9548a070954591a32476894e0db, type: 3}
   uiRootPrefab: {fileID: 8568593191343470645, guid: 3008db54e5b441041953fdd830d3ea75, type: 3}
-  panels:
-  - panelId: ui.stage4.demo
-    assetId: content:UI/Stage4/Stage4DemoPanel
-    layer: 3
-    cachePolicy: 1
-    closesOnBack: 1
-    coversPrevious: 1
-    usesMask: 1
+  panels: []

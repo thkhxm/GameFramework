@@ -12,7 +12,8 @@
     "YooAsset",
     "YooAsset.Editor",
     "Unity.ScriptableBuildPipeline.Editor",
-    "Unity.ScriptableBuildPipeline"
+    "Unity.ScriptableBuildPipeline",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

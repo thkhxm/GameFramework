@@ -336,7 +336,7 @@ namespace TGF.Game.Editor.Stage3
                     nameof(PackDirectory),
                     "stage3;ContentPackage"));
 
-            const string presentationDirectory = "Assets/Game/Content/UI/Stage4";
+            const string presentationDirectory = "Assets/Game/Content/UI/Presentation";
             const string presentationAddressRoot = "Assets/Game/Content";
             if (!AssetDatabase.IsValidFolder(presentationDirectory))
             {
@@ -346,7 +346,7 @@ namespace TGF.Game.Editor.Stage3
 
             var presentationGroup = AssetBundleCollectorSettingData.CreateGroup(
                 package,
-                "Presentation.Stage4");
+                "Presentation.Runtime");
             presentationGroup.GroupDesc = "Launcher 热更新演示面板与依赖。";
             presentationGroup.AssetTags = "stage3;ContentPackage;stage4.presentation";
             AssetBundleCollectorSettingData.CreateCollector(
