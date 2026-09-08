@@ -44,7 +44,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
         }
 
         [Test]
-        public async Task 初始化会校验正式清单并通过资源服务原子发布三张表()
+        public async Task 初始化会校验正式清单并通过资源服务原子发布全部表()
         {
             TextAsset manifestAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(FormalManifestPath);
             Assert.That(manifestAsset, Is.Not.Null);
@@ -69,13 +69,12 @@ namespace TGF.Game.Tests.EditMode.Stage3
             Assert.That(service.IsInitialized, Is.True);
             Assert.That(service.DataVersion, Is.EqualTo(manifest.dataVersion));
             Assert.That(resources.ActiveLeaseCount, Is.Zero);
-            Assert.That(resources.LoadedAssetIds, Is.EqualTo(new[]
-            {
-                YooAssetConfigService.ManifestAssetIdValue,
-                "config:Data/game_tbconfigpackagemetadata",
-                "config:Data/game_tbitemconfig",
-                "config:Data/game_tbstarterloadout",
-            }));
+            Assert.That(resources.LoadedAssetIds, Is.EqualTo(
+                new[] { YooAssetConfigService.ManifestAssetIdValue }.Concat(
+                    manifest.files.OrderBy(file => file.path, StringComparer.Ordinal)
+                        .Select(file => ToDataAssetId(file.path)))));
+            foreach (TestFileRecord file in manifest.files)
+                await AssertSnapshotMatchesFormalFile(service, Path.GetFileNameWithoutExtension(file.path), file.path, manifest.dataVersion);
 
             await AssertSnapshotMatchesFormalFile(
                 service,
@@ -122,6 +121,46 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 package.Manifest.contentHash);
 
             await AssertInitializationFailureLeavesNoPublishedState(service, resources);
+        }
+
+        [Test]
+        public async Task 新增业务表与基础表一同校验加载并发布快照()
+        {
+            SyntheticPackage baseline = CreateSyntheticPackage();
+            var data = baseline.Data.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            const string extraName = "game_tbextension.bytes";
+            data.Add(extraName, new TextAsset("扩展业务表"));
+            var record = new TestFileRecord { path = extraName, size = data[extraName].bytes.LongLength, sha256 = Sha256Utility.Compute(data[extraName].bytes) };
+            baseline.Manifest.files = baseline.Manifest.files.Concat(new[] { record }).ToArray();
+            baseline.Manifest.contentHash = ComputeContentHash(baseline.Manifest.files);
+            var package = new SyntheticPackage(baseline.Manifest, data);
+            var resources = CreateSyntheticResources(package);
+            await resources.InitializeAsync(CancellationToken.None);
+            var service = new YooAssetConfigService(resources, package.Manifest.dataVersion, package.Manifest.contentHash);
+            await service.InitializeAsync(CancellationToken.None);
+            var snapshot = await service.GetAsync(new ConfigId("game_tbextension"), CancellationToken.None);
+            Assert.That(snapshot.CopyData(), Is.EqualTo(data[extraName].bytes));
+            Assert.That(resources.ActiveLeaseCount, Is.Zero);
+            await service.ShutdownAsync(CancellationToken.None);
+            await resources.ShutdownAsync(CancellationToken.None);
+        }
+
+        [TestCase("../escape.bytes")]
+        [TestCase("nested/file.bytes")]
+        [TestCase("bad.bytes\n")]
+        [TestCase("bad.BYTES")]
+        [TestCase("game_tbitemconfig.bytes")]
+        public async Task 追加非法名称或重复表必须在加载前拒绝(string name)
+        {
+            var package = CreateSyntheticPackage();
+            var extra = new TestFileRecord { path = name, size = 1, sha256 = new string('a', 64) };
+            package.Manifest.files = package.Manifest.files.Concat(new[] { extra }).ToArray();
+            package.Manifest.contentHash = ComputeContentHash(package.Manifest.files);
+            var resources = CreateSyntheticResources(package);
+            await resources.InitializeAsync(CancellationToken.None);
+            var service = new YooAssetConfigService(resources, package.Manifest.dataVersion, package.Manifest.contentHash);
+            await AssertInitializationFailureLeavesNoPublishedState(service, resources);
+            Assert.That(resources.LoadedAssetIds, Is.EqualTo(new[] { YooAssetConfigService.ManifestAssetIdValue }));
         }
 
         [TestCase(true)]

@@ -137,26 +137,23 @@ namespace TGF.Game.ConfigGenerated
                 [LubanConfigIds.StarterLoadoutName] = RequireData(starterLoadout, LubanConfigIds.StarterLoadout),
             };
 
-            Tables tables;
+            // 基础目录只读取自己声明的三张表，新增产品表不改变既有探针契约。
+            TbConfigPackageMetadata metadataTable;
+            TbItemConfig itemsTable;
+            TbStarterLoadout starterTable;
             try
             {
-                tables = new Tables(name =>
-                {
-                    if (!buffers.TryGetValue(name, out byte[] bytes))
-                    {
-                        throw new KeyNotFoundException($"Luban 请求了未注册配置表：{name}。");
-                    }
-
-                    return new ByteBuf((byte[])bytes.Clone());
-                });
+                metadataTable = new TbConfigPackageMetadata(new ByteBuf(buffers[LubanConfigIds.MetadataName]));
+                itemsTable = new TbItemConfig(new ByteBuf(buffers[LubanConfigIds.ItemName]));
+                starterTable = new TbStarterLoadout(new ByteBuf(buffers[LubanConfigIds.StarterLoadoutName]));
             }
             catch (Exception exception) when (!(exception is OperationCanceledException))
             {
                 throw new InvalidOperationException("Luban 配置包反序列化或外键解析失败。", exception);
             }
 
-            var itemSnapshots = new Dictionary<int, ItemDefinition>(tables.TbItemConfig.DataList.Count);
-            foreach (ItemConfig generated in tables.TbItemConfig.DataList)
+            var itemSnapshots = new Dictionary<int, ItemDefinition>(itemsTable.DataList.Count);
+            foreach (ItemConfig generated in itemsTable.DataList)
             {
                 itemSnapshots.Add(
                     generated.Id,
@@ -167,16 +164,16 @@ namespace TGF.Game.ConfigGenerated
                         generated.MaxStack));
             }
 
-            if (!itemSnapshots.ContainsKey(tables.TbStarterLoadout.StarterItemId))
+            if (!itemSnapshots.ContainsKey(starterTable.StarterItemId))
             {
                 throw new InvalidOperationException(
-                    $"初始道具外键不存在：{tables.TbStarterLoadout.StarterItemId}。");
+                    $"初始道具外键不存在：{starterTable.StarterItemId}。");
             }
 
             var version = new ConfigPackageVersion(
-                tables.TbConfigPackageMetadata.SchemaVersion,
-                tables.TbConfigPackageMetadata.DataVersion,
-                tables.TbConfigPackageMetadata.MinimumClientVersion);
+                metadataTable.SchemaVersion,
+                metadataTable.DataVersion,
+                metadataTable.MinimumClientVersion);
             if (string.IsNullOrWhiteSpace(version.SchemaVersion)
                 || string.IsNullOrWhiteSpace(version.DataVersion)
                 || string.IsNullOrWhiteSpace(version.MinimumClientVersion))
@@ -195,8 +192,8 @@ namespace TGF.Game.ConfigGenerated
                 version,
                 new ReadOnlyDictionary<int, ItemDefinition>(itemSnapshots),
                 new StarterLoadoutDefinition(
-                    tables.TbStarterLoadout.StarterItemId,
-                    tables.TbStarterLoadout.StarterItemCount));
+                    starterTable.StarterItemId,
+                    starterTable.StarterItemCount));
         }
 
         private static byte[] RequireData(ConfigSnapshot snapshot, ConfigId expectedId)
