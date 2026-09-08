@@ -22,6 +22,12 @@ namespace TGF.Game.Contracts
         public string serverEndpoint = string.Empty;
         public string logLevel = string.Empty;
         public string channel = string.Empty;
+        public string sdkSelectionId = string.Empty;
+        public string sdkGraphSha256 = string.Empty;
+        public string packagesManifestSha256 = string.Empty;
+        public string packagesLockSha256 = string.Empty;
+        public string[] sdkCapabilityIds = Array.Empty<string>();
+        public string[] sdkProviderIds = Array.Empty<string>();
         public string resourceVersion = string.Empty;
         public string codeVersion = string.Empty;
         public string configVersion = string.Empty;

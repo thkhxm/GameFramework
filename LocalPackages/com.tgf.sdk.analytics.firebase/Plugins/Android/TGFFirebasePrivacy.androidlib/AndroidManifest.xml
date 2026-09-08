@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+  <application>
+    <!-- 必须在 Firebase 创建默认 App 前关闭自动采集；获得许可后由适配器显式开启。 -->
+    <meta-data android:name="firebase_analytics_collection_enabled"
+               android:value="false"
+               tools:replace="android:value" />
+  </application>
+</manifest>

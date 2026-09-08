@@ -36,6 +36,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+$unityEvidenceSecurityModule = Join-Path `
+    $PSScriptRoot `
+    '..\Validation\UnityEvidenceSecurity.psm1'
+Import-Module $unityEvidenceSecurityModule -Force
+
 function Invoke-CheckedProcess {
     param(
         [Parameter(Mandatory = $true)]
@@ -77,7 +82,14 @@ function Invoke-UnityMethod {
         '-logFile',
         $LogPath
     ) + $ExtraArguments
-    Invoke-CheckedProcess -FilePath 'unity' -Arguments $arguments
+    try {
+        Invoke-CheckedProcess -FilePath 'unity' -Arguments $arguments
+    }
+    finally {
+        Protect-UnityEvidenceLog `
+            -Path $LogPath `
+            -AllowedRoot ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($LogPath)))
+    }
 }
 
 $resolvedProject = (Resolve-Path -LiteralPath $ProjectPath).Path
@@ -210,7 +222,12 @@ try {
                 '-DOTweenProConfiguredPackagePath',
                 [IO.Path]::GetFullPath($DOTweenProConfiguredPackagePath))
         }
-        Invoke-CheckedProcess -FilePath 'pwsh' -Arguments $generateAllArguments
+        try {
+            Invoke-CheckedProcess -FilePath 'pwsh' -Arguments $generateAllArguments
+        }
+        finally {
+            Protect-UnityEvidenceLog -Path $hybridLog -AllowedRoot $logDirectory
+        }
 
         Invoke-UnityMethod `
             -Method 'TGF.Game.Editor.Build.FrameworkBuildManifestGenerator.GenerateForCli' `
@@ -235,7 +252,12 @@ try {
         if ($ProfileId -in @('development-windows', 'development-android')) {
             $yooAssetArguments += '-IncludeSymbols'
         }
-        Invoke-CheckedProcess -FilePath 'pwsh' -Arguments $yooAssetArguments
+        try {
+            Invoke-CheckedProcess -FilePath 'pwsh' -Arguments $yooAssetArguments
+        }
+        finally {
+            Protect-UnityEvidenceLog -Path $yooAssetLog -AllowedRoot $logDirectory
+        }
     }
 
     Invoke-UnityMethod `
@@ -281,7 +303,12 @@ try {
         $logPath
     )
 
-    Invoke-CheckedProcess -FilePath 'unity' -Arguments $unityArguments
+    try {
+        Invoke-CheckedProcess -FilePath 'unity' -Arguments $unityArguments
+    }
+    finally {
+        Protect-UnityEvidenceLog -Path $logPath -AllowedRoot $logDirectory
+    }
 }
 finally {
     Pop-Location

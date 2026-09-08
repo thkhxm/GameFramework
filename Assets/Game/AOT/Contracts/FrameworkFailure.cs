@@ -22,6 +22,7 @@ namespace TGF.Game.Contracts
         Timeout = 12,
         Cancelled = 13,
         Internal = 14,
+        ThirdPartySdk = 15,
     }
 
     /// <summary>
@@ -54,6 +55,23 @@ namespace TGF.Game.Contracts
         AudioPlaybackFailed = 8001,
         Timeout = 9000,
         Cancelled = 9001,
+        SdkCapabilityUnavailable = 10000,
+        SdkProviderNotConfigured = 10001,
+        SdkProviderInitializationFailed = 10002,
+        SdkOperationInProgress = 10003,
+        SdkProviderFailure = 10004,
+        SdkOutcomeUnknown = 10005,
+        SdkActivationNotAllowed = 10006,
+        AuthenticationUserCancelled = 10007,
+        AuthenticationDenied = 10008,
+        AuthenticationCredentialUnavailable = 10009,
+        AdvertisementNotLoaded = 10010,
+        AdvertisementNoFill = 10011,
+        AdvertisementDisplayFailed = 10012,
+        AdvertisementRewardUnconfirmed = 10013,
+        AnalyticsEventRejected = 10014,
+        AnalyticsQueueFull = 10015,
+        AnalyticsFlushFailed = 10016,
     }
 
     /// <summary>

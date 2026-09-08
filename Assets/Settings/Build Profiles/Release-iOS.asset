@@ -24,6 +24,7 @@ MonoBehaviour:
   developmentBuild: 0
   androidAppBundle: 0
   playerSmokeSupported: 0
+  defaultSdkSelectionId: sdk-none
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

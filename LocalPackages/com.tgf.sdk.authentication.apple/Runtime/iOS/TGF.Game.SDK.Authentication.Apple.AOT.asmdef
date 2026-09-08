@@ -1,0 +1,23 @@
+{
+  "name": "TGF.Game.SDK.Authentication.Apple.AOT",
+  "rootNamespace": "TGF.Game.SDK.Authentication.Apple",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
+    "TGF.Game.SDK.Authentication.Apple.Protocol.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "iOS",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

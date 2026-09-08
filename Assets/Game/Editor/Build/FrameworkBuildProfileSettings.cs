@@ -79,6 +79,9 @@ namespace TGF.Game.Editor.Build
         [SerializeField]
         private bool playerSmokeSupported;
 
+        [SerializeField]
+        private string defaultSdkSelectionId = "sdk-none";
+
         public string ProfileId => profileId;
 
         public string DisplayName => displayName;
@@ -103,6 +106,8 @@ namespace TGF.Game.Editor.Build
 
         public bool PlayerSmokeSupported => playerSmokeSupported;
 
+        public string DefaultSdkSelectionId => defaultSdkSelectionId;
+
         public void Configure(FrameworkBuildDefinition definition)
         {
             profileId = definition.ProfileId;
@@ -117,6 +122,7 @@ namespace TGF.Game.Editor.Build
             developmentBuild = definition.DevelopmentBuild;
             androidAppBundle = definition.AndroidAppBundle;
             playerSmokeSupported = definition.PlayerSmokeSupported;
+            defaultSdkSelectionId = definition.DefaultSdkSelectionId;
         }
     }
 }

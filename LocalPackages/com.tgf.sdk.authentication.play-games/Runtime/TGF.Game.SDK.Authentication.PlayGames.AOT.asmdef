@@ -1,0 +1,23 @@
+{
+  "name": "TGF.Game.SDK.Authentication.PlayGames.AOT",
+  "rootNamespace": "TGF.Game.SDK.Authentication.PlayGames",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
+    "Google.Play.Games",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Android",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -51,6 +51,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+$unityEvidenceSecurityModule = Join-Path `
+    $PSScriptRoot `
+    '..\Validation\UnityEvidenceSecurity.psm1'
+Import-Module $unityEvidenceSecurityModule -Force
+
 $trackedFileTransactionScript = Join-Path $PSScriptRoot 'FrameworkTrackedFileTransaction.ps1'
 if (-not (Test-Path -LiteralPath $trackedFileTransactionScript -PathType Leaf)) {
     throw "缺少受跟踪文件事务实现：$trackedFileTransactionScript。"
@@ -722,8 +727,13 @@ function Invoke-UnityMethod {
         '-logFile',
         $logPath
     ) + $ExtraArguments
-    Invoke-Checked -Description "Unity 方法 $Method" -Action {
-        & unity @arguments
+    try {
+        Invoke-Checked -Description "Unity 方法 $Method" -Action {
+            & unity @arguments
+        }
+    }
+    finally {
+        Protect-UnityEvidenceLog -Path $logPath -AllowedRoot $script:logRoot
     }
 
     if (-not (Test-Path -LiteralPath $logPath -PathType Leaf)) {

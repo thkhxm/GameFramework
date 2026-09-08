@@ -1,0 +1,16 @@
+{
+  "name": "TGF.Game.SDK.Editor",
+  "rootNamespace": "TGF.Game.Editor.ThirdPartySdk",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

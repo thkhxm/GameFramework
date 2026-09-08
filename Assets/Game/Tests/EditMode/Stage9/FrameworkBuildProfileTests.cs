@@ -10,6 +10,7 @@ using TGF.Game.Contracts;
 using TGF.Game.Editor.Build;
 using TGF.Game.Network.Contracts;
 using TGF.Game.Resource;
+using TGF.Game.SDK.Composition;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
             {
                 Assert.That(definition.OutputPath, Does.StartWith("Builds/"));
                 Assert.That(definition.OutputPath, Does.Not.Contain(".."));
+                Assert.That(definition.DefaultSdkSelectionId, Is.EqualTo("sdk-none"));
                 Assert.That(definition.ScriptingDefines, Does.Not.Contain("TGF_ENABLE_ENTITIES"));
                 var expectedResourceDefine = definition.ResourceMode == FrameworkResourceMode.OfflinePlayMode
                     ? "TGF_RESOURCE_OFFLINE"
@@ -92,7 +94,13 @@ namespace TGF.Game.Tests.EditMode.Stage9
                 File.Exists(FrameworkBuildManifestGenerator.StreamingManifestAssetPath),
                 Is.True);
             var manifest = FrameworkBuildManifestGenerator.ReadAndValidate();
-            Assert.That(manifest.schemaVersion, Is.EqualTo(1));
+            Assert.That(manifest.schemaVersion, Is.EqualTo(2));
+            Assert.That(manifest.sdkSelectionId, Is.EqualTo(SdkCompositionFactory.SelectionId));
+            Assert.That(manifest.sdkGraphSha256, Is.EqualTo(SdkCompositionFactory.GraphSha256));
+            Assert.That(manifest.packagesManifestSha256, Has.Length.EqualTo(64));
+            Assert.That(manifest.packagesLockSha256, Has.Length.EqualTo(64));
+            Assert.That(manifest.sdkCapabilityIds, Is.Empty);
+            Assert.That(manifest.sdkProviderIds, Is.Empty);
             Assert.That(manifest.protocolVersion, Is.GreaterThan(0));
             Assert.That(manifest.manifestSha256, Has.Length.EqualTo(64));
             Assert.That(manifest.configContentSha256, Has.Length.EqualTo(64));
@@ -117,6 +125,14 @@ namespace TGF.Game.Tests.EditMode.Stage9
             Assert.That(identity.ServerEnvironment, Is.EqualTo(manifest.serverEnvironment));
             Assert.That(identity.ServerEndpoint, Is.EqualTo(manifest.serverEndpoint));
             Assert.That(identity.LogLevel, Is.EqualTo(manifest.logLevel));
+            Assert.That(identity.SdkSelectionId, Is.EqualTo(manifest.sdkSelectionId));
+            Assert.That(identity.SdkGraphSha256, Is.EqualTo(manifest.sdkGraphSha256));
+            Assert.That(
+                identity.PackagesManifestSha256,
+                Is.EqualTo(manifest.packagesManifestSha256));
+            Assert.That(identity.PackagesLockSha256, Is.EqualTo(manifest.packagesLockSha256));
+            Assert.That(identity.SdkCapabilityIds, Is.EqualTo(manifest.sdkCapabilityIds));
+            Assert.That(identity.SdkProviderIds, Is.EqualTo(manifest.sdkProviderIds));
             Assert.That(identity.ResourceVersion, Is.EqualTo(manifest.resourceVersion));
             Assert.That(identity.CodeVersion, Is.EqualTo(manifest.codeVersion));
             Assert.That(identity.ConfigVersion, Is.EqualTo(manifest.configVersion));
@@ -705,7 +721,7 @@ namespace TGF.Game.Tests.EditMode.Stage9
         {
             var manifest = new BuildManifestDocument
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 appVersion = Application.version,
                 buildNumber = "42",
                 unityVersion = Application.unityVersion,
@@ -721,6 +737,12 @@ namespace TGF.Game.Tests.EditMode.Stage9
                     : string.Empty,
                 logLevel = definition.LogLevel.ToString(),
                 channel = definition.ProfileId,
+                sdkSelectionId = SdkCompositionFactory.SelectionId,
+                sdkGraphSha256 = SdkCompositionFactory.GraphSha256,
+                packagesManifestSha256 = new string('b', 64),
+                packagesLockSha256 = new string('c', 64),
+                sdkCapabilityIds = Array.Empty<string>(),
+                sdkProviderIds = Array.Empty<string>(),
                 resourceVersion = version,
                 codeVersion = version,
                 configVersion = "config-1",

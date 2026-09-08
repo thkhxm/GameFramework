@@ -70,14 +70,38 @@ namespace TGF.Game.Contracts
 
     public sealed class AnalyticsEvent
     {
+        private readonly AnalyticsParameter[] parameters;
+
         public AnalyticsEvent(string name, string correlationId)
+            : this(name, correlationId, null)
+        {
+        }
+
+        public AnalyticsEvent(
+            string name,
+            string correlationId,
+            AnalyticsParameter[] parameters)
         {
             Name = name ?? string.Empty;
             CorrelationId = correlationId ?? string.Empty;
+            this.parameters = parameters == null
+                ? Array.Empty<AnalyticsParameter>()
+                : (AnalyticsParameter[])parameters.Clone();
+
+            for (var index = 0; index < this.parameters.Length; index++)
+            {
+                if (!this.parameters[index].IsValid)
+                {
+                    throw new ArgumentException("埋点参数集合包含无效项。", nameof(parameters));
+                }
+            }
         }
 
         public string Name { get; }
 
         public string CorrelationId { get; }
+
+        public AnalyticsParameter[] CopyParameters() =>
+            (AnalyticsParameter[])parameters.Clone();
     }
 }

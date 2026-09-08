@@ -24,9 +24,12 @@
 
 - 令牌、JWT、Authorization、用户信息端点和敏感遥测字段在写日志前脱敏。
 - 日志不得记录签名密码、证书私钥、恢复令牌、支付票据或真实玩家数据。
+- 受控 Build、CI、HybridCLR、YooAsset 与 DOTween 入口必须在成功或失败的 `finally` 中调用
+  `Tools/Validation/UnityEvidenceSecurity.psm1`，在校验、上传或归档前遮蔽 Unity CLI access token、
+  许可密码/序列号和 Bearer 值；原始日志不能直接作为证据。
 - `BuildIdentity` 只记录版本、目标、渠道、提交、清单摘要和协议版本，不记录凭据。
 - 事件写入失败不得让业务伪造成功；崩溃、下载、热更新、网络和性能门禁仍按原失败语义退出。
 
 ## 验证
 
-EditMode 故障测试覆盖下载失败/取消/回滚、代码包摘要与版本拒绝、协议不兼容/鉴权/超时/取消/重连耗尽；Windows Stage 7 采集验证性能事件的真实二进制证据。最终 Player 冒烟拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 与 TGF 结构化 `Error/Fatal/Critical`，并严格要求本轮 BuildManifest 身份、MessagePack IL2CPP AOT、完整启动、有序关闭四段标记依次出现且三个成功标记各一次。Android/iOS 必须等目标应用退出后复扫最终日志，WebGL 必须通过标记后的页面错误稳定窗口；动态正负契约由 `Tools/Build/Test-PlayerSmokeContracts.ps1` 执行。
+EditMode 故障测试覆盖下载失败/取消/回滚、代码包摘要与版本拒绝、协议不兼容/鉴权/超时/取消/重连耗尽；Windows Stage 7 采集验证性能事件的真实二进制证据。最终 Player 冒烟拒绝任何 `[FRAMEWORK_SMOKE_FAILED]` 与 TGF 结构化 `Error/Fatal/Critical`，并严格要求本轮 BuildManifest 身份、MessagePack IL2CPP AOT、完整启动、有序关闭四段标记依次出现且三个成功标记各一次。Android/iOS 必须等目标应用退出后复扫最终日志，WebGL 必须通过标记后的页面错误稳定窗口；动态正负契约由 `Tools/Build/Test-PlayerSmokeContracts.ps1` 执行，Unity 命令行日志脱敏契约由 `Tools/Validation/Test-UnityEvidenceSecurity.ps1` 执行。

@@ -26,6 +26,12 @@ namespace TGF.Game.Contracts
             ServerEnvironment = "Development";
             ServerEndpoint = string.Empty;
             LogLevel = "Trace";
+            SdkSelectionId = "sdk-none";
+            SdkGraphSha256 = string.Empty;
+            PackagesManifestSha256 = string.Empty;
+            PackagesLockSha256 = string.Empty;
+            SdkCapabilityIds = Array.Empty<string>();
+            SdkProviderIds = Array.Empty<string>();
             ResourceVersion = resourceVersion ?? string.Empty;
             CodeVersion = codeVersion ?? string.Empty;
             ConfigVersion = string.Empty;
@@ -58,6 +64,12 @@ namespace TGF.Game.Contracts
             ServerEnvironment = manifest.serverEnvironment ?? string.Empty;
             ServerEndpoint = manifest.serverEndpoint ?? string.Empty;
             LogLevel = manifest.logLevel ?? string.Empty;
+            SdkSelectionId = manifest.sdkSelectionId ?? string.Empty;
+            SdkGraphSha256 = manifest.sdkGraphSha256 ?? string.Empty;
+            PackagesManifestSha256 = manifest.packagesManifestSha256 ?? string.Empty;
+            PackagesLockSha256 = manifest.packagesLockSha256 ?? string.Empty;
+            SdkCapabilityIds = CopyArray(manifest.sdkCapabilityIds);
+            SdkProviderIds = CopyArray(manifest.sdkProviderIds);
             ResourceVersion = manifest.resourceVersion ?? string.Empty;
             CodeVersion = manifest.codeVersion ?? string.Empty;
             ConfigVersion = manifest.configVersion ?? string.Empty;
@@ -87,6 +99,12 @@ namespace TGF.Game.Contracts
             ServerEnvironment = source.ServerEnvironment;
             ServerEndpoint = source.ServerEndpoint;
             LogLevel = source.LogLevel;
+            SdkSelectionId = source.SdkSelectionId;
+            SdkGraphSha256 = source.SdkGraphSha256;
+            PackagesManifestSha256 = source.PackagesManifestSha256;
+            PackagesLockSha256 = source.PackagesLockSha256;
+            SdkCapabilityIds = CopyArray(source.SdkCapabilityIds);
+            SdkProviderIds = CopyArray(source.SdkProviderIds);
             ResourceVersion = resourceVersion;
             CodeVersion = codeVersion;
             ConfigVersion = configVersion;
@@ -120,6 +138,18 @@ namespace TGF.Game.Contracts
         public string ServerEndpoint { get; }
 
         public string LogLevel { get; }
+
+        public string SdkSelectionId { get; }
+
+        public string SdkGraphSha256 { get; }
+
+        public string PackagesManifestSha256 { get; }
+
+        public string PackagesLockSha256 { get; }
+
+        public IReadOnlyList<string> SdkCapabilityIds { get; }
+
+        public IReadOnlyList<string> SdkProviderIds { get; }
 
         public string ResourceVersion { get; }
 
@@ -172,6 +202,22 @@ namespace TGF.Game.Contracts
             }
 
             return value;
+        }
+
+        private static string[] CopyArray(IReadOnlyList<string> values)
+        {
+            if (values == null || values.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var copy = new string[values.Count];
+            for (var index = 0; index < values.Count; index++)
+            {
+                copy[index] = values[index] ?? string.Empty;
+            }
+
+            return copy;
         }
 
         private static string NormalizeUpdatedSha256(

@@ -995,3 +995,4 @@ MonoBehaviour:
   developmentBuild: 0
   androidAppBundle: 0
   playerSmokeSupported: 0
+  defaultSdkSelectionId: sdk-none

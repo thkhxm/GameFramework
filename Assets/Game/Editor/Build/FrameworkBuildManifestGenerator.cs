@@ -1,9 +1,11 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using TGF.Game.Contracts;
+using TGF.Game.Editor.ThirdPartySdk;
 using UnityEditor;
 using UnityEngine;
 
@@ -32,6 +34,8 @@ namespace TGF.Game.Editor.Build
                 throw new ArgumentNullException(nameof(definition));
             }
 
+            var sdkWorkspace = SdkBuildIntegration.ValidateBeforeBuild(
+                FrameworkBuildStaticValidator.GetBuildTarget(definition.Target));
             var config = ReadJson<ConfigManifestProbe>(ConfigManifestPath);
             var protocol = ReadJson<ProtocolManifestProbe>(ProtocolManifestPath);
             var primaryResourceUrl = ReadOptionalEnvironment("TGF_RESOURCE_PRIMARY_URL");
@@ -48,7 +52,7 @@ namespace TGF.Game.Editor.Build
                 serverEndpoint);
             var manifest = new BuildManifestDocument
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 appVersion = RequireSafeVersion(PlayerSettings.bundleVersion, "appVersion"),
                 buildNumber = RequireSafeVersion(
                     ReadEnvironment("TGF_BUILD_NUMBER", "0"),
@@ -65,6 +69,19 @@ namespace TGF.Game.Editor.Build
                 channel = RequireSafeVersion(
                     ReadEnvironment("TGF_CHANNEL", definition.ProfileId),
                     "channel"),
+                sdkSelectionId = sdkWorkspace.SelectionId,
+                sdkGraphSha256 = sdkWorkspace.SdkGraphSha256,
+                packagesManifestSha256 = sdkWorkspace.ManifestSha256,
+                packagesLockSha256 = sdkWorkspace.PackagesLockSha256,
+                sdkCapabilityIds = sdkWorkspace.Composition.Providers
+                    .Select(value => value.Capability)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(value => value, StringComparer.Ordinal)
+                    .ToArray(),
+                sdkProviderIds = sdkWorkspace.Composition.Providers
+                    .Select(value => value.ProviderId)
+                    .OrderBy(value => value, StringComparer.Ordinal)
+                    .ToArray(),
                 resourceVersion = RequireSafeVersion(
                     ReadEnvironment("TGF_RESOURCE_VERSION", "builtin"),
                     "resourceVersion"),

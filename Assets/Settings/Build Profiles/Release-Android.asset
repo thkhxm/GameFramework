@@ -93,3 +93,4 @@ MonoBehaviour:
   developmentBuild: 0
   androidAppBundle: 1
   playerSmokeSupported: 0
+  defaultSdkSelectionId: sdk-none

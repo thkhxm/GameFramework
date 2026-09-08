@@ -12,6 +12,7 @@
 - TGF `v2.2.0` 契约可确定性同步；AOT HTTP/WebSocket、握手、鉴权、心跳、超时、取消、乱序、重连和 WebGL `.jslib` 传输已实现。Bootstrap 组合根会依据运行时 `BuildManifest.json` 创建真实 TGF 服务或明确的“未配置”服务，不再使用延后接入占位。
 - Jobs/Burst 是默认性能实现；空间查询、Grid A* 与 FlowField 已落地。Entities 保持默认关闭，商业 A* Pro 通过显式不可用门禁与内置实现隔离。
 - 阶段 9 提供六个 Build Profile、运行时发布身份、统一完整构建入口、Windows/Android/WebGL/iOS 冒烟入口、矩阵 CI、LFS 完整性检查和可追踪归档。
+- 第三方 SDK 层提供登录、广告与产品埋点稳定门面；Apple、Play Games、Google Mobile Ads 与 Firebase 以独立可选 UPM 包接入，默认 `sdk-none` 不携带任何厂商依赖。
 
 架构与专题说明：
 
@@ -25,6 +26,7 @@
 - [TGF 网络客户端](Docs/NETWORK_TGF.md)
 - [AOT 性能采样与验收](Docs/PERFORMANCE_AOT.md)
 - [结构化日志、遥测与运行证据](Docs/OBSERVABILITY.md)
+- [第三方 SDK 接入与物理隔离](Docs/THIRD_PARTY_SDK.md)
 
 ## 本机入口
 

@@ -532,6 +532,23 @@ Assert-TextIdentity -Value $buildReport -Name 'sourceRevision' -Expected $Source
 Assert-TextIdentity -Value $buildReport -Name 'buildNumber' -Expected $BuildNumber -Description 'BuildReport'
 Assert-TextIdentity -Value $buildReport -Name 'result' -Expected 'Succeeded' -Description 'BuildReport'
 Assert-TextIdentity -Value $buildReport -Name 'actualPlatform' -Expected 'StandaloneWindows64' -Description 'BuildReport'
+Assert-TextIdentity -Value $buildReport -Name 'sdkSelectionId' -Expected 'sdk-none' -Description 'BuildReport'
+foreach ($sdkReportHashField in @(
+        'sdkGraphSha256',
+        'sdkLockSha256',
+        'sdkCatalogSha256',
+        'packagesManifestSha256',
+        'packagesLockSha256',
+        'sdkAuditSha256')) {
+    $sdkReportHash = [string](Get-RequiredProperty -Value $buildReport -Name $sdkReportHashField -Description 'BuildReport')
+    if ($sdkReportHash -cnotmatch '^[0-9a-f]{64}$') {
+        throw "BuildReport 的 $sdkReportHashField 不是小写 SHA-256。"
+    }
+}
+if ([string](Get-RequiredProperty -Value $buildReport -Name 'sdkAuditPath' -Description 'BuildReport') -cnotmatch
+    '^Artifacts/SdkAudit/development-windows/sdk-none/[0-9a-f]{64}/sdk-audit\.json$') {
+    throw 'BuildReport 的 SDK audit 路径不符合隔离证据布局。'
+}
 if ((Get-RequiredProperty -Value $buildReport -Name 'platformMatches' -Description 'BuildReport') -isnot [bool] -or
     -not [bool](Get-RequiredProperty -Value $buildReport -Name 'platformMatches' -Description 'BuildReport') -or
     (Get-RequiredProperty -Value $buildReport -Name 'outputPathMatches' -Description 'BuildReport') -isnot [bool] -or
@@ -548,15 +565,26 @@ $buildManifestHashes = [Collections.Generic.List[string]]::new()
 foreach ($relativePath in $buildManifestRelativePaths) {
     $manifestPath = Join-Path $resolvedRollback $relativePath
     $manifestDocument = Read-JsonFile -Path $manifestPath -Description "BuildManifest $relativePath"
-    if ([int](Get-RequiredProperty -Value $manifestDocument -Name 'schemaVersion' -Description 'BuildManifest') -ne 1) {
-        throw "BuildManifest schemaVersion 必须为 1：$relativePath。"
+    if ([int](Get-RequiredProperty -Value $manifestDocument -Name 'schemaVersion' -Description 'BuildManifest') -ne 2) {
+        throw "BuildManifest schemaVersion 必须为 2：$relativePath。"
     }
     Assert-TextIdentity -Value $manifestDocument -Name 'profileId' -Expected 'development-windows' -Description "BuildManifest $relativePath"
-    Assert-TextIdentity -Value $manifestDocument -Name 'target' -Expected 'StandaloneWindows64' -Description "BuildManifest $relativePath"
+    Assert-TextIdentity -Value $manifestDocument -Name 'target' -Expected 'Windows64' -Description "BuildManifest $relativePath"
     Assert-TextIdentity -Value $manifestDocument -Name 'buildNumber' -Expected $BuildNumber -Description "BuildManifest $relativePath"
     Assert-TextIdentity -Value $manifestDocument -Name 'resourceVersion' -Expected $PackageVersion -Description "BuildManifest $relativePath"
     Assert-TextIdentity -Value $manifestDocument -Name 'codeVersion' -Expected $PackageVersion -Description "BuildManifest $relativePath"
     Assert-TextIdentity -Value $manifestDocument -Name 'sourceRevision' -Expected $SourceRevision -Description "BuildManifest $relativePath"
+    Assert-TextIdentity -Value $manifestDocument -Name 'sdkSelectionId' -Expected 'sdk-none' -Description "BuildManifest $relativePath"
+    foreach ($sdkHashField in @('sdkGraphSha256', 'packagesManifestSha256', 'packagesLockSha256')) {
+        $sdkHash = [string](Get-RequiredProperty -Value $manifestDocument -Name $sdkHashField -Description "BuildManifest $relativePath")
+        if ($sdkHash -cnotmatch '^[0-9a-f]{64}$') {
+            throw "BuildManifest 的 $sdkHashField 不是小写 SHA-256：$relativePath。"
+        }
+    }
+    if (@(Get-RequiredProperty -Value $manifestDocument -Name 'sdkCapabilityIds' -Description "BuildManifest $relativePath").Count -ne 0 -or
+        @(Get-RequiredProperty -Value $manifestDocument -Name 'sdkProviderIds' -Description "BuildManifest $relativePath").Count -ne 0) {
+        throw "sdk-none BuildManifest 不得声明 SDK 能力或提供方：$relativePath。"
+    }
     $buildManifestHashes.Add(
         (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant())
 }

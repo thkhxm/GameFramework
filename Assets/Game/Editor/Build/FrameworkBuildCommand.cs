@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
+using TGF.Game.Editor.ThirdPartySdk;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Profile;
@@ -40,11 +42,13 @@ namespace TGF.Game.Editor.Build
             FrameworkBuildStaticValidator.Validate();
             var profile = FrameworkBuildProfileGenerator.FindProfile(definition)
                 ?? throw new InvalidOperationException($"缺少 BuildProfile：{definition.AssetName}。");
+            var sdkWorkspace = SdkBuildIntegration.ValidateBeforeBuild(
+                FrameworkBuildStaticValidator.GetBuildTarget(definition.Target));
             outputPath = ResolveOutputPath(
                 string.IsNullOrWhiteSpace(outputPath) ? definition.OutputPath : outputPath);
 
             var preparedManifest = FrameworkBuildManifestGenerator.ReadAndValidate();
-            ValidatePreparedManifest(definition, preparedManifest);
+            ValidatePreparedManifest(definition, preparedManifest, sdkWorkspace);
             var requestedPackageVersion = FrameworkReleaseCompatibilityValidator
                 .RequireSafePackageVersion(packageVersion);
             FrameworkReleaseCompatibilityValidator.ValidatePreparedContent(
@@ -69,6 +73,7 @@ namespace TGF.Game.Editor.Build
                     definition,
                     outputPath,
                     preparedManifest,
+                    sdkWorkspace,
                     scope.UnitySigningConfigured);
                 if (report.summary.result != BuildResult.Succeeded)
                 {
@@ -123,7 +128,8 @@ namespace TGF.Game.Editor.Build
 
         private static void ValidatePreparedManifest(
             FrameworkBuildDefinition definition,
-            TGF.Game.Contracts.BuildManifestDocument manifest)
+            TGF.Game.Contracts.BuildManifestDocument manifest,
+            SdkWorkspaceSnapshot sdkWorkspace)
         {
             if (!string.Equals(definition.ProfileId, manifest.profileId, StringComparison.Ordinal)
                 || !string.Equals(definition.Target.ToString(), manifest.target, StringComparison.Ordinal)
@@ -138,6 +144,22 @@ namespace TGF.Game.Editor.Build
                 || !string.Equals(
                     definition.LogLevel.ToString(),
                     manifest.logLevel,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.sdkSelectionId,
+                    sdkWorkspace.SelectionId,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.sdkGraphSha256,
+                    sdkWorkspace.SdkGraphSha256,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.packagesManifestSha256,
+                    sdkWorkspace.ManifestSha256,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    manifest.packagesLockSha256,
+                    sdkWorkspace.PackagesLockSha256,
                     StringComparison.Ordinal))
             {
                 throw new InvalidDataException(
@@ -197,6 +219,7 @@ namespace TGF.Game.Editor.Build
             FrameworkBuildDefinition definition,
             string outputPath,
             TGF.Game.Contracts.BuildManifestDocument preparedManifest,
+            SdkWorkspaceSnapshot sdkWorkspace,
             bool unitySigningConfigured)
         {
             if (report == null)
@@ -210,6 +233,25 @@ namespace TGF.Game.Editor.Build
             var actualOutputPath = NormalizeOutputPath(summary.outputPath);
             var connectWithProfiler =
                 (summary.options & BuildOptions.ConnectWithProfiler) != BuildOptions.None;
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var sdkAuditRelativePath = Path.Combine(
+                    "Artifacts",
+                    "SdkAudit",
+                    definition.ProfileId,
+                    sdkWorkspace.SelectionId,
+                    preparedManifest.manifestSha256,
+                    "sdk-audit.json")
+                .Replace('\\', '/');
+            var sdkAuditPath = Path.Combine(
+                projectRoot,
+                sdkAuditRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(sdkAuditPath))
+            {
+                throw new FileNotFoundException(
+                    "Player 构建完成后缺少第三方 SDK 最终产物审计。",
+                    sdkAuditPath);
+            }
+
             var document = new FrameworkBuildReportDocument
             {
                 schemaVersion = 2,
@@ -224,6 +266,14 @@ namespace TGF.Game.Editor.Build
                 sourceRevision = preparedManifest.sourceRevision,
                 buildNumber = preparedManifest.buildNumber,
                 manifestSha256 = preparedManifest.manifestSha256,
+                sdkSelectionId = sdkWorkspace.SelectionId,
+                sdkGraphSha256 = sdkWorkspace.SdkGraphSha256,
+                sdkLockSha256 = sdkWorkspace.LockSha256,
+                sdkCatalogSha256 = sdkWorkspace.CatalogSha256,
+                packagesManifestSha256 = sdkWorkspace.ManifestSha256,
+                packagesLockSha256 = sdkWorkspace.PackagesLockSha256,
+                sdkAuditPath = sdkAuditRelativePath,
+                sdkAuditSha256 = ComputeFileSha256(sdkAuditPath),
                 result = summary.result.ToString(),
                 outputPath = actualOutputPath,
                 requestedOutputPath = requestedOutputPath,
@@ -242,14 +292,34 @@ namespace TGF.Game.Editor.Build
                 unitySigningConfigured = unitySigningConfigured,
                 externalSigningRequired = definition.SigningMode == FrameworkSigningMode.ExternalArtifact,
             };
-            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            var reportDirectory = Path.Combine(projectRoot, "Artifacts", "BuildReports");
+            var reportDirectory = Path.Combine(
+                projectRoot,
+                "Artifacts",
+                "BuildReports",
+                definition.ProfileId,
+                sdkWorkspace.SelectionId,
+                preparedManifest.manifestSha256);
             Directory.CreateDirectory(reportDirectory);
-            var reportPath = Path.Combine(reportDirectory, $"{definition.ProfileId}.json");
+            var reportContent = JsonUtility.ToJson(document, true).Replace("\r\n", "\n") + "\n";
+            var reportPath = Path.Combine(reportDirectory, "build-report.json");
+            File.WriteAllText(reportPath, reportContent);
+            var compatibilityReportDirectory = Path.Combine(projectRoot, "Artifacts", "BuildReports");
+            Directory.CreateDirectory(compatibilityReportDirectory);
             File.WriteAllText(
-                reportPath,
-                JsonUtility.ToJson(document, true).Replace("\r\n", "\n") + "\n");
+                Path.Combine(compatibilityReportDirectory, $"{definition.ProfileId}.json"),
+                reportContent);
             return document;
+        }
+
+        private static string ComputeFileSha256(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            using (var sha256 = SHA256.Create())
+            {
+                return BitConverter.ToString(sha256.ComputeHash(stream))
+                    .Replace("-", string.Empty)
+                    .ToLowerInvariant();
+            }
         }
 
         private static string NormalizeOutputPath(string path)
@@ -445,6 +515,14 @@ namespace TGF.Game.Editor.Build
         public string sourceRevision = string.Empty;
         public string buildNumber = string.Empty;
         public string manifestSha256 = string.Empty;
+        public string sdkSelectionId = string.Empty;
+        public string sdkGraphSha256 = string.Empty;
+        public string sdkLockSha256 = string.Empty;
+        public string sdkCatalogSha256 = string.Empty;
+        public string packagesManifestSha256 = string.Empty;
+        public string packagesLockSha256 = string.Empty;
+        public string sdkAuditPath = string.Empty;
+        public string sdkAuditSha256 = string.Empty;
         public string result = string.Empty;
         public string outputPath = string.Empty;
         public string requestedOutputPath = string.Empty;

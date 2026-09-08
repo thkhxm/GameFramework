@@ -5,6 +5,7 @@
     "TGF.Game.Bootstrap.AOT",
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
     "TGF.Game.Resource.AOT",
     "TGF.Game.Save.AOT",
     "UniTask"

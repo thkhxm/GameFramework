@@ -1,0 +1,26 @@
+{
+  "name": "TGF.Game.SDK.Analytics.Firebase.AOT",
+  "rootNamespace": "TGF.Game.SDK.Analytics.Firebase",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Android",
+    "iOS",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Firebase.App.dll",
+    "Firebase.Analytics.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

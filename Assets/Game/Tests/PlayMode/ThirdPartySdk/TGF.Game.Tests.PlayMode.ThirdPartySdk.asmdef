@@ -1,0 +1,25 @@
+{
+  "name": "TGF.Game.Tests.PlayMode.ThirdPartySdk",
+  "rootNamespace": "TGF.Game.Tests.PlayMode.ThirdPartySdk",
+  "references": [
+    "TGF.Game.Contracts.AOT",
+    "TGF.Game.Foundation.AOT",
+    "TGF.Game.SDK.Composition.AOT",
+    "TGF.Game.SDK.Runtime.AOT",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

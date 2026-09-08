@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "tgf-third-party-sdk-phase1",
+  "resolverVersion": "1.0.0",
+  "managedPackagePrefixes": [
+    "com.google.ads.mobile",
+    "com.google.external-dependency-manager",
+    "com.google.firebase.",
+    "com.google.play.games",
+    "com.tgf.sdk."
+  ],
+  "capabilities": [
+    {
+      "id": "advertisements",
+      "minProviders": 0,
+      "maxProviders": 1
+    },
+    {
+      "id": "analytics",
+      "minProviders": 0,
+      "maxProviders": null
+    },
+    {
+      "id": "authentication",
+      "minProviders": 0,
+      "maxProviders": null
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "artifact.edm4u",
+      "version": "1.2.189",
+      "sourceUri": "https://dl.google.com/games/registry/unity/com.google.external-dependency-manager/com.google.external-dependency-manager-1.2.189.tgz",
+      "fileName": "com.google.external-dependency-manager-1.2.189.tgz",
+      "length": 428727,
+      "sha256": "67087dbbb5f26746f5e2456159558de35ac14162a4ece7632d3ed3bdc0bfc175",
+      "license": "Apache-2.0",
+      "sourceCommit": "1a9384872d6b8b954a8c0115fdcdf146c995062a",
+      "format": "tgz",
+      "restoreRole": "manifest-tarball"
+    },
+    {
+      "id": "artifact.firebase-analytics",
+      "version": "13.16.0",
+      "sourceUri": "https://dl.google.com/games/registry/unity/com.google.firebase.analytics/com.google.firebase.analytics-13.16.0.tgz",
+      "fileName": "com.google.firebase.analytics-13.16.0.tgz",
+      "length": 727816,
+      "sha256": "ddb619c929ed75a2f15c49c373abcb97a7640f29553cbfdfeca984183cab9afc",
+      "license": "Apache-2.0",
+      "sourceCommit": "7df5dfd91754dc3d35de40c388c03a432ecd554b",
+      "format": "tgz",
+      "restoreRole": "manifest-tarball"
+    },
+    {
+      "id": "artifact.firebase-app",
+      "version": "13.16.0",
+      "sourceUri": "https://dl.google.com/games/registry/unity/com.google.firebase.app/com.google.firebase.app-13.16.0.tgz",
+      "fileName": "com.google.firebase.app-13.16.0.tgz",
+      "length": 61721869,
+      "sha256": "691f7ef26d080de43a011ce7846567fa72ceede5bdf4917edc0dc7a715c38dd4",
+      "license": "Apache-2.0",
+      "sourceCommit": "7df5dfd91754dc3d35de40c388c03a432ecd554b",
+      "format": "tgz",
+      "restoreRole": "manifest-tarball"
+    },
+    {
+      "id": "artifact.google-mobile-ads",
+      "version": "11.4.0",
+      "sourceUri": "https://github.com/googleads/googleads-mobile-unity/releases/download/v11.4.0/GoogleMobileAds-v11.4.0.unitypackage",
+      "fileName": "GoogleMobileAds-v11.4.0.unitypackage",
+      "length": 2274136,
+      "sha256": "5eef2630231560b194fe5231606dec5b5c8c09f8643b0a60b7cdfb3c928796f1",
+      "license": "Apache-2.0",
+      "sourceCommit": "fa80d8ef9dd9eca506aa39fff19e28a2d926929c",
+      "format": "unitypackage",
+      "restoreRole": "upstream-receipt"
+    },
+    {
+      "id": "artifact.google-play-games",
+      "version": "2.2.1",
+      "sourceUri": "https://github.com/playgameservices/play-games-plugin-for-unity/raw/v2.2.1/current-build/GooglePlayGamesPlugin-2.2.1.unitypackage",
+      "fileName": "GooglePlayGamesPlugin-2.2.1.unitypackage",
+      "length": 3419805,
+      "sha256": "09c350e28c6dcab994bde47e9e3d14d77e826b0bdbb179bb6f20851bb09cc817",
+      "license": "Apache-2.0",
+      "sourceCommit": "050198623594baf4d333ab99095ae41244f64335",
+      "format": "unitypackage",
+      "restoreRole": "upstream-receipt"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pkg.edm4u",
+      "nodeType": "tool",
+      "capability": null,
+      "providerId": null,
+      "version": "1.2.189",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.google.external-dependency-manager",
+        "value": "file:../Library/TGF/SdkCache/official/com.google.external-dependency-manager-1.2.189.tgz"
+      },
+      "sourceArtifactId": "artifact.edm4u",
+      "claims": [
+        {
+          "kind": "upmPackage",
+          "id": "com.google.external-dependency-manager",
+          "version": "1.2.189",
+          "source": "https://dl.google.com/games/registry/unity/com.google.external-dependency-manager/com.google.external-dependency-manager-1.2.189.tgz",
+          "sha256": "67087dbbb5f26746f5e2456159558de35ac14162a4ece7632d3ed3bdc0bfc175"
+        }
+      ],
+      "composition": null
+    },
+    {
+      "id": "pkg.firebase-app",
+      "nodeType": "package",
+      "capability": null,
+      "providerId": null,
+      "version": "13.16.0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [
+        "pkg.edm4u"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.google.firebase.app",
+        "value": "file:../Library/TGF/SdkCache/official/com.google.firebase.app-13.16.0.tgz"
+      },
+      "sourceArtifactId": "artifact.firebase-app",
+      "claims": [
+        {
+          "kind": "upmPackage",
+          "id": "com.google.firebase.app",
+          "version": "13.16.0",
+          "source": "https://dl.google.com/games/registry/unity/com.google.firebase.app/com.google.firebase.app-13.16.0.tgz",
+          "sha256": "691f7ef26d080de43a011ce7846567fa72ceede5bdf4917edc0dc7a715c38dd4"
+        }
+      ],
+      "composition": null
+    },
+    {
+      "id": "pkg.firebase-analytics",
+      "nodeType": "package",
+      "capability": null,
+      "providerId": null,
+      "version": "13.16.0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [
+        "pkg.firebase-app"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.google.firebase.analytics",
+        "value": "file:../Library/TGF/SdkCache/official/com.google.firebase.analytics-13.16.0.tgz"
+      },
+      "sourceArtifactId": "artifact.firebase-analytics",
+      "claims": [
+        {
+          "kind": "upmPackage",
+          "id": "com.google.firebase.analytics",
+          "version": "13.16.0",
+          "source": "https://dl.google.com/games/registry/unity/com.google.firebase.analytics/com.google.firebase.analytics-13.16.0.tgz",
+          "sha256": "ddb619c929ed75a2f15c49c373abcb97a7640f29553cbfdfeca984183cab9afc"
+        }
+      ],
+      "composition": null
+    },
+    {
+      "id": "pkg.google-mobile-ads",
+      "nodeType": "package",
+      "capability": null,
+      "providerId": null,
+      "version": "11.4.0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [
+        "pkg.edm4u"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.google.ads.mobile",
+        "value": "https://github.com/googleads/googleads-mobile-unity.git?path=packages/com.google.ads.mobile#fa80d8ef9dd9eca506aa39fff19e28a2d926929c"
+      },
+      "sourceArtifactId": "artifact.google-mobile-ads",
+      "claims": [
+        {
+          "kind": "maven",
+          "id": "androidx.fragment:fragment",
+          "version": "1.7.1",
+          "source": "https://maven.google.com",
+          "sha256": null
+        },
+        {
+          "kind": "maven",
+          "id": "com.google.android.gms:play-services-ads",
+          "version": "25.4.0",
+          "source": "https://maven.google.com",
+          "sha256": null
+        },
+        {
+          "kind": "pod",
+          "id": "Google-Mobile-Ads-SDK",
+          "version": "~> 13.7",
+          "source": "https://cdn.cocoapods.org",
+          "sha256": null
+        },
+        {
+          "kind": "upmPackage",
+          "id": "com.google.ads.mobile",
+          "version": "11.4.0",
+          "source": "https://github.com/googleads/googleads-mobile-unity.git?path=packages/com.google.ads.mobile#fa80d8ef9dd9eca506aa39fff19e28a2d926929c",
+          "sha256": null
+        }
+      ],
+      "composition": null
+    },
+    {
+      "id": "pkg.google-play-games",
+      "nodeType": "package",
+      "capability": null,
+      "providerId": null,
+      "version": "2.2.1",
+      "platforms": [
+        "android"
+      ],
+      "dependencies": [
+        "pkg.edm4u"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.google.play.games",
+        "value": "https://github.com/playgameservices/play-games-plugin-for-unity.git?path=Assets/Public/GooglePlayGames/com.google.play.games#050198623594baf4d333ab99095ae41244f64335"
+      },
+      "sourceArtifactId": "artifact.google-play-games",
+      "claims": [
+        {
+          "kind": "maven",
+          "id": "com.google.android.gms:play-services-games-v2",
+          "version": "22.0.0",
+          "source": "https://maven.google.com",
+          "sha256": null
+        },
+        {
+          "kind": "maven",
+          "id": "com.google.android.gms:play-services-nearby",
+          "version": "18.5.0",
+          "source": "https://maven.google.com",
+          "sha256": null
+        },
+        {
+          "kind": "upmPackage",
+          "id": "com.google.play.games",
+          "version": "2.2.1",
+          "source": "https://github.com/playgameservices/play-games-plugin-for-unity.git?path=Assets/Public/GooglePlayGames/com.google.play.games#050198623594baf4d333ab99095ae41244f64335",
+          "sha256": null
+        }
+      ],
+      "composition": null
+    },
+    {
+      "id": "sdk.advertisements.google-mobile-ads",
+      "nodeType": "provider",
+      "capability": "advertisements",
+      "providerId": "google-mobile-ads",
+      "version": "1.0.0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [
+        "pkg.google-mobile-ads"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.tgf.sdk.advertisements.google-mobile-ads",
+        "value": "file:../LocalPackages/com.tgf.sdk.advertisements.google-mobile-ads"
+      },
+      "sourceArtifactId": null,
+      "claims": [
+        {
+          "kind": "assembly",
+          "id": "TGF.Game.SDK.Advertisements.GoogleMobileAds.AOT",
+          "version": "1.0.0",
+          "source": "file:../LocalPackages/com.tgf.sdk.advertisements.google-mobile-ads",
+          "sha256": null
+        }
+      ],
+      "composition": {
+        "capability": "advertisements",
+        "providerId": "google-mobile-ads",
+        "adapterAssembly": "TGF.Game.SDK.Advertisements.GoogleMobileAds.AOT",
+        "factoryType": "TGF.Game.SDK.Advertisements.GoogleMobileAds.GoogleMobileAdsAdapterFactory"
+      }
+    },
+    {
+      "id": "sdk.analytics.firebase",
+      "nodeType": "provider",
+      "capability": "analytics",
+      "providerId": "firebase",
+      "version": "1.0.0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "dependencies": [
+        "pkg.firebase-analytics"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.tgf.sdk.analytics.firebase",
+        "value": "file:../LocalPackages/com.tgf.sdk.analytics.firebase"
+      },
+      "sourceArtifactId": null,
+      "claims": [
+        {
+          "kind": "assembly",
+          "id": "TGF.Game.SDK.Analytics.Firebase.AOT",
+          "version": "1.0.0",
+          "source": "file:../LocalPackages/com.tgf.sdk.analytics.firebase",
+          "sha256": null
+        }
+      ],
+      "composition": {
+        "capability": "analytics",
+        "providerId": "firebase",
+        "adapterAssembly": "TGF.Game.SDK.Analytics.Firebase.AOT",
+        "factoryType": "TGF.Game.SDK.Analytics.Firebase.FirebaseAnalyticsAdapterFactory"
+      }
+    },
+    {
+      "id": "sdk.authentication.apple",
+      "nodeType": "provider",
+      "capability": "authentication",
+      "providerId": "apple",
+      "version": "1.0.0",
+      "platforms": [
+        "ios"
+      ],
+      "dependencies": [],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.tgf.sdk.authentication.apple",
+        "value": "file:../LocalPackages/com.tgf.sdk.authentication.apple"
+      },
+      "sourceArtifactId": null,
+      "claims": [
+        {
+          "kind": "assembly",
+          "id": "TGF.Game.SDK.Authentication.Apple.AOT",
+          "version": "1.0.0",
+          "source": "file:../LocalPackages/com.tgf.sdk.authentication.apple",
+          "sha256": null
+        },
+        {
+          "kind": "systemFramework",
+          "id": "AuthenticationServices.framework",
+          "version": "iOS 13+",
+          "source": "https://developer.apple.com/documentation/authenticationservices",
+          "sha256": null
+        }
+      ],
+      "composition": {
+        "capability": "authentication",
+        "providerId": "apple",
+        "adapterAssembly": "TGF.Game.SDK.Authentication.Apple.AOT",
+        "factoryType": "TGF.Game.SDK.Authentication.Apple.AppleAuthenticationAdapterFactory"
+      }
+    },
+    {
+      "id": "sdk.authentication.play-games",
+      "nodeType": "provider",
+      "capability": "authentication",
+      "providerId": "play-games",
+      "version": "1.0.0",
+      "platforms": [
+        "android"
+      ],
+      "dependencies": [
+        "pkg.google-play-games"
+      ],
+      "conflicts": [],
+      "manifestDependency": {
+        "packageId": "com.tgf.sdk.authentication.play-games",
+        "value": "file:../LocalPackages/com.tgf.sdk.authentication.play-games"
+      },
+      "sourceArtifactId": null,
+      "claims": [
+        {
+          "kind": "assembly",
+          "id": "TGF.Game.SDK.Authentication.PlayGames.AOT",
+          "version": "1.0.0",
+          "source": "file:../LocalPackages/com.tgf.sdk.authentication.play-games",
+          "sha256": null
+        }
+      ],
+      "composition": {
+        "capability": "authentication",
+        "providerId": "play-games",
+        "adapterAssembly": "TGF.Game.SDK.Authentication.PlayGames.AOT",
+        "factoryType": "TGF.Game.SDK.Authentication.PlayGames.PlayGamesAuthenticationAdapterFactory"
+      }
+    }
+  ]
+}

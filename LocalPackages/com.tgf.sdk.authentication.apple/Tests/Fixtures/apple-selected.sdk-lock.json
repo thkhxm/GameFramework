@@ -1,0 +1,10 @@
+{
+  "selectionId": "release-ios-apple",
+  "sdkGraphSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "target": "ios",
+  "nodes": [
+    {
+      "id": "sdk.authentication.apple"
+    }
+  ]
+}

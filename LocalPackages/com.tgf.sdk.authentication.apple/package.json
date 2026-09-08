@@ -1,0 +1,13 @@
+{
+  "name": "com.tgf.sdk.authentication.apple",
+  "version": "1.0.0",
+  "displayName": "TGF Apple Authentication Adapter",
+  "description": "可选的 iOS Sign in with Apple 认证适配包。",
+  "unity": "6000.0",
+  "keywords": [
+    "tgf",
+    "authentication",
+    "apple",
+    "ios"
+  ]
+}
