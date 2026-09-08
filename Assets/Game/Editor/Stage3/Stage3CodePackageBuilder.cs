@@ -41,7 +41,13 @@ namespace TGF.Game.Editor.Stage3
             }
 
             EnsureDirectories();
-            ClearGeneratedContents();
+            EditorUtility.UnloadUnusedAssetsImmediate();
+            AssetDatabase.ReleaseCachedFileHandles();
+            bool assetEditing = false;
+            try
+            {
+                AssetDatabase.StartAssetEditing();
+                assetEditing = true;
 
             var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             var hybridDllRoot = ToAbsolutePath(
@@ -153,13 +159,25 @@ namespace TGF.Game.Editor.Stage3
                 ToAbsoluteAssetPath(DescriptorAssetPath),
                 json,
                 new UTF8Encoding(false));
+            RemoveUnexpectedGeneratedContents(descriptor);
             ValidateGeneratedClosure(CodePackageDescriptorSerializer.Deserialize(
                 File.ReadAllText(ToAbsoluteAssetPath(DescriptorAssetPath))));
             RemoveOrphanedMetaFiles();
+            assetEditing = false;
+            AssetDatabase.StopAssetEditing();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log(
                 $"[STAGE3_CODE_PACKAGE_READY] 代码版本 {codeVersion}：{descriptor.assemblies.Length} 个热更新程序集、{descriptor.metadataAddresses.Length} 个 AOT 补充元数据、{descriptor.files.Length} 个 SHA-256 文件描述。");
             return descriptor;
+            }
+            finally
+            {
+                if (assetEditing)
+                {
+                    AssetDatabase.StopAssetEditing();
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                }
+            }
         }
 
         /// <summary>
@@ -353,8 +371,21 @@ namespace TGF.Game.Editor.Stage3
             AssetDatabase.CreateFolder(parent, name);
         }
 
-        private static void ClearGeneratedContents()
+        private static void RemoveUnexpectedGeneratedContents(
+            CodePackageDescriptor descriptor)
         {
+            if (descriptor == null)
+            {
+                throw new ArgumentNullException(nameof(descriptor));
+            }
+
+            var expectedRelativePaths = new HashSet<string>(
+                descriptor.files.Select(file => file.relativePath.Replace('\\', '/')),
+                StringComparer.Ordinal)
+            {
+                "manifest/code-package.json",
+            };
+            string packageRoot = ToAbsoluteAssetPath(CodePackageRoot);
             foreach (var directory in new[]
                      {
                          AssembliesDirectory,
@@ -369,15 +400,24 @@ namespace TGF.Game.Editor.Stage3
                              "*",
                              SearchOption.TopDirectoryOnly))
                 {
-                    if (string.Equals(
-                            Path.GetExtension(residualFile),
-                            ".meta",
-                            StringComparison.OrdinalIgnoreCase))
+                    if (residualFile.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string relativePath = Path.GetRelativePath(packageRoot, residualFile)
+                        .Replace('\\', '/');
+                    if (expectedRelativePaths.Contains(relativePath))
                     {
                         continue;
                     }
 
                     DeleteResidualFileWithRetry(residualFile);
+                    string metaFile = residualFile + ".meta";
+                    if (File.Exists(metaFile))
+                    {
+                        DeleteResidualFileWithRetry(metaFile);
+                    }
                 }
             }
         }

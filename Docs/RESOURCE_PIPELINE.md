@@ -17,7 +17,7 @@ SBP 内置复制采用替换语义：LocalizationPackage 使用 `ClearAndCopyByT
 
 包目录固定为 `Assets/Game/Content/<PackageName>`。Collector、地址、标签和目录均由 `Stage3YooAssetProjectGenerator` 生成并校验，不能在发布前临时改名。
 
-业务地址的源码事实源为 `Assets/Game/Generated/Resources/GameResourceIds.Generated.cs`。`Stage3ResourceIdGenerator` 按六包顺序和包内地址序生成 `GameAssetIds`、`GameSceneIds`，业务程序集只能引用其中的 `AssetId`/`SceneId` 字段，禁止复制字段值形成裸字符串。生成器执行以下门禁：
+业务地址的源码事实源为 `Assets/Game/HotUpdate/ConfigGenerated/Generated/Resources/GameResourceIds.Generated.cs`。`Stage3ResourceIdGenerator` 按六包顺序和包内地址序生成 `GameAssetIds`、`GameSceneIds`，使新增业务资源标识随 HotUpdate DLL 一起发布；业务程序集只能引用其中的 `AssetId`/`SceneId` 字段，禁止复制字段值形成裸字符串。生成器执行以下门禁：
 
 - 地址移除最后一个扩展名，与 `Stage3RelativeAddressRule` 完全一致；同包同类字段名冲突直接失败，不追加不透明序号。
 - `PackageMarker.txt` 仅用于保证空包可构建，不生成业务 ID。

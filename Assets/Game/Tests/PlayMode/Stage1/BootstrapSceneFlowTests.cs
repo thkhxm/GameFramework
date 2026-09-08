@@ -50,10 +50,6 @@ namespace TGF.Game.Tests.PlayMode.Stage1
             Assert.That(launcherRoots, Has.Length.EqualTo(1));
             Assert.That(launcherRoots.Single().IsReady, Is.True);
 
-            var smokeProbes = Object.FindObjectsByType<FrameworkSmokeProbe>(
-                FindObjectsInactive.Include);
-            Assert.That(smokeProbes, Has.Length.EqualTo(1));
-            Assert.That(smokeProbes.Single().HasEmittedReadyMarker, Is.True);
             Assert.That(Application.isEditor, Is.True);
         }
 

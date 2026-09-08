@@ -43,14 +43,6 @@ MonoBehaviour:
     m_Key: ui.player.welcome
     m_Metadata:
       m_Items: []
-  - m_Id: 8
-    m_Key: ui.stage4.empty
-    m_Metadata:
-      m_Items: []
-  - m_Id: 9
-    m_Key: ui.stage4.title
-    m_Metadata:
-      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

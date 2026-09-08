@@ -65,6 +65,32 @@ namespace TGF.Game.Tests.EditMode.Stage3
             }
         }
 
+        [Test]
+        public void Demo表现资产必须隔离在Tools并由构建作用域恢复产品配置()
+        {
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Assert.That(
+                File.Exists(Path.Combine(
+                    projectRoot,
+                    "Tools",
+                    "HybridCLR",
+                    "Demo",
+                    "Assets",
+                    "Stage4DemoPanel.prefab")),
+                Is.True);
+            Assert.That(
+                AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Game/Content/UI/Presentation/Stage4DemoPanel.prefab"),
+                Is.Null);
+
+            string builder = ReadProjectFile(
+                "Assets/Game/Editor/Stage3/Stage3HotUpdateDemoBuilder.cs");
+            Assert.That(builder, Does.Contain("Capture(PresentationSettingsAssetPath)"));
+            Assert.That(builder, Does.Contain("Capture(DemoPanelAssetPath)"));
+            Assert.That(builder, Does.Contain("PrepareDemoPresentation()"));
+            Assert.That(builder, Does.Contain("Stage3ResourceIdGenerator.Generate()"));
+        }
+
         [TestCase("v1", "hotupdate-code-v1")]
         [TestCase("v2", "hotupdate-code-v2")]
         public void 演示入口必须实现完整表现层绑定与逆序清理(
@@ -81,7 +107,17 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 "FrameworkHotUpdateEntry.cs");
             Assert.That(File.Exists(sourcePath), Is.True, $"缺少演示入口源码：{sourcePath}。");
 
-            var source = File.ReadAllText(sourcePath);
+            var commonRoot = Path.Combine(
+                projectRoot,
+                "Tools",
+                "HybridCLR",
+                "Demo",
+                "Common");
+            Assert.That(Directory.Exists(commonRoot), Is.True);
+            var source = File.ReadAllText(sourcePath)
+                + string.Concat(Directory.GetFiles(commonRoot, "*.cs")
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .Select(File.ReadAllText));
             Assert.That(source, Does.Contain("IHotUpdatePresentationBinder"));
             Assert.That(source, Does.Contain("BindPresentationAsync"));
             Assert.That(source, Does.Contain("GameConfigCatalog.LoadAsync"));

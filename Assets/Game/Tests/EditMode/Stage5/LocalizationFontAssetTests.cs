@@ -11,7 +11,7 @@ using UnityEngine.TextCore.LowLevel;
 namespace TGF.Game.Tests.EditMode.Stage5
 {
     /// <summary>
-    /// 验证正式中文字体已进入 TextMeshPro 默认链和真实演示预制体。
+    /// 验证正式中文字体已进入 TextMeshPro 默认链且不会跨包持有语言包字体。
     /// </summary>
     public sealed class LocalizationFontAssetTests
     {
@@ -19,7 +19,7 @@ namespace TGF.Game.Tests.EditMode.Stage5
             "Assets/Game/Tests/EditMode/Stage5/TemporaryFont_";
 
         [Test]
-        public void 默认字体应归属Bootstrap且演示面板不得直接引用语言包字体()
+        public void 默认字体应归属Bootstrap且回退链不得引用语言包字体()
         {
             Font source = AssetDatabase.LoadAssetAtPath<Font>(
                 Stage5LocalizationAssetGenerator.FontPath);
@@ -29,8 +29,6 @@ namespace TGF.Game.Tests.EditMode.Stage5
                 Stage5LocalizationAssetGenerator.BootstrapDefaultFontPath);
             TMP_FontAsset defaultFontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 Stage5LocalizationAssetGenerator.BootstrapDefaultTmpFontAssetPath);
-            GameObject panel = AssetDatabase.LoadAssetAtPath<GameObject>(
-                Stage5LocalizationAssetGenerator.Stage4DemoPanelPrefabPath);
 
             Assert.That(source, Is.Not.Null);
             Assert.That(fontAsset, Is.Not.Null);
@@ -82,16 +80,6 @@ namespace TGF.Game.Tests.EditMode.Stage5
                     .All(item => !AssetDatabase.GetAssetPath(item).StartsWith(
                         Stage5LocalizationAssetGenerator.LocalizationPackageRoot + "/",
                         StringComparison.Ordinal)),
-                Is.True);
-            Assert.That(panel, Is.Not.Null);
-            Assert.That(panel.GetComponentsInChildren<TMP_Text>(true), Is.Not.Empty);
-            Assert.That(
-                panel.GetComponentsInChildren<TMP_Text>(true).All(label =>
-                {
-                    var serialized = new SerializedObject(label);
-                    return serialized.FindProperty("m_fontAsset")?.objectReferenceValue == null
-                        && serialized.FindProperty("m_sharedMaterial")?.objectReferenceValue == null;
-                }),
                 Is.True);
             Assert.DoesNotThrow(Stage5StaticValidator.ValidateLocalizationAssetsOrThrow);
         }

@@ -55,9 +55,16 @@ namespace TGF.Game.Foundation
     }
 
     /// <summary>
+    /// AOT UI 门面只透传该标记对象，不解析任何业务类型。
+    /// </summary>
+    public interface IHotUpdateUiPayload
+    {
+    }
+
+    /// <summary>
     /// 热更新侧的只读列表数据边界，由 AOT 表现层适配为实际复用列表。
     /// </summary>
-    public interface IHotUpdateListDataSource
+    public interface IHotUpdateListDataSource : IHotUpdateUiPayload
     {
         int Count { get; }
 
@@ -70,7 +77,7 @@ namespace TGF.Game.Foundation
 
         UniTask OpenAsync(
             string panelId,
-            IHotUpdateListDataSource dataSource,
+            IHotUpdateUiPayload payload,
             CancellationToken token);
 
         UniTask<bool> CloseAsync(string panelId, CancellationToken token);

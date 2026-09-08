@@ -44,12 +44,7 @@ namespace TGF.Game.Tests.EditMode.Architecture
         [TestCase("Unity.Mathematics")]
         [TestCase("TGF.Game.Performance.Entities.AOT")]
         [TestCase("Assembly-CSharp-firstpass")]
-        [TestCase("DOTween")]
-        [TestCase("DOTweenPro")]
-        [TestCase("DOTween.Modules")]
-        [TestCase("DOTweenPro.Scripts")]
         [TestCase("DemiLib")]
-        [TestCase("UniTask.DOTween")]
         public void Evaluate_HotUpdateCompiledReferenceUsesForbiddenAssembly_ReportsArch002(string forbiddenAssembly)
         {
             var hotUpdate = Asmdef("TGF.Game.HotUpdate.Entry");
@@ -62,6 +57,32 @@ namespace TGF.Game.Tests.EditMode.Architecture
             var diagnostics = Evaluate(new[] { hotUpdate }, compiledAssemblies: new[] { compiled });
 
             AssertDiagnostic(diagnostics, ArchitectureDiagnosticCodes.HotUpdateReferencesPerformanceRuntime, forbiddenAssembly);
+        }
+
+        [TestCase("DOTween")]
+        [TestCase("DOTweenPro")]
+        [TestCase("DOTween.Modules")]
+        [TestCase("DOTweenPro.Scripts")]
+        [TestCase("UniTask.DOTween")]
+        public void Evaluate_HotUpdateReferencesPresentationTweenAssembly_DoesNotReportArch002(
+            string tweenAssembly)
+        {
+            var hotUpdate = Asmdef("TGF.Game.HotUpdate.UI");
+            var compiled = new CompiledAssemblyDescriptor(
+                hotUpdate.Name,
+                "内存程序集",
+                new[] { tweenAssembly },
+                Array.Empty<PublicApiLeakDescriptor>());
+
+            var diagnostics = Evaluate(
+                new[] { hotUpdate },
+                compiledAssemblies: new[] { compiled });
+
+            Assert.That(
+                diagnostics.Any(item =>
+                    item.Code == ArchitectureDiagnosticCodes.HotUpdateReferencesPerformanceRuntime
+                    && item.Message.Contains(tweenAssembly, StringComparison.Ordinal)),
+                Is.False);
         }
 
         [Test]

@@ -105,7 +105,6 @@ namespace TGF.Game.Tests.EditMode.Stage1
                 var camera = cameraRoot.GetComponent<Camera>();
 
                 Assert.That(launcherRoot.GetComponent<LauncherSceneRoot>(), Is.Not.Null);
-                Assert.That(launcherRoot.GetComponent<FrameworkSmokeProbe>(), Is.Not.Null);
                 Assert.That(camera, Is.Not.Null);
                 Assert.That(camera.orthographic, Is.True);
                 Assert.That(cameraRoot.CompareTag("MainCamera"), Is.True);

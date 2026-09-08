@@ -239,15 +239,6 @@ namespace TGF.Game.Editor.Stage5
                     "TMP Settings 回退字体链不得直接引用 LocalizationPackage 资源。");
             }
 
-            GameObject panel = RequireAsset<GameObject>(
-                Stage5LocalizationAssetGenerator.Stage4DemoPanelPrefabPath);
-            TMP_Text[] labels = panel.GetComponentsInChildren<TMP_Text>(true);
-            if (labels.Length == 0 || labels.Any(HasSerializedFontOverride))
-            {
-                throw new InvalidOperationException(
-                    "阶段4演示面板的 TMP 文本必须清空字体与材质覆写，运行时使用 Bootstrap 默认字体。");
-            }
-
             Stage3ResourceIdGenerator.ValidateGeneratedSource();
             string generatedSource = File.ReadAllText(
                 AbsoluteProjectPath(Stage3ResourceIdGenerator.OutputFilePath),
@@ -352,19 +343,6 @@ namespace TGF.Game.Editor.Stage5
             }
 
             return fontAsset;
-        }
-
-        private static bool HasSerializedFontOverride(TMP_Text label)
-        {
-            var serializedLabel = new SerializedObject(label);
-            SerializedProperty fontProperty = serializedLabel.FindProperty("m_fontAsset")
-                ?? throw new InvalidOperationException(
-                    $"TMP 文本缺少 m_fontAsset 序列化字段：{label.name}。");
-            SerializedProperty materialProperty = serializedLabel.FindProperty("m_sharedMaterial")
-                ?? throw new InvalidOperationException(
-                    $"TMP 文本缺少 m_sharedMaterial 序列化字段：{label.name}。");
-            return fontProperty.objectReferenceValue != null
-                || materialProperty.objectReferenceValue != null;
         }
 
         private static string[] GetProtectedTokens(string text)

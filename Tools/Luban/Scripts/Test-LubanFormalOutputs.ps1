@@ -26,6 +26,10 @@ function Get-ContentRecords {
 
         $relative = $file.FullName.Substring($rootPath.Length).TrimStart(
             [System.IO.Path]::DirectorySeparatorChar).Replace('\', '/')
+        # 资源 ID 由 Stage3ResourceIdGenerator 单独生成并校验，不属于 Luban 输出。
+        if ($relative -ceq 'Resources/GameResourceIds.Generated.cs') {
+            continue
+        }
         $records[$relative] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     }
     return $records

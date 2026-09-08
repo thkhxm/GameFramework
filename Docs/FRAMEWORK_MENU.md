@@ -155,3 +155,14 @@ unity test . --mode EditMode --filter TGF.Game.Tests.EditMode.Stage9.FrameworkMe
 
 只有实际改动了 HybridCLR、YooAsset、Build Profile 或 Player 构建语义时，才追加对应的定向测试和目标
 构建；普通菜单文案或布局变更不得自动扩大到项目全量测试。
+
+## 9. 业务 Editor 菜单约束
+
+- 业务代码默认不得声明 `MenuItem`，尤其不得为一次性资源生成、预览开关、固定账号自动点击、验收触发
+  或现有框架构建入口的简单包装长期占用菜单栏。
+- 一次性或可自动化操作应保留为无菜单的可复用 Editor 方法，并通过 Test Runner、Pipeline 或现有
+  `TGF Framework` 控制台调用；验收行为必须进入自动化测试。
+- 只有无法由现有入口替代且需要开发者反复手动执行的业务操作，才可在用户确认后增加菜单，并必须同时
+  给出负责人、重复执行语义、覆盖提示、失败闭环、文档和定向测试。
+- `FrameworkMenuContractTests` 会拒绝任何项目程序集在 `FrameworkMenuCommands` 之外声明
+  `MenuItem`，防止一次性业务辅助项换一个菜单根后回流。

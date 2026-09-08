@@ -97,16 +97,18 @@ pwsh -NoProfile -File Tools/DOTween/Invoke-DOTweenProProvisioning.ps1
 测试 `BuiltInPresentationTweenService`，但标准 Generate All 和 Player 构建不会把该回退实现冒充
 DOTween 交付。
 
-## 4. AOT 与 HybridCLR 边界
+## 4. Player AOT 与业务 HotUpdate 边界
 
-DOTween 只属于 `TGF.Game.Presentation.AOT`：
+DOTween 供应商 DLL 随 Player 进入 AOT，但业务代码可以位于 HybridCLR HotUpdate：
 
 - 本机适配器只引用 `DG.Tweening` Core API，提供完成、取消、同 owner 替换、释放和异常清理语义；
 - DOTween Core/Pro DLL 随 IL2CPP Player 进入 AOT 裁剪与链接，不列入 HybridCLR HotUpdate 清单；
 - 每次 Generate All 结束前都要求裁剪目录中的 `DOTween.dll`、`DOTweenPro.dll` 和
   `TGF.Game.Presentation.AOT.dll` 三者存在且非空，任一缺失即构建失败；
-- HotUpdate 仍固定只有六个 `TGF.Game.HotUpdate.*` 程序集，并且架构扫描拒绝 DOTween、DemiLib、
-  `UniTask.DOTween` 或 Pro 模块依赖；
+- HotUpdate 仍使用受控的 `TGF.Game.HotUpdate.*` 程序集；业务可直接引用 DOTween、
+  `UniTask.DOTween` 或运行时 Pro 模块，也可使用 `IPresentationTweenService` 统一常见生命周期；
+- `DemiLib` 等 Editor/供应商内部程序集仍禁止进入 HotUpdate；所有 Tween 都必须绑定 owner，并覆盖取消、
+  替换、完成和释放，禁止驱动权威玩法、网络或存档状态；
 - CodePackage 不发布 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或承载本机
   商业实现的 `Assembly-CSharp-firstpass` 补充元数据；
 - 真实 Player 第一次完成 DOTween Tween 后只写一次 `[FRAMEWORK_DOTWEEN_AOT_READY]`，Windows
@@ -122,7 +124,7 @@ DOTween 只属于 `TGF.Game.Presentation.AOT`：
 
 - `Invoke-GenerateAll.ps1` 成功；
 - 裁剪后目录存在 `DOTween.dll`、`DOTweenPro.dll` 和 `TGF.Game.Presentation.AOT.dll`；
-- 六个 HotUpdate 程序集对商业程序集引用数为 0；
+- HotUpdate 对 DOTween 的引用能够由 Player AOT 供应商程序集解析，且 CodePackage 不复制供应商 DLL；
 - Stage3/Stage4 生命周期测试通过；
 - Windows IL2CPP Player 构建成功，并以 `-RequireDotweenAot` 完成真实 smoke。
 

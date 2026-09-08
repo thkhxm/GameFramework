@@ -15,7 +15,7 @@ namespace TGF.Game.Editor.Stage3
     public static class Stage3ResourceIdGenerator
     {
         public const string OutputFilePath =
-            "Assets/Game/Generated/Resources/GameResourceIds.Generated.cs";
+            "Assets/Game/HotUpdate/ConfigGenerated/Generated/Resources/GameResourceIds.Generated.cs";
 
         private const string GeneratedNamespace = "TGF.Game.Generated.Resources";
         private const string PackageMarkerFileName = "PackageMarker.txt";

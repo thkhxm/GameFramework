@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using HybridCLR.Editor;
 using HybridCLR.Editor.Commands;
 using HybridCLR.Editor.Installer;
@@ -137,7 +136,7 @@ namespace TGF.Game.Editor.Stage3
             }
 
             PrebuildCommand.GenerateAll();
-            NormalizeTrackedGeneratedTextFiles();
+            ValidateTrackedGeneratedTextFiles();
             var dllDirectory = SettingsUtil.GetHotUpdateDllsOutputDirByTarget(target);
             var metadataDirectory = SettingsUtil.GetAssembliesPostIl2CppStripDir(target);
             if (!System.IO.Directory.Exists(dllDirectory)
@@ -175,7 +174,7 @@ namespace TGF.Game.Editor.Stage3
             }
         }
 
-        private static void NormalizeTrackedGeneratedTextFiles()
+        private static void ValidateTrackedGeneratedTextFiles()
         {
             foreach (var relativePath in new[]
                      {
@@ -190,14 +189,11 @@ namespace TGF.Game.Editor.Stage3
                     throw new BuildFailedException($"HybridCLR 缺少受控生成文件：{relativePath}。");
                 }
 
-                var lines = File.ReadAllLines(absolutePath);
-                var normalized = string.Join(
-                    "\n",
-                    lines.Select(line => line.TrimEnd(' ', '\t'))) + "\n";
-                File.WriteAllText(absolutePath, normalized, new UTF8Encoding(false));
-                AssetDatabase.ImportAsset(
-                    relativePath,
-                    ImportAssetOptions.ForceSynchronousImport);
+                if (new FileInfo(absolutePath).Length <= 0)
+                {
+                    throw new BuildFailedException(
+                        $"HybridCLR 受控生成文件为空：{relativePath}。");
+                }
             }
         }
     }

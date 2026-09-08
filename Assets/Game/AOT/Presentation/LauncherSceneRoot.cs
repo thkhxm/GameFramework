@@ -1,4 +1,5 @@
 using System;
+using TGF.Game.Contracts;
 using TGF.Game.Presentation.Runtime;
 using UnityEngine;
 
@@ -37,6 +38,11 @@ namespace TGF.Game.Presentation
         private void Awake()
         {
             IsReady = presentationCompositionRoot != null;
+            if (IsReady)
+            {
+                Debug.Log(FrameworkSmokeContract.ReadyLogMarker);
+            }
+
             Ready?.Invoke(this);
         }
     }

@@ -548,7 +548,7 @@ namespace TGF.Game.Resource
             var published = new Dictionary<ConfigId, ConfigSnapshot>();
             foreach (ConfigFileRecord record in orderedRecords)
             {
-                ConfigId id = RequiredFiles[record.path];
+                ConfigId id = new ConfigId(Path.GetFileNameWithoutExtension(record.path));
                 published.Add(id, new ConfigSnapshot(id, manifest.dataVersion, loadedBytes[record.path]));
             }
 
@@ -605,7 +605,7 @@ namespace TGF.Game.Resource
                 || string.IsNullOrWhiteSpace(manifest.generator.commit)
                 || !Sha256Utility.IsValidHex(manifest.generator.archiveSha256)
                 || manifest.files == null
-                || manifest.files.Length != RequiredFiles.Count
+                || manifest.files.Length < RequiredFiles.Count
                 || !Sha256Utility.IsValidHex(manifest.contentHash))
             {
                 throw new InvalidDataException("ConfigPackage 清单结构无效或清单版本不受支持。");
@@ -629,7 +629,9 @@ namespace TGF.Game.Resource
             foreach (ConfigFileRecord record in manifest.files)
             {
                 if (record == null
-                    || !RequiredFiles.ContainsKey(record.path)
+                    || string.IsNullOrEmpty(record.path)
+                    || !System.Text.RegularExpressions.Regex.IsMatch(
+                        record.path, @"\A[a-z][a-z0-9_]*\.bytes\z")
                     || !found.Add(record.path)
                     || record.size <= 0
                     || !Sha256Utility.IsValidHex(record.sha256))
@@ -638,7 +640,8 @@ namespace TGF.Game.Resource
                 }
             }
 
-            if (found.Count != RequiredFiles.Count)
+            // 基础表维持兼容要求，产品表按清单逐一校验后与基础表原子发布。
+            if (RequiredFiles.Keys.Any(required => !found.Contains(required)))
             {
                 throw new InvalidDataException("ConfigPackage 文件清单未覆盖三张必需 Luban 表。");
             }

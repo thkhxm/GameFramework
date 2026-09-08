@@ -21,7 +21,7 @@ namespace TGF.Game.Presentation.Runtime
     public sealed class PresentationCompositionRoot : MonoBehaviour, IDisposable
     {
         [SerializeField]
-        private Stage4PresentationSettings settings;
+        private PresentationSettings settings;
 
         [SerializeField]
         private CinemachineBrain cameraBrain;
@@ -69,7 +69,7 @@ namespace TGF.Game.Presentation.Runtime
 
         public bool IsInitialized => initialized;
 
-        public void Configure(Stage4PresentationSettings presentationSettings, CinemachineBrain brain)
+        public void Configure(PresentationSettings presentationSettings, CinemachineBrain brain)
         {
             if (initialized)
             {
@@ -119,7 +119,7 @@ namespace TGF.Game.Presentation.Runtime
 
             if (settings == null)
             {
-                throw new InvalidOperationException("表现层 Composition Root 缺少 Stage4PresentationSettings。");
+                throw new InvalidOperationException("表现层 Composition Root 缺少 PresentationSettings。");
             }
 
             settings.ValidateOrThrow();
@@ -165,11 +165,6 @@ namespace TGF.Game.Presentation.Runtime
                 foreach (CharacterAnimationView view in animationViews)
                 {
                     animationService.Register(view);
-                }
-
-                if (!UI.IsRegistered(new UiPanelId("ui.stage4.demo")))
-                {
-                    throw new InvalidOperationException("表现层未注册阶段4演示面板。");
                 }
 
                 HotUpdateFacade = new PresentationHotUpdateFacade(
@@ -321,7 +316,7 @@ namespace TGF.Game.Presentation.Runtime
         private void ConfigureEventSystem(InputActionAsset runtimeActions)
         {
             createdEventSystem = new GameObject(
-                "Stage4EventSystem",
+                "PresentationEventSystem",
                 typeof(EventSystem),
                 typeof(InputSystemUIInputModule));
             createdEventSystem.transform.SetParent(transform, false);
@@ -363,7 +358,7 @@ namespace TGF.Game.Presentation.Runtime
         {
             if (source == null || source.Length == 0)
             {
-                throw new ArgumentException("表现层绑定集合不能为空。", parameterName);
+                return Array.Empty<T>();
             }
 
             var copy = (T[])source.Clone();
@@ -394,9 +389,9 @@ namespace TGF.Game.Presentation.Runtime
         private static void ValidateBindings<T>(T[] bindings, string fieldName)
             where T : UnityEngine.Object
         {
-            if (bindings == null || bindings.Length == 0)
+            if (bindings == null)
             {
-                throw new InvalidOperationException($"表现层缺少显式 {fieldName} 绑定。");
+                throw new InvalidOperationException($"表现层 {fieldName} 绑定集合不能为 null。");
             }
 
             for (var index = 0; index < bindings.Length; index++)

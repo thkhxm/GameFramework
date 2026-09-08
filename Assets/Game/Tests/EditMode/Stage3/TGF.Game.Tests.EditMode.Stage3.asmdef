@@ -5,7 +5,7 @@
     "TGF.Game.Bootstrap.AOT",
     "TGF.Game.Contracts.AOT",
     "TGF.Game.Foundation.AOT",
-    "TGF.Game.Generated.Resources.AOT",
+    "TGF.Game.HotUpdate.ConfigGenerated",
     "TGF.Game.HotUpdate.Activities",
     "TGF.Game.HotUpdate.Entry",
     "TGF.Game.HotUpdate.Gameplay",
