@@ -8,7 +8,6 @@ using HybridCLR;
 using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.Resource;
-using UnityEngine;
 
 namespace TGF.Game.Bootstrap
 {
@@ -99,26 +98,9 @@ namespace TGF.Game.Bootstrap
                 throw new ArgumentNullException(nameof(context));
             }
 
-            CodePackageDescriptor descriptor;
-            Dictionary<string, byte[]> files;
-            try
-            {
-                descriptor = await LoadDescriptorAsync(token);
-                ValidateVersionCompatibility(descriptor);
-                files = await LoadAndVerifyFilesAsync(descriptor, token);
-            }
-            catch (FrameworkOperationException) when (CanRollbackCodePackage())
-            {
-                var yooAssetResources = (YooAssetResourceService)resources;
-                await yooAssetResources.RollbackAsync(ResourcePackageId.Code, token);
-                log.Warning(
-                    "HotUpdate",
-                    "CodePackageRollbackSucceeded",
-                    "[STAGE3_CODE_HASH_ROLLBACK] 当前代码包校验失败，已切换上一稳定 CodePackage 并重新校验。");
-                descriptor = await LoadDescriptorAsync(token);
-                ValidateVersionCompatibility(descriptor);
-                files = await LoadAndVerifyFilesAsync(descriptor, token);
-            }
+            var verified = await VerifiedCodePackage.LoadAsync(resources, token);
+            var descriptor = verified.Descriptor;
+            var files = verified.Files;
 
             for (var index = 0; index < descriptor.metadataAddresses.Length; index++)
             {
@@ -239,126 +221,6 @@ namespace TGF.Game.Bootstrap
                 Entry = null;
                 LoadedCodeVersion = string.Empty;
                 IsInitialized = false;
-            }
-        }
-
-        private async UniTask<CodePackageDescriptor> LoadDescriptorAsync(CancellationToken token)
-        {
-            using (var lease = await resources.LoadAssetAsync<TextAsset>(
-                       HotUpdateEntryDescriptor.CodePackageDescriptorAssetId,
-                       token))
-            {
-                try
-                {
-                    return CodePackageDescriptorSerializer.Deserialize(lease.Asset.text);
-                }
-                catch (Exception exception) when (!(exception is OperationCanceledException))
-                {
-                    throw CreateFailure("代码包版本描述校验失败。", exception);
-                }
-            }
-        }
-
-        private async UniTask<Dictionary<string, byte[]>> LoadAndVerifyFilesAsync(
-            CodePackageDescriptor descriptor,
-            CancellationToken token)
-        {
-            var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-            for (var index = 0; index < descriptor.files.Length; index++)
-            {
-                token.ThrowIfCancellationRequested();
-                var file = descriptor.files[index];
-                var id = new AssetId($"code:{file.address}");
-                using (var lease = await resources.LoadAssetAsync<TextAsset>(id, token))
-                {
-                    result.Add(file.address, (byte[])lease.Asset.bytes.Clone());
-                }
-            }
-
-            try
-            {
-                CodePackageValidator.ValidateContent(descriptor, result);
-                return result;
-            }
-            catch (Exception exception)
-            {
-                throw CreateFailure("代码包文件 SHA-256 校验失败。", exception);
-            }
-        }
-
-        private bool CanRollbackCodePackage()
-        {
-            if (!(resources is YooAssetResourceService yooAssetResources))
-            {
-                return false;
-            }
-
-            if (!yooAssetResources.SupportsVersionSwitching)
-            {
-                return false;
-            }
-
-            var versions = yooAssetResources.VersionLedger.Get(ResourcePackageId.Code);
-            return !string.IsNullOrWhiteSpace(versions.previousStableVersion);
-        }
-
-        private void ValidateVersionCompatibility(CodePackageDescriptor descriptor)
-        {
-            if (!string.Equals(descriptor.appVersion, Application.version, StringComparison.Ordinal))
-            {
-                throw CreateFailure(
-                    $"代码包应用版本 {descriptor.appVersion} 与 Player {Application.version} 不一致。");
-            }
-
-            if (!string.Equals(
-                    descriptor.unityVersion,
-                    Application.unityVersion,
-                    StringComparison.Ordinal))
-            {
-                throw CreateFailure(
-                    $"代码包 Unity 版本 {descriptor.unityVersion} 与运行时 {Application.unityVersion} 不一致。");
-            }
-
-            if (!Application.isEditor)
-            {
-                var expectedTarget = GetRuntimeCodePackageTarget();
-                if (!string.Equals(descriptor.target, expectedTarget, StringComparison.Ordinal))
-                {
-                    throw CreateFailure(
-                        $"代码包目标 {descriptor.target} 与运行平台 {expectedTarget} 不一致。");
-                }
-            }
-
-            if (!(resources is YooAssetResourceService yooAssetResources))
-            {
-                return;
-            }
-
-            var activeVersion = yooAssetResources.VersionLedger
-                .Get(ResourcePackageId.Code)
-                .currentVersion;
-            if (!string.IsNullOrWhiteSpace(activeVersion)
-                && !string.Equals(activeVersion, descriptor.codeVersion, StringComparison.Ordinal))
-            {
-                throw CreateFailure(
-                    $"代码描述版本 {descriptor.codeVersion} 与 CodePackage 清单版本 {activeVersion} 不一致。");
-            }
-        }
-
-        private static string GetRuntimeCodePackageTarget()
-        {
-            switch (Application.platform)
-            {
-                case RuntimePlatform.WindowsPlayer:
-                    return "StandaloneWindows64";
-                case RuntimePlatform.Android:
-                    return "Android";
-                case RuntimePlatform.IPhonePlayer:
-                    return "iOS";
-                case RuntimePlatform.WebGLPlayer:
-                    return "WebGL";
-                default:
-                    throw CreateFailure($"运行平台 {Application.platform} 不支持代码包。");
             }
         }
 

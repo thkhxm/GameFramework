@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TGF.Game.Contracts;
 using UnityEngine;
 
@@ -238,8 +239,7 @@ namespace TGF.Game.Resource
         }
 
         /// <summary>
-        /// 提交 Player 内置六包基线。Offline 只有该组合，必须清除历史指针；
-        /// Host/Web 仍需保留上一稳定组合供远端更新失败时回退。
+        /// Offline 只能使用当前内置六包。Host/Web 挂载内置清单时保留上次提交的完整组合。
         /// </summary>
         internal void CommitBuiltInBaselinePackageVersions(
             IReadOnlyDictionary<ResourcePackageId, string> versions)
@@ -248,10 +248,34 @@ namespace TGF.Game.Resource
             if (Mode == ResourceRuntimeMode.Offline)
             {
                 VersionLedger.ReplaceAuthoritative(complete);
-                return;
+            }
+        }
+
+        internal IEnumerable<IReadOnlyList<PackageUpdateRequest>> GetStartupFallbackGroups()
+        {
+            var records = VersionLedger.Snapshot();
+            var ids = ResourcePackageCatalog.OrderedIds;
+            if (records.All(record => !string.IsNullOrEmpty(record.currentVersion)))
+            {
+                yield return records.Select((record, index) =>
+                    new PackageUpdateRequest(ids[index], record.currentVersion)).ToArray();
             }
 
-            VersionLedger.CommitAtomic(complete);
+            if (records.All(record => !string.IsNullOrEmpty(record.previousGroupVersion)))
+            {
+                yield return records.Select((record, index) =>
+                    new PackageUpdateRequest(ids[index], record.previousGroupVersion)).ToArray();
+            }
+            else
+            {
+                // 旧账本未保留整组快照，只接受六包历史一致的完整发布。
+                var version = records[0].previousStableVersion;
+                if (!string.IsNullOrEmpty(version) && records.All(record =>
+                        string.IsNullOrEmpty(record.previousGroupVersion) && record.previousStableVersion == version))
+                {
+                    yield return ids.Select(id => new PackageUpdateRequest(id, version)).ToArray();
+                }
+            }
         }
 
         private static Dictionary<ResourcePackageId, string> NormalizeCompletePackageVersions(

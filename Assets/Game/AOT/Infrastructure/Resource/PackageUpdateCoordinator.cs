@@ -193,7 +193,8 @@ namespace TGF.Game.Resource
         internal async UniTask<PackageUpdateResult> UpdateAtomicAsync(
             IReadOnlyList<PackageUpdateRequest> requests,
             IProgress<float> progress,
-            CancellationToken token)
+            CancellationToken token,
+            Func<CancellationToken, UniTask> verifyStartupCode = null)
         {
             if (requests == null)
             {
@@ -244,6 +245,13 @@ namespace TGF.Game.Resource
                     versions.Add(requests[index].PackageId, requests[index].Version);
                 }
 
+                if (verifyStartupCode != null)
+                {
+                    activePackage = ResourcePackageId.Code;
+                    await verifyStartupCode(token);
+                }
+
+                token.ThrowIfCancellationRequested();
                 ledger.CommitAtomic(versions);
                 progress?.Report(1f);
                 return PackageUpdateResult.Success();

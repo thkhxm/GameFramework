@@ -530,10 +530,12 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 Is.All.EqualTo("v1"));
         }
 
-        [TestCase(ResourceRuntimeMode.Offline, "")]
-        [TestCase(ResourceRuntimeMode.Host, "remote-v2")]
-        public void 内置基线提交应按运行模式清除或保留历史回滚指针并持久化(
+        [TestCase(ResourceRuntimeMode.Offline, "builtin-v3", "")]
+        [TestCase(ResourceRuntimeMode.Host, "remote-v2", "remote-v1")]
+        [TestCase(ResourceRuntimeMode.Web, "remote-v2", "remote-v1")]
+        public void 挂载内置包时只有离线模式覆盖已提交账本(
             ResourceRuntimeMode mode,
+            string expectedCurrentVersion,
             string expectedPreviousVersion)
         {
             var root = CreateTemporaryDirectory();
@@ -550,7 +552,7 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 var settings = new YooAssetRuntimeSettings(
                     mode,
                     ledger,
-                    mode == ResourceRuntimeMode.Host
+                    mode != ResourceRuntimeMode.Offline
                         ? "https://resource.example.invalid"
                         : string.Empty,
                     builtInResourceVersion: "builtin-v3");
@@ -563,10 +565,165 @@ namespace TGF.Game.Tests.EditMode.Stage3
                 var reloaded = new PackageVersionLedger(ledgerPath).Snapshot();
                 Assert.That(
                     reloaded.Select(record => record.currentVersion),
-                    Is.All.EqualTo("builtin-v3"));
+                    Is.All.EqualTo(expectedCurrentVersion));
                 Assert.That(
                     reloaded.Select(record => record.previousStableVersion),
                     Is.All.EqualTo(expectedPreviousVersion));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 旧账本整组恢复当前版本并在下次变更时精确保存混合历史(bool uniformHistory)
+        {
+            var root = CreateTemporaryDirectory();
+            try
+            {
+                var path = Path.Combine(root, "versions.json");
+                var ids = ResourcePackageCatalog.OrderedIds;
+                var records = ids.Select(id =>
+                    "{\"packageName\":\"" + ResourcePackageCatalog.GetPackageName(id)
+                    + "\",\"currentVersion\":\"" + (id == ResourcePackageId.Code ? "v2" : "v1")
+                    + "\",\"previousStableVersion\":\"" + (uniformHistory || id == ResourcePackageId.Code ? "v1" : "older") + "\"}");
+                File.WriteAllText(path, "{\"schemaVersion\":1,\"packages\":[" + string.Join(",", records) + "]}");
+                var original = File.ReadAllBytes(path);
+                var ledger = new PackageVersionLedger(path);
+                var settings = new YooAssetRuntimeSettings(
+                    ResourceRuntimeMode.Host, ledger, "https://resource.example.invalid", builtInResourceVersion: "v1");
+                var oldGroups = settings.GetStartupFallbackGroups().ToArray();
+                Assert.That(oldGroups.Length, Is.EqualTo(uniformHistory ? 2 : 1));
+                if (uniformHistory)
+                {
+                    Assert.That(oldGroups[1].Select(r => r.Version), Is.All.EqualTo("v1"));
+                }
+
+                var saved = oldGroups[0];
+                Assert.That(saved.Select(r => r.Version),
+                    Is.EqualTo(ids.Select(id => id == ResourcePackageId.Code ? "v2" : "v1")));
+                ledger.CommitAtomic(saved.ToDictionary(r => r.PackageId, r => r.Version));
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
+
+                ledger.CommitStable(ResourcePackageId.Content, "v3");
+                var reloaded = new YooAssetRuntimeSettings(
+                    ResourceRuntimeMode.Host, new PackageVersionLedger(path), "https://resource.example.invalid",
+                    builtInResourceVersion: "v1");
+                var groups = reloaded.GetStartupFallbackGroups().ToArray();
+                Assert.That(groups.Length, Is.EqualTo(2));
+                Assert.That(groups[0].Single(r => r.PackageId == ResourcePackageId.Content).Version, Is.EqualTo("v3"));
+                Assert.That(groups[1].Select(r => r.Version), Is.EqualTo(saved.Select(r => r.Version)));
+            }
+            finally
+            {
+                DeleteTemporaryDirectory(root);
+            }
+        }
+
+        [TestCase("appVersion")]
+        [TestCase("sha256")]
+        [TestCase("cancel")]
+        [TestCase("download")]
+        public async Task 启动候选失败或取消时六包活动状态和稳定账本均可恢复(string failure)
+        {
+            var root = CreateTemporaryDirectory();
+            try
+            {
+                var path = Path.Combine(root, "versions.json");
+                var ledger = new PackageVersionLedger(path);
+                var backend = new RecordingUpdateBackend();
+                var ids = ResourcePackageCatalog.OrderedIds;
+                foreach (var id in ids)
+                {
+                    backend.SetActive(id, "v1");
+                }
+
+                var coordinator = new PackageUpdateCoordinator(backend, ledger);
+                var settings = new YooAssetRuntimeSettings(
+                    ResourceRuntimeMode.Host, ledger, "https://resource.example.invalid", builtInResourceVersion: "v1");
+                var requests = ids.Select(id => new PackageUpdateRequest(id, "v2")).ToArray();
+                var dll = new TextAsset("测试程序集");
+                var metadata = new TextAsset("测试元数据");
+                using var cancellation = new CancellationTokenSource();
+                var verified = new List<string>();
+                async UniTask VerifyCode(CancellationToken token)
+                {
+                    var version = backend.GetActiveVersion(ResourcePackageId.Code);
+                    var candidate = CreateDescriptor(dll.bytes, metadata.bytes);
+                    candidate.codeVersion = version;
+                    if (version == "v3" && failure == "appVersion")
+                    {
+                        candidate.appVersion = Application.version + ".1";
+                    }
+                    if (version == "v3" && failure == "sha256")
+                    {
+                        candidate.files[0].sha256 = new string('0', 64);
+                    }
+                    var resources = new MemoryTextAssetResourceService();
+                    resources.Add(HotUpdateEntryDescriptor.CodePackageDescriptorAddress,
+                        new TextAsset(CodePackageDescriptorSerializer.Serialize(candidate)));
+                    resources.Add("code:" + candidate.files[0].address, dll);
+                    resources.Add("code:" + candidate.files[1].address, metadata);
+                    try
+                    {
+                        var code = await VerifiedCodePackage.ReadAsync(resources.LoadAssetAsync<TextAsset>, version, token);
+                        verified.Add(code.Descriptor.codeVersion);
+                    }
+                    finally
+                    {
+                        Assert.That(resources.ActiveLeaseCount, Is.Zero);
+                    }
+                    if (version == "v3" && failure == "cancel")
+                    {
+                        cancellation.Cancel();
+                    }
+                }
+
+                Assert.That((await coordinator.UpdateAtomicAsync(requests, null, cancellation.Token, VerifyCode)).Succeeded,
+                    Is.True);
+                var before = File.ReadAllBytes(path);
+                var candidateRequests = ids.Select(id => new PackageUpdateRequest(id, "v3")).ToArray();
+                backend.FailedDownloadPackage = failure == "download" ? ResourcePackageId.Content : (ResourcePackageId?)null;
+                if (failure == "cancel")
+                {
+                    try
+                    {
+                        await coordinator.UpdateAtomicAsync(candidateRequests, null, cancellation.Token, VerifyCode);
+                        Assert.Fail("代码校验后收到取消时应终止启动事务。");
+                    }
+                    catch (OperationCanceledException exception)
+                    {
+                        Assert.That(exception.CancellationToken, Is.EqualTo(cancellation.Token));
+                    }
+                }
+                else
+                {
+                    var result = await coordinator.UpdateAtomicAsync(candidateRequests, null, cancellation.Token, VerifyCode);
+                    Assert.That(result.Succeeded, Is.False);
+                    Assert.That(result.RolledBack, Is.True);
+                    if (failure != "download")
+                    {
+                        Assert.That(result.FailedPackage, Is.EqualTo(ResourcePackageId.Code));
+                        Assert.That(result.Failure, Is.TypeOf<FrameworkOperationException>());
+                        Assert.That(((FrameworkOperationException)result.Failure).Operation, Is.EqualTo("HotUpdate.Load"));
+                    }
+                }
+
+                Assert.That(ids.Select(backend.GetActiveVersion), Is.All.EqualTo("v2"));
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
+                foreach (var id in ids)
+                {
+                    backend.SetActive(id, "v1");
+                }
+                backend.FailedDownloadPackage = null;
+                var fallback = settings.GetStartupFallbackGroups().First();
+                Assert.That((await coordinator.UpdateAtomicAsync(fallback, null, CancellationToken.None, VerifyCode)).Succeeded,
+                    Is.True);
+                Assert.That(verified.Last(), Is.EqualTo("v2"));
+                Assert.That(ids.Select(backend.GetActiveVersion), Is.All.EqualTo("v2"));
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
             }
             finally
             {
