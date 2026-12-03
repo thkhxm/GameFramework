@@ -1729,6 +1729,7 @@
         }
     ]
 }
+
 {
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
