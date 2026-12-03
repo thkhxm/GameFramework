@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.Presentation;
+using TGF.Game.Presentation.Effects;
 using TGF.Game.Presentation.Runtime;
 using TGF.Game.Save;
 using UnityEngine;
@@ -505,7 +506,8 @@ namespace TGF.Game.Bootstrap
                 return;
             }
 
-            if (!FrameworkFullSmokeAcceptance.TryComplete(root, result))
+            if (!await FrameworkFullSmokeAcceptance.TryCompleteAsync(
+                    root, result, launcherRoot.Presentation, token))
             {
                 Stage3HotUpdateDemoAcceptance.TryComplete(root, result);
             }
@@ -691,6 +693,75 @@ namespace TGF.Game.Bootstrap
     /// </summary>
     public static class FrameworkFullSmokeAcceptance
     {
+        internal static async UniTask<bool> TryCompleteAsync(
+            BootstrapCompositionRoot root,
+            BootstrapRunResult bootstrapResult,
+            PresentationCompositionRoot presentation,
+            CancellationToken token)
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            if (!HasSmokeArgument(arguments) || !IsFullReady(root, bootstrapResult))
+            {
+                return false;
+            }
+
+            if (CommercialTweenAdapterGate.IsAvailable)
+            {
+                try
+                {
+                    await ValidateDotweenAotAsync(presentation.Tweens, token);
+                }
+                catch (Exception exception) when (!token.IsCancellationRequested)
+                {
+                    root.Log.Error(exception, "Bootstrap", "Smoke.DotweenAot");
+                    Debug.LogError(
+                        $"{FrameworkSmokeContract.FailedLogMarker} "
+                        + $"component=DotweenAot errorType={exception.GetType().Name}");
+                    BootstrapSceneRoot.RequestFullSmokeQuit(1);
+                    return true;
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            return TryComplete(
+                root, bootstrapResult, arguments, Debug.Log, BootstrapSceneRoot.RequestFullSmokeQuit);
+        }
+
+        internal static async UniTask ValidateDotweenAotAsync(
+            IPresentationTweenService tweens,
+            CancellationToken token)
+        {
+            const float durationSeconds = 0.1f;
+            const float target = 1f;
+            var owner = new object();
+            float lastValue = float.NaN;
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+            using (deadline.CancelAfterSlim(TimeSpan.FromSeconds(5), DelayType.Realtime))
+            {
+                try
+                {
+                    await tweens.TweenFloatAsync(
+                        owner, 0f, target, durationSeconds, PresentationEase.Linear,
+                        value => lastValue = value, deadline.Token)
+                        .AttachExternalCancellation(deadline.Token);
+                    deadline.Token.ThrowIfCancellationRequested();
+                    if (lastValue != target)
+                    {
+                        throw new InvalidOperationException($"DOTween AOT 冒烟未到达终值，实际为 {lastValue}。");
+                    }
+                }
+                catch (OperationCanceledException exception) when (
+                    deadline.IsCancellationRequested && !token.IsCancellationRequested)
+                {
+                    throw new TimeoutException("DOTween AOT 冒烟未在时限内完成。", exception);
+                }
+                finally
+                {
+                    tweens.Release(owner);
+                }
+            }
+        }
+
         public static bool TryComplete(
             BootstrapCompositionRoot root,
             BootstrapRunResult bootstrapResult)

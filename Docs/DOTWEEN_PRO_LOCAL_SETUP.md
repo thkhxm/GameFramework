@@ -111,8 +111,10 @@ DOTween 供应商 DLL 随 Player 进入 AOT，但业务代码可以位于 Hybrid
   替换、完成和释放，禁止驱动权威玩法、网络或存档状态；
 - CodePackage 不发布 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或承载本机
   商业实现的 `Assembly-CSharp-firstpass` 补充元数据；
-- 真实 Player 第一次完成 DOTween Tween 后只写一次 `[FRAMEWORK_DOTWEEN_AOT_READY]`，Windows
-  smoke 在 BuildManifest 身份之后、`FRAMEWORK_SMOKE_FULL_READY` 之前验证该标记。
+- 授权 Player 收到 `-framework-smoke` 且表现层绑定成功后，通过当前表现服务执行一次 0.1 秒的
+  Tween，核对终值并释放本次 owner。5 秒内未完成会触发冒烟失败。真实 Player 第一次完成 DOTween
+  Tween 时由适配器写入唯一的 `[FRAMEWORK_DOTWEEN_AOT_READY]`，Windows smoke 在 BuildManifest
+  身份之后、`FRAMEWORK_SMOKE_FULL_READY` 之前验证该标记。
 
 不要手工修改 HybridCLR 生成目录、HotUpdate 清单、配置包回执、asmref 或本机激活文件。适配器
 模板变化时，下一次标准供给会重新生成本机文件并再次验证。

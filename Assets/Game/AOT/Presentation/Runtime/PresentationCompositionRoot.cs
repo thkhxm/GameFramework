@@ -62,6 +62,8 @@ namespace TGF.Game.Presentation.Runtime
 
         public ICharacterAnimationService Animations => animationService;
 
+        public IPresentationTweenService Tweens => tweenService;
+
         /// <summary>
         /// 只向热更新入口提供稳定表现门面；热更新不得取得具体服务或 Unity 对象。
         /// </summary>
