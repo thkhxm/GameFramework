@@ -132,6 +132,11 @@ namespace TGF.Game.Bootstrap
                 nameof(manifest.serverEndpoint),
                 "ws",
                 "wss");
+            if (manifest.profileId == DevelopmentHostProfile.Id)
+            {
+                DevelopmentHostProfile.ValidateEndpoints(
+                    manifest.primaryResourceUrl, manifest.fallbackResourceUrl, manifest.serverEndpoint);
+            }
             if (string.Equals(
                     manifest.resourceMode,
                     "HostPlayMode",

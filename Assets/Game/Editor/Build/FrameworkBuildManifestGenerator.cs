@@ -50,6 +50,10 @@ namespace TGF.Game.Editor.Build
             ValidateOptionalUri(primaryResourceUrl, "TGF_RESOURCE_PRIMARY_URL", "http", "https");
             ValidateOptionalUri(fallbackResourceUrl, "TGF_RESOURCE_FALLBACK_URL", "http", "https");
             ValidateOptionalUri(serverEndpoint, "TGF_SERVER_ENDPOINT", "ws", "wss");
+            if (definition.ProfileId == DevelopmentHostProfile.Id)
+            {
+                DevelopmentHostProfile.ValidateEndpoints(primaryResourceUrl, fallbackResourceUrl, serverEndpoint);
+            }
             ValidateRequiredReleaseInputs(definition, primaryResourceUrl, serverEndpoint);
             ValidateProductionTransport(
                 definition,

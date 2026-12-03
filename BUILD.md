@@ -23,20 +23,21 @@ unity modules list 6000.5.10f1 --non-interactive --format json
 
 iOS Build Support 允许在 Windows 生成 Xcode 工程，但最终签名、Xcode 编译和设备冒烟必须在 macOS 执行，不能以 Windows 导出结果替代。
 
-## 2. 六个固定 Build Profile
+## 2. 构建 Profile
 
 `FrameworkBuildProfileCatalog` 是 Profile 的唯一事实源：
 
 | 标识 | Unity 名称 | 目标与输出 | 资源模式 | 服务器/日志 | 签名入口 |
 | --- | --- | --- | --- | --- | --- |
 | `development-windows` | `Development-Windows` | Windows64；`Builds/Development/Windows/TGFFramework.exe` | `OfflinePlayMode` | Development / Trace | 无 |
+| `development-windows-host` | `Development-Windows-Host` | Windows64，`Builds/Development/WindowsHost/TGFFramework.exe` | `HostPlayMode` | Development / Trace，本机回环 | 无 |
 | `release-windows` | `Release-Windows` | Windows64；`Builds/Release/Windows/TGFFramework.exe` | `HostPlayMode` | Production / Information | 外部产物签名 |
 | `development-android` | `Development-Android` | Android APK；`Builds/Development/Android/TGFFramework.apk` | `OfflinePlayMode` | Development / Trace | Unity 调试签名 |
 | `release-android` | `Release-Android` | Android AAB；`Builds/Release/Android/TGFFramework.aab` | `HostPlayMode` | Production / Information | 环境变量 keystore |
 | `release-ios` | `Release-iOS` | iOS Xcode 工程；`Builds/Release/iOS` | `HostPlayMode` | Production / Information | Team ID + Xcode |
 | `webgl-minigame` | `WebGL/MiniGame` | WebGL；`Builds/Release/WebGL` | `WebPlayMode` | Production / Information | 无 |
 
-所有 Profile 固定 Bootstrap、Launcher 两个场景，使用 IL2CPP、Medium Managed Stripping，并显式排除 `TGF_ENABLE_ENTITIES`。开发 Windows/Android 内置六包并离线启动；桌面/移动发布 Profile 从配置的 HTTP(S) 根使用 Host 模式；WebGL 使用 Web 模式，可使用清单地址或从页面根解析资源地址。
+所有 Profile 固定 Bootstrap、Launcher 两个场景，使用 IL2CPP、Medium Managed Stripping，并显式排除 `TGF_ENABLE_ENTITIES`。默认开发 Windows/Android 内置六包并离线启动；桌面/移动发布 Profile 从配置的 HTTP(S) 根使用 Host 模式；WebGL 使用 Web 模式，可使用清单地址或从页面根解析资源地址。
 
 静态门禁不仅核对框架子资产，还直接读取 Unity BuildProfile 的真实 `m_BuildTarget`、`m_PlatformId` 与子目标，并与当前已安装平台模块逐项匹配。Player 构建后再次要求 `BuildReport.summary.platform` 等于目录目标、实际输出绝对路径等于请求路径；报告同时记录预期/实际平台、预期/实际输出、`sourceRevision`、`connectWithProfiler` 请求值与实际 BuildOptions。任一不一致都会在报告写出后 fail closed。
 
@@ -53,6 +54,20 @@ unity run . --timeout 900 --non-interactive --format json -- `
   -executeMethod TGF.Game.Editor.Build.FrameworkBuildStaticValidator.ValidateForCli `
   -logFile Logs/Build/profile-validation.log
 ```
+
+### 在同一 Windows Player 验证产品热更
+
+`development-windows-host` 使用当前项目的业务 Entry、协议、六包与 IL2CPP，构建时验证回环资源根和服务端点。`TGF_RESOURCE_FALLBACK_URL` 可省略，设置时也使用回环地址。开发 Player 的 HTTP 下载由构建作用域启用。
+
+```powershell
+$env:TGF_RESOURCE_PRIMARY_URL = 'http://127.0.0.1:18765/content'
+$env:TGF_SERVER_ENDPOINT = 'ws://127.0.0.1:8082/ws'
+pwsh -NoProfile -File Tools/Build/Invoke-FrameworkBuild.ps1 -ProfileId development-windows-host -PackageVersion local-v1
+# 修改业务热更代码和资源后，从同一个正式入口生成候选包。
+pwsh -NoProfile -File Tools/Build/Invoke-FrameworkBuild.ps1 -ProfileId development-windows-host -PackageVersion local-v2 -ContentOnly
+```
+
+`Artifacts/DevelopmentHost/<PackageVersion>` 是可直接挂在资源根路径上的 HTTP 目录，其下含六个包名目录。先挂载基线并运行 Player，再把同一地址切到候选目录，重启同一 EXE 验证。每个版本使用独立目录，已发布的版本再次导出时会核对内容。逐包摘要和清单身份保存在 `Artifacts/BuildReports/development-windows-host/<PackageVersion>.json`。`-ContentOnly` 仍运行 HybridCLR、清单生成、六包 SBP 与闭包校验，保留基线 Player 和 Player BuildReport。
 
 ## 3. 统一完整构建入口
 

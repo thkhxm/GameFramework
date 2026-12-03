@@ -18,7 +18,7 @@ namespace TGF.Game.Editor.Build
         public static void ValidateForCli()
         {
             Validate();
-            Debug.Log($"{ReadyMarker} 六个 BuildProfile、IL2CPP 和 Medium 裁剪基线校验通过。");
+            Debug.Log($"{ReadyMarker} 七个 BuildProfile、IL2CPP 和 Medium 裁剪基线校验通过。");
         }
 
         public static void Validate()
@@ -37,9 +37,9 @@ namespace TGF.Game.Editor.Build
                 ValidatePlayerSettings(definition.Target);
             }
 
-            if (profileIds.Count != 6)
+            if (profileIds.Count != 7)
             {
-                throw new InvalidOperationException($"必须固定六个构建 Profile，当前目录为 {profileIds.Count} 个。");
+                throw new InvalidOperationException($"必须固定七个构建 Profile，当前目录为 {profileIds.Count} 个。");
             }
         }
 

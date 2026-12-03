@@ -222,6 +222,15 @@ namespace TGF.Game.Network.Transport
                     null);
             }
 
+            if (identity.ProfileId == DevelopmentHostProfile.Id &&
+                !DevelopmentHostProfile.IsServerEndpoint(endpointResolution.Endpoint))
+            {
+                const string diagnostic = "Windows 开发 Host 的运行时服务端点必须指向本机回环地址。";
+                logService.Warning(LogCategory, LogOperation, diagnostic);
+                return new TgfRuntimeNetworkFactoryResult(
+                    TgfRuntimeNetworkFactoryStatus.InvalidConfiguration, endpointResolution.Source, diagnostic, null, null);
+            }
+
             if (string.Equals(
                     identity.ServerEnvironment,
                     "Production",

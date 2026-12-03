@@ -121,6 +121,8 @@ Development Profile 默认可使用 `local-dev`。Release Profile 必须由进�
 `TGF_RESOURCE_PRIMARY_URL` 和 `TGF_SERVER_ENDPOINT`；签名仍遵循现有环境变量门禁。菜单不会用占位
 URL、模拟签名或降级构建替代缺失前提。
 
+本机的产品热更验证可在应用构建面板选择 `Development-Windows-Host`。设置回环资源和服务端地址后，正式构建会同步导出可托管的六包目录。后续候选通过 `Invoke-FrameworkBuild.ps1 -ProfileId development-windows-host -ContentOnly` 生成。用法见 `BUILD.md`。
+
 ## 7. 进程与安全边界
 
 - 已打开的项目不得通过菜单再执行会 `unity run` 同一项目的 PowerShell 包装器，否则可能触发项目锁。

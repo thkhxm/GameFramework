@@ -41,10 +41,24 @@ namespace TGF.Game.Editor.Build
                 "-stage3PackageVersion",
                 Environment.GetEnvironmentVariable("TGF_RESOURCE_VERSION"));
             var definition = FrameworkBuildProfileCatalog.GetRequired(profileId);
-            var report = ValidatePreparedContent(definition, expectedVersion);
+            var report = ValidateForDelivery(definition, expectedVersion);
             WriteReport(report);
             Debug.Log(
                 $"{ReadyMarker} profile={definition.ProfileId} version={report.packageVersion} packages={report.packageCount}。" );
+        }
+
+        public static FrameworkCompatibilityReport ValidateForDelivery(FrameworkBuildDefinition definition, string version)
+        {
+            var report = ValidatePreparedContent(definition, version);
+            if (definition.ProfileId == DevelopmentHostProfile.Id)
+            {
+                FrameworkBuildStaticValidator.Validate();
+                DevelopmentHostContentSnapshot.Export(Path.GetFullPath(SbpRoot), report);
+                var reports = Directory.CreateDirectory(Path.GetFullPath("Artifacts/BuildReports/" + DevelopmentHostProfile.Id));
+                File.WriteAllText(Path.Combine(reports.FullName, report.packageVersion + ".json"),
+                    JsonUtility.ToJson(report, true).Replace("\r\n", "\n") + "\n", new UTF8Encoding(false));
+            }
+            return report;
         }
 
         public static FrameworkCompatibilityReport ValidatePreparedContent(

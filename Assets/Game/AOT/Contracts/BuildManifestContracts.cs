@@ -1,7 +1,49 @@
 using System;
+using System.IO;
+using System.Net;
 
 namespace TGF.Game.Contracts
 {
+    /// <summary>限定 Windows 开发 Host 使用的本机资源根与网关。</summary>
+    public static class DevelopmentHostProfile
+    {
+        public const string Id = "development-windows-host";
+
+        public static void ValidateEndpoints(string primary, string fallback, string server)
+        {
+            RequireResourceUrl(primary);
+            if (!string.IsNullOrEmpty(fallback))
+            {
+                RequireResourceUrl(fallback);
+            }
+            if (!Uri.TryCreate(server, UriKind.Absolute, out var endpoint) || !IsServerEndpoint(endpoint))
+            {
+                throw new InvalidDataException("Windows 开发 Host 必须使用本机回环 ws/wss 服务端点。");
+            }
+        }
+
+        public static void RequireResourceUrl(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != "http" && uri.Scheme != "https") || !IsLoopback(uri))
+            {
+                throw new InvalidDataException("Windows 开发 Host 必须使用本机回环 http/https 资源根。");
+            }
+        }
+
+        public static bool IsServerEndpoint(Uri uri)
+        {
+            return (uri.Scheme == "ws" || uri.Scheme == "wss") && IsLoopback(uri);
+        }
+
+        private static bool IsLoopback(Uri uri)
+        {
+            return uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 &&
+                (string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                 (IPAddress.TryParse(uri.IdnHost, out var address) && IPAddress.IsLoopback(address)));
+        }
+    }
+
     /// <summary>
     /// Player、资源包、代码包、配置与协议共同使用的发布身份清单。
     /// 字段顺序属于摘要协议，调整时必须提升 schemaVersion。

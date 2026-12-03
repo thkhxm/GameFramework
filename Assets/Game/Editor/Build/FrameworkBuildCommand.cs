@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using TGF.Game.Editor.ThirdPartySdk;
+using TGF.Game.Contracts;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Profile;
@@ -368,6 +369,7 @@ namespace TGF.Game.Editor.Build
             private readonly ScriptingImplementation previousBackend;
             private readonly ManagedStrippingLevel previousStripping;
             private readonly Il2CppCompilerConfiguration previousCompilerConfiguration;
+            private readonly InsecureHttpOption previousHttpOption;
             private readonly bool previousBuildAppBundle;
             private readonly bool previousUseCustomKeystore;
             private readonly string previousKeystoreName;
@@ -385,6 +387,7 @@ namespace TGF.Game.Editor.Build
                 previousStripping = PlayerSettings.GetManagedStrippingLevel(namedTarget);
                 previousCompilerConfiguration = PlayerSettings.GetIl2CppCompilerConfiguration(namedTarget);
                 previousBuildAppBundle = EditorUserBuildSettings.buildAppBundle;
+                previousHttpOption = PlayerSettings.insecureHttpOption;
                 previousUseCustomKeystore = PlayerSettings.Android.useCustomKeystore;
                 previousKeystoreName = PlayerSettings.Android.keystoreName;
                 previousKeystorePass = PlayerSettings.Android.keystorePass;
@@ -401,6 +404,10 @@ namespace TGF.Game.Editor.Build
                         ? Il2CppCompilerConfiguration.Debug
                         : Il2CppCompilerConfiguration.Release);
                 EditorUserBuildSettings.buildAppBundle = definition.AndroidAppBundle;
+                if (definition.ProfileId == DevelopmentHostProfile.Id)
+                {
+                    PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
+                }
             }
 
             public bool UnitySigningConfigured { get; private set; }
@@ -429,6 +436,10 @@ namespace TGF.Game.Editor.Build
                 PlayerSettings.SetScriptingBackend(namedTarget, previousBackend);
                 PlayerSettings.SetManagedStrippingLevel(namedTarget, previousStripping);
                 PlayerSettings.SetIl2CppCompilerConfiguration(namedTarget, previousCompilerConfiguration);
+                if (definition.ProfileId == DevelopmentHostProfile.Id)
+                {
+                    PlayerSettings.insecureHttpOption = previousHttpOption;
+                }
                 EditorUserBuildSettings.buildAppBundle = previousBuildAppBundle;
                 PlayerSettings.Android.useCustomKeystore = previousUseCustomKeystore;
                 PlayerSettings.Android.keystoreName = previousKeystoreName;

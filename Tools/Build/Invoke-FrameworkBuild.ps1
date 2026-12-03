@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet(
         'development-windows',
+        'development-windows-host',
         'release-windows',
         'development-android',
         'release-android',
@@ -28,6 +29,7 @@ param(
     [string]$PackageVersion = 'local-dev',
 
     [switch]$UsePreparedContent,
+    [switch]$ContentOnly,
 
     [ValidateRange(300, 14400)]
     [int]$TimeoutSeconds = 7200
@@ -103,8 +105,30 @@ if ($LASTEXITCODE -ne 0 -or $cliVersion -cnotin @('1.0.0-beta.6', '1.2.0')) {
     throw "要求 Unity CLI 1.0.0-beta.6 或 1.2.0，当前结果为：$cliVersion。"
 }
 
+if ($ContentOnly -and ($ProfileId -ne 'development-windows-host' -or $UsePreparedContent)) {
+    throw '-ContentOnly 仅用于重新生成 Windows 开发 Host 候选内容。'
+}
+if ($ProfileId -eq 'development-windows-host' -and !$UsePreparedContent) {
+    $endpoints = @(
+        @{ Value=$env:TGF_RESOURCE_PRIMARY_URL; Schemes=@('http','https') }
+        @{ Value=$env:TGF_SERVER_ENDPOINT; Schemes=@('ws','wss') }
+    )
+    if ($env:TGF_RESOURCE_FALLBACK_URL) {
+        $endpoints += @{ Value=$env:TGF_RESOURCE_FALLBACK_URL; Schemes=@('http','https') }
+    }
+    foreach ($entry in $endpoints) {
+        $uri = $null
+        if (![Uri]::TryCreate($entry.Value, [UriKind]::Absolute, [ref]$uri) -or
+            !$uri.IsLoopback -or $uri.Scheme -notin $entry.Schemes -or
+            $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+            throw 'Windows 开发 Host 必须配置回环 http/https 资源根与回环 ws/wss 服务端点。'
+        }
+    }
+}
+
 $defaultOutputs = @{
     'development-windows' = 'Builds\Development\Windows\TGFFramework.exe'
+    'development-windows-host' = 'Builds\Development\WindowsHost\TGFFramework.exe'
     'release-windows' = 'Builds\Release\Windows\TGFFramework.exe'
     'development-android' = 'Builds\Development\Android\TGFFramework.apk'
     'release-android' = 'Builds\Release\Android\TGFFramework.aab'
@@ -114,6 +138,7 @@ $defaultOutputs = @{
 
 $profileTargets = @{
     'development-windows' = 'Windows'
+    'development-windows-host' = 'Windows'
     'release-windows' = 'Windows'
     'development-android' = 'Android'
     'release-android' = 'Android'
@@ -196,9 +221,11 @@ $yooAssetLog = Join-Path $logDirectory "yooasset-$target.log"
 $compatibilityLog = Join-Path $logDirectory "compatibility-$ProfileId.log"
 $buildReportPath = Join-Path $resolvedProject "Artifacts\BuildReports\$ProfileId.json"
 
-foreach ($generatedEvidencePath in @($logPath, $buildReportPath)) {
-    if (Test-Path -LiteralPath $generatedEvidencePath -PathType Leaf) {
-        Remove-Item -LiteralPath $generatedEvidencePath -Force
+if (!$ContentOnly) {
+    foreach ($generatedEvidencePath in @($logPath, $buildReportPath)) {
+        if (Test-Path -LiteralPath $generatedEvidencePath -PathType Leaf) {
+            Remove-Item -LiteralPath $generatedEvidencePath -Force
+        }
     }
 }
 $buildStartedAtUtc = [DateTime]::UtcNow
@@ -249,7 +276,7 @@ try {
             '-LogPath',
             $yooAssetLog
         )
-        if ($ProfileId -in @('development-windows', 'development-android')) {
+        if ($ProfileId -in @('development-windows', 'development-windows-host', 'development-android')) {
             $yooAssetArguments += '-IncludeSymbols'
         }
         try {
@@ -269,6 +296,21 @@ try {
             '-stage3PackageVersion',
             $PackageVersion
         )
+
+    if ($ProfileId -eq 'development-windows-host') {
+        $hostRoot = Join-Path $resolvedProject "Artifacts/DevelopmentHost/$PackageVersion"
+        $hostReport = Join-Path $resolvedProject "Artifacts/BuildReports/$ProfileId/$PackageVersion.json"
+        if (!(Test-Path -LiteralPath $hostRoot -PathType Container) -or
+            !(Test-Path -LiteralPath $hostReport -PathType Leaf) -or
+            (Get-Item -LiteralPath $hostReport).LastWriteTimeUtc -lt $buildStartedAtUtc.AddSeconds(-2) -or
+            !(Select-String -LiteralPath $compatibilityLog -SimpleMatch '[FRAMEWORK_RELEASE_COMPATIBILITY_READY]' -Quiet)) {
+            throw '开发 Host 未生成本轮通过相容性校验的六包内容。'
+        }
+        if ($ContentOnly) {
+            Write-Output "[FRAMEWORK_HOST_CONTENT_READY] profile=$ProfileId version=$PackageVersion root=$hostRoot"
+            return
+        }
+    }
 
     if (Test-Path -LiteralPath $playerOutputRoot) {
         $verifiedOutputRoot = [System.IO.Path]::GetFullPath($playerOutputRoot)

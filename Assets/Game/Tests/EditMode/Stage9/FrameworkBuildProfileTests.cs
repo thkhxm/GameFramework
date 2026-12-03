@@ -19,21 +19,78 @@ using YooAsset;
 namespace TGF.Game.Tests.EditMode.Stage9
 {
     /// <summary>
-    /// 验证六个构建入口、默认关闭的 Entities 开关与版本清单摘要。
+    /// 验证七个构建入口、默认关闭的 Entities 开关与版本清单摘要。
     /// </summary>
     public sealed class FrameworkBuildProfileTests
     {
         [Test]
-        public void 构建目录应固定六个唯一且安全的输出入口()
+        public void 开发Host候选应按包名托管且同一版本不得替换已发布字节()
+        {
+            var fixture = CreateYooAssetPackageFixture("test-host-" + Guid.NewGuid().ToString("N"));
+            var snapshot = Path.GetFullPath(Path.Combine("Artifacts", "DevelopmentHost", fixture.Version));
+            try
+            {
+                var package = FrameworkReleaseCompatibilityValidator.ValidatePackageOutputAtPathForTesting(
+                    fixture.PackageName, fixture.Version, fixture.Root);
+                var sbpRoot = Path.Combine(fixture.Root, "SBP");
+                var source = Directory.CreateDirectory(Path.Combine(
+                    sbpRoot, "StandaloneWindows64", fixture.PackageName, fixture.Version));
+                foreach (var file in Directory.GetFiles(fixture.Root))
+                {
+                    File.Copy(file, Path.Combine(source.FullName, Path.GetFileName(file)));
+                }
+                var report = new FrameworkCompatibilityReport
+                {
+                    packageVersion = fixture.Version,
+                    packages = new[] { package },
+                };
+                DevelopmentHostContentSnapshot.Export(sbpRoot, report);
+                var served = Path.Combine(snapshot, fixture.PackageName, Path.GetFileName(fixture.BundlePath));
+                Assert.That(File.ReadAllBytes(served), Is.EqualTo(File.ReadAllBytes(fixture.BundlePath)));
+                Assert.DoesNotThrow(() => DevelopmentHostContentSnapshot.Export(sbpRoot, report));
+                File.AppendAllText(served, "差异");
+                Assert.Throws<IOException>(() => DevelopmentHostContentSnapshot.Export(sbpRoot, report));
+            }
+            finally
+            {
+                if (Directory.Exists(snapshot))
+                {
+                    Directory.Delete(snapshot, true);
+                }
+                Directory.Delete(fixture.Root, true);
+            }
+        }
+
+        [TestCase("http://127.0.0.1:8899/content", "ws://[::1]:8082/ws", true)]
+        [TestCase("https://localhost/content", "wss://127.0.0.1/ws", true)]
+        [TestCase("http://example.org/content", "ws://127.0.0.1/ws", false)]
+        [TestCase("http://127.0.0.1/content", "wss://example.org/ws", false)]
+        [TestCase("http://user@localhost/content", "ws://127.0.0.1/ws", false)]
+        public void 开发Host仅接受回环资源和服务端点(string resource, string server, bool accepted)
+        {
+            if (accepted)
+            {
+                Assert.DoesNotThrow(() => DevelopmentHostProfile.ValidateEndpoints(resource, "", server));
+            }
+            else
+            {
+                Assert.Throws<InvalidDataException>(() => DevelopmentHostProfile.ValidateEndpoints(resource, "", server));
+            }
+            Assert.Throws<InvalidDataException>(() => DevelopmentHostProfile.ValidateEndpoints(
+                "http://localhost/content", "http://example.org/backup", "ws://127.0.0.1/ws"));
+        }
+
+        [Test]
+        public void 构建目录应固定七个唯一且安全的输出入口()
         {
             var definitions = FrameworkBuildProfileCatalog.Definitions;
-            Assert.That(definitions.Count, Is.EqualTo(6));
+            Assert.That(definitions.Count, Is.EqualTo(7));
             Assert.That(
                 definitions.Select(definition => definition.ProfileId).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-                Is.EqualTo(6));
+                Is.EqualTo(7));
             Assert.That(
                 definitions.Select(definition => definition.AssetName).Distinct(StringComparer.Ordinal).Count(),
-                Is.EqualTo(6));
+                Is.EqualTo(7));
 
             foreach (var definition in definitions)
             {
@@ -797,10 +854,9 @@ namespace TGF.Game.Tests.EditMode.Stage9
             return descriptor;
         }
 
-        private static YooAssetPackageFixture CreateYooAssetPackageFixture()
+        private static YooAssetPackageFixture CreateYooAssetPackageFixture(string version = "test-version")
         {
             const string packageName = "TestPackage";
-            const string version = "test-version";
             var root = Path.Combine(
                 Path.GetTempPath(),
                 "TGF-YooAsset-Bundles-" + Guid.NewGuid().ToString("N"));

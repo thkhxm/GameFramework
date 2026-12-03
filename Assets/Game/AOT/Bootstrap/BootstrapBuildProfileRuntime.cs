@@ -17,6 +17,20 @@ namespace TGF.Game.Bootstrap
                 throw new ArgumentNullException(nameof(identity));
             }
 
+            if (identity.ProfileId == DevelopmentHostProfile.Id)
+            {
+                var arguments = Environment.GetCommandLineArgs();
+                for (var index = 0; index < arguments.Length; index++)
+                {
+                    if (string.Equals(arguments[index], "-stage3RemoteRoot", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(arguments[index], "-stage3FallbackRemoteRoot", StringComparison.OrdinalIgnoreCase))
+                    {
+                        DevelopmentHostProfile.RequireResourceUrl(
+                            index + 1 < arguments.Length ? arguments[index + 1] : string.Empty);
+                    }
+                }
+            }
+
             RequireKnownValue(
                 identity.ResourceMode,
                 "resourceMode",

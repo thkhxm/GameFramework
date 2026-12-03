@@ -117,7 +117,7 @@ namespace TGF.Game.Editor.FrameworkTools
                     definition.DevelopmentBuild
                     && (definition.Target == FrameworkBuildTarget.Windows64
                         || definition.Target == FrameworkBuildTarget.Android));
-                FrameworkReleaseCompatibilityValidator.ValidatePreparedContent(
+                FrameworkReleaseCompatibilityValidator.ValidateForDelivery(
                     definition,
                     packageVersion);
                 FrameworkBuildCommand.Build(

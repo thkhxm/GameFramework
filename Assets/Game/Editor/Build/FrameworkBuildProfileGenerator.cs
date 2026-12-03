@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TGF.Game.Editor.Build
 {
     /// <summary>
-    /// 使用 Unity 6000.5 的公开 BuildProfile API 生成六个固定构建入口。
+    /// 使用 Unity 6000.5 的公开 BuildProfile API 生成框架构建入口。
     /// </summary>
     public static class FrameworkBuildProfileGenerator
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TGF.Game.Contracts;
 
 namespace TGF.Game.Editor.Build
 {
@@ -102,6 +103,25 @@ namespace TGF.Game.Editor.Build
                 "sdk-none",
                 "TGF_BUILD_DEVELOPMENT",
                 "TGF_RESOURCE_OFFLINE",
+                "TGF_LOG_TRACE",
+                "TGF_SERVER_DEVELOPMENT"),
+            new FrameworkBuildDefinition(
+                DevelopmentHostProfile.Id,
+                "Development-Windows-Host",
+                "Development-Windows-Host",
+                FrameworkBuildTarget.Windows64,
+                FrameworkResourceMode.HostPlayMode,
+                FrameworkServerEnvironment.Development,
+                FrameworkBuildLogLevel.Trace,
+                FrameworkSigningMode.None,
+                "Builds/Development/WindowsHost/TGFFramework.exe",
+                "windows-il2cpp",
+                true,
+                false,
+                true,
+                "sdk-none",
+                "TGF_BUILD_DEVELOPMENT",
+                "TGF_RESOURCE_HOST",
                 "TGF_LOG_TRACE",
                 "TGF_SERVER_DEVELOPMENT"),
             new FrameworkBuildDefinition(
