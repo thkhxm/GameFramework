@@ -1,33 +1,37 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$ServerRoot,
+    [string]$GoOutputDirectory,
+    [string]$GoManifestOutput,
+    [switch]$CheckServerOutputs
 )
 
 $ErrorActionPreference = 'Stop'
 
-$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-$serverRoot = Join-Path $repositoryRoot 'Server\TGFReference'
-$protocolRoot = Join-Path $serverRoot 'protocol'
-$resolvedOutput = [System.IO.Path]::GetFullPath($OutputDirectory)
-
+$inputOptions = @{ ServerRoot=$ServerRoot; GoOutputDirectory=$GoOutputDirectory; GoManifestOutput=$GoManifestOutput }
+$layout = & "$PSScriptRoot/Get-TGFProtocolLayout.ps1" @inputOptions
+$resolvedOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 New-Item -ItemType Directory -Path $resolvedOutput -Force | Out-Null
-& (Join-Path $PSScriptRoot 'Generate-TGFProtocol.ps1') -CSharpOutputDirectory $resolvedOutput | Out-Host
+& "$PSScriptRoot/Generate-TGFProtocol.ps1" @inputOptions -Check:$CheckServerOutputs -CSharpOutputDirectory $resolvedOutput | Out-Host
 
-$artifacts = [ordered]@{
-    'FrameworkProtocol.cs'       = Join-Path $resolvedOutput 'FrameworkProtocol.cs'
-    'ProtocolManifest.json'      = Join-Path $resolvedOutput 'ProtocolManifest.json'
-    'ProtocolManifest.sha256'    = Join-Path $resolvedOutput 'ProtocolManifest.sha256'
-    'framework_protocol.proto'   = Join-Path $resolvedOutput 'framework_protocol.proto'
-    'framework_protocol.pb'      = Join-Path $resolvedOutput 'framework_protocol.pb'
-    'unity.dependencies.json'    = Join-Path $resolvedOutput 'unity.dependencies.json'
+$artifacts = [ordered]@{}
+foreach ($file in $layout.Files) {
+    if (!$file.Shared) { $artifacts[$file.CSharp] = Join-Path $resolvedOutput $file.CSharp }
 }
-
-Copy-Item -LiteralPath (Join-Path $protocolRoot 'ProtocolManifest.json') -Destination $artifacts['ProtocolManifest.json'] -Force
-Copy-Item -LiteralPath (Join-Path $protocolRoot 'ProtocolManifest.sha256') -Destination $artifacts['ProtocolManifest.sha256'] -Force
-Copy-Item -LiteralPath (Join-Path $protocolRoot 'schema\framework_protocol.proto') -Destination $artifacts['framework_protocol.proto'] -Force
-Copy-Item -LiteralPath (Join-Path $protocolRoot 'generated\framework_protocol.pb') -Destination $artifacts['framework_protocol.pb'] -Force
-Copy-Item -LiteralPath (Join-Path $protocolRoot 'unity.dependencies.json') -Destination $artifacts['unity.dependencies.json'] -Force
+$exportSources = [ordered]@{
+    'ProtocolManifest.json' = Join-Path $layout.Protocol 'ProtocolManifest.json'
+    'ProtocolManifest.sha256' = Join-Path $layout.Protocol 'ProtocolManifest.sha256'
+}
+foreach ($file in $layout.Files) { $exportSources[$file.Name] = $file.Path }
+$exportSources[$layout.Descriptor] = Join-Path (Join-Path $layout.Protocol 'generated') $layout.Descriptor
+$exportSources['unity.dependencies.json'] = $layout.Dependencies
+foreach ($entry in $exportSources.GetEnumerator()) {
+    $destination = Join-Path $resolvedOutput $entry.Key
+    Copy-Item -LiteralPath $entry.Value -Destination $destination -Force
+    $artifacts[$entry.Key] = $destination
+}
 
 $digestLines = foreach ($entry in $artifacts.GetEnumerator()) {
     if (-not (Test-Path -LiteralPath $entry.Value -PathType Leaf)) {

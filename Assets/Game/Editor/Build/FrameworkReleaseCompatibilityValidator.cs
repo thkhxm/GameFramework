@@ -177,12 +177,12 @@ namespace TGF.Game.Editor.Build
             AddMismatch(
                 mismatches,
                 "protocolVersion",
-                TgfProtocolFacts.ProtocolVersion.ToString(),
+                TgfCompiledProtocol.Current.ProtocolVersion.ToString(),
                 manifest.protocolVersion.ToString());
             AddMismatch(
                 mismatches,
                 "protocolManifestSha256",
-                TgfProtocolFacts.ManifestSha256,
+                TgfCompiledProtocol.Current.ManifestSha256,
                 manifest.protocolManifestSha256);
 
             if (manifest.protocolVersion <= 0)

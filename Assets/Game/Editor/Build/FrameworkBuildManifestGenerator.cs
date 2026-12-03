@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using TGF.Game.Contracts;
+using TGF.Game.Network.Contracts;
 using TGF.Game.Editor.ThirdPartySdk;
 using UnityEditor;
 using UnityEngine;
@@ -24,8 +25,6 @@ namespace TGF.Game.Editor.Build
 
         private const string ConfigManifestPath =
             "Assets/Game/Content/ConfigPackage/ConfigPackageManifest.json";
-        private const string ProtocolManifestPath =
-            "Server/TGFReference/protocol/ProtocolManifest.json";
 
         public static BuildManifestDocument Generate(FrameworkBuildDefinition definition)
         {
@@ -37,7 +36,14 @@ namespace TGF.Game.Editor.Build
             var sdkWorkspace = SdkBuildIntegration.ValidateBeforeBuild(
                 FrameworkBuildStaticValidator.GetBuildTarget(definition.Target));
             var config = ReadJson<ConfigManifestProbe>(ConfigManifestPath);
-            var protocol = ReadJson<ProtocolManifestProbe>(ProtocolManifestPath);
+            var expectedProtocol = TgfCompiledProtocol.Current;
+            var protocol = ReadJson<ProtocolManifestProbe>(expectedProtocol.ManifestPath);
+            var protocolDigest = ComputeFileSha256(expectedProtocol.ManifestPath);
+            if (protocol.protocolVersion != expectedProtocol.ProtocolVersion ||
+                !string.Equals(protocolDigest, expectedProtocol.ManifestSha256, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("协议清单与编译进 Player 的协议版本或摘要不一致，请重新同步协议。");
+            }
             var primaryResourceUrl = ReadOptionalEnvironment("TGF_RESOURCE_PRIMARY_URL");
             var fallbackResourceUrl = ReadOptionalEnvironment("TGF_RESOURCE_FALLBACK_URL");
             var serverEndpoint = ReadOptionalEnvironment("TGF_SERVER_ENDPOINT");
@@ -91,7 +97,7 @@ namespace TGF.Game.Editor.Build
                 configVersion = RequireSafeVersion(config.dataVersion, "configVersion"),
                 configContentSha256 = RequireSha256(config.contentHash, "configContentSha256"),
                 protocolVersion = protocol.protocolVersion,
-                protocolManifestSha256 = ComputeFileSha256(ProtocolManifestPath),
+                protocolManifestSha256 = protocolDigest,
                 sourceRevision = RequireSafeVersion(
                     ReadEnvironment("TGF_SOURCE_REVISION", "workspace"),
                     "sourceRevision"),

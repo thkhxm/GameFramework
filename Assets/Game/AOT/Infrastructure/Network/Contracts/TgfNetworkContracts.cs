@@ -107,15 +107,18 @@ namespace TGF.Game.Network.Contracts
 
     public sealed class TgfCallResult<T>
     {
-        private TgfCallResult(T value, TgfNetworkFailure failure)
+        private TgfCallResult(T value, TgfNetworkFailure failure, T errorResponse = default)
         {
             Value = value;
             Failure = failure;
+            ErrorResponse = errorResponse;
         }
 
         public bool IsSuccess => Failure == null;
 
         public T Value { get; }
+
+        public T ErrorResponse { get; }
 
         public TgfNetworkFailure Failure { get; }
 
@@ -131,7 +134,12 @@ namespace TGF.Game.Network.Contracts
 
         public static TgfCallResult<T> Failed(TgfNetworkFailure failure)
         {
-            return new TgfCallResult<T>(default(T), failure ?? throw new ArgumentNullException(nameof(failure)));
+            return Failed(failure, default);
+        }
+
+        public static TgfCallResult<T> Failed(TgfNetworkFailure failure, T errorResponse)
+        {
+            return new TgfCallResult<T>(default, failure ?? throw new ArgumentNullException(nameof(failure)), errorResponse);
         }
     }
 
@@ -293,10 +301,10 @@ namespace TGF.Game.Network.Contracts
             MaximumReconnectAttempts = maximumReconnectAttempts;
             MaximumFrameBytes = maximumFrameBytes;
             HeartbeatInterval = ValidatePositiveDuration(
-                heartbeatProbeInterval ?? TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatIntervalMilliseconds),
+                heartbeatProbeInterval ?? TimeSpan.FromMilliseconds(TgfCompiledProtocol.Current.HeartbeatIntervalMilliseconds),
                 nameof(heartbeatProbeInterval));
             HeartbeatTimeout = ValidatePositiveDuration(
-                heartbeatResponseTimeout ?? TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatTimeoutMilliseconds),
+                heartbeatResponseTimeout ?? TimeSpan.FromMilliseconds(TgfCompiledProtocol.Current.HeartbeatTimeoutMilliseconds),
                 nameof(heartbeatResponseTimeout));
         }
 

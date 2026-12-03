@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TGF.Game.Network.Transport
 {
     /// <summary>
-    /// 平台登录层在 Bootstrap 场景加载前注册正式凭据提供器；注册表不保存具体令牌。
+    /// 平台登录层注册正式凭据提供器。产品协议在实际认证时读取当前注册值。
     /// </summary>
     public static class TgfRuntimeCredentialProviderRegistry
     {

@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using TGF.Game.Contracts;
 using TGF.Game.Foundation;
 using TGF.Game.Network.Contracts;
@@ -335,6 +337,16 @@ namespace TGF.Game.Network.Transport
 
         private static ITgfCredentialProvider ResolveRuntimeCredentialProvider()
         {
+            if (TgfCompiledProtocol.Current.IsProduct)
+            {
+                return new DeferredCredentialProvider();
+            }
+
+            return ResolveAvailableCredentialProvider();
+        }
+
+        private static ITgfCredentialProvider ResolveAvailableCredentialProvider()
+        {
             if (TgfRuntimeCredentialProviderRegistry.TryResolve(out var registered))
             {
                 return registered;
@@ -343,6 +355,26 @@ namespace TGF.Game.Network.Transport
             return EnvironmentTgfCredentialProvider.HasCompleteProcessConfiguration()
                 ? new EnvironmentTgfCredentialProvider()
                 : null;
+        }
+
+        // 产品登录可能晚于 Bootstrap。每次认证重新解析，重连时也遵循当前注册租约。
+        private sealed class DeferredCredentialProvider : ITgfCredentialProvider
+        {
+            public Task<TgfCredential> AcquireAsync(CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var provider = ResolveAvailableCredentialProvider();
+                if (provider == null)
+                {
+                    throw new TgfNetworkException(new TgfNetworkFailure(
+                        TgfProtocolErrorCodes.Unauthenticated,
+                        TgfFailureCategory.Authentication,
+                        "认证时缺少 TGF 凭据提供器。",
+                        false));
+                }
+
+                return provider.AcquireAsync(cancellationToken);
+            }
         }
 
         private sealed class EndpointResolution

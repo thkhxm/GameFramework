@@ -170,10 +170,10 @@ namespace TGF.Game.Bootstrap
             {
                 throw new InvalidDataException("BuildManifest protocolVersion 必须大于零。");
             }
-            if (manifest.protocolVersion != TgfProtocolFacts.ProtocolVersion
+            if (manifest.protocolVersion != TgfCompiledProtocol.Current.ProtocolVersion
                 || !string.Equals(
                     manifest.protocolManifestSha256,
-                    TgfProtocolFacts.ManifestSha256,
+                    TgfCompiledProtocol.Current.ManifestSha256,
                     StringComparison.Ordinal))
             {
                 throw new InvalidDataException(

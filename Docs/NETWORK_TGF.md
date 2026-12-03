@@ -33,6 +33,34 @@ pwsh -NoProfile -File Tools/TGF/Sync-TGFUnityProtocol.ps1 -Check
 
 `TgfProtocolFacts.ProtocolBundleIndexSha256` 还绑定 `ProtocolBundle.sha256` 索引自身。稳定数字消息号只用于跨端目录与审计；TGF WebSocket 在线调用仍使用 `module.Method` 路由，不把数字号伪装成框架 wire 字段。
 
+### 产品协议
+
+产品 Go 模块在 `protocol/manifest.source.json` 的 `schema.files` 中依次列出会话与业务协议，沿用公共的三条会话路由。将框架 `framework_protocol.proto` 原样放入产品 `protocol/schema`，通过 `schema.goPackageMappings` 将它映射到产品模块内的 Go 包。例如：
+
+```json
+"goPackageMappings": {
+  "framework_protocol.proto": "example.com/game/server/protocol/sessionpb;sessionpb"
+}
+```
+
+`Generate-TGFProtocol.ps1`、`Export-TGFUnityProtocol.ps1`、`Sync-TGFUnityProtocol.ps1` 都支持 `-ServerRoot`、`-GoOutputDirectory` 和 `-GoManifestOutput`。Go 消息默认按模块内的导入路径落盘，`-GoOutputDirectory` 可指定主业务包的位置。清单常量文件使用 Go 包名 `api`。生成器复用框架的 `cmd/protocolgen` 与 protobuf 依赖锁。
+
+```powershell
+$options = @{
+    ServerRoot = 'Server/Product'
+    GoManifestOutput = 'Server/Product/protocol/api/protocol_manifest_gen.go'
+    GeneratedRoot = 'Assets/Game/Generated/ProductNetwork'
+    ContractsNamespace = 'Product.Network.Contracts'
+}
+./Tools/TGF/Sync-TGFUnityProtocol.ps1 @options
+# Unity 首次导入生成目录后验证所有元数据与跨端产物。
+./Tools/TGF/Sync-TGFUnityProtocol.ps1 @options -Check
+```
+
+独立的 Unity 生成目录包含产品 protobuf 类型、强类型路由、错误码、协议事实与 AOT 程序集引用。框架会话 DTO 复用原有 AOT 类型。一个 Player 选择一份产品协议，构建、发布校验、启动与握手均使用 `TgfCompiledProtocol.Current` 对应的清单版本和摘要。产品登录可在 Bootstrap 之后注册 `ITgfCredentialProvider`；实际认证和重连时依次检查当前注册租约和完整进程凭据，两者都缺失则认证失败。
+
+业务拒绝响应使用正数信封错误码。响应消息若声明独立的 `int32` 或枚举 `code`，且值与信封一致，调用方可从 `TgfCallResult<T>.ErrorResponse` 取得完整错误参数，仍由 `Failure` 表示请求失败。
+
 ## 2. 程序集边界
 
 | 程序集 | 职责 | 允许依赖 |

@@ -110,6 +110,29 @@ namespace TGF.Game.Tests.EditMode.Stage6
             }
         }
 
+        [TestCase(2210, 2210, true)]
+        [TestCase(2210, 2211, false)]
+        [TestCase(-777, -777, false)]
+        public async Task 仅透传与信封一致的业务失败载荷(int envelopeCode, int messageCode, bool includePayload)
+        {
+            var fixture = CreateConnectedFixture(bufferEcho: true);
+            using (fixture.Client)
+            {
+                await fixture.Client.ConnectAsync(CancellationToken.None);
+                var call = fixture.Client.CallAsync(TgfProtocolCatalog.GameEcho, new EchoRequest(),
+                    Result.Parser, TimeSpan.FromSeconds(1), CancellationToken.None);
+                await WaitUntilAsync(() => fixture.Server.BufferedEchoRequests.Count == 1, TimeSpan.FromSeconds(1));
+                var request = fixture.Server.BufferedEchoRequests[0];
+                var payload = new Result { Code = (ErrorCode)messageCode, Message = "参数" };
+                fixture.Transport.EmitResponse(request.Route, payload.ToByteArray(), request.RequestId, envelopeCode, false);
+                var result = await call;
+                Assert.That(result.IsSuccess, Is.False);
+                Assert.That(result.Value, Is.Null);
+                Assert.That(result.Failure.Code, Is.EqualTo(envelopeCode));
+                Assert.That(result.ErrorResponse?.Message, Is.EqualTo(includePayload ? "参数" : null));
+            }
+        }
+
         [Test]
         public async Task 重复响应只能完成一次原请求且不得破坏会话()
         {
@@ -296,7 +319,7 @@ namespace TGF.Game.Tests.EditMode.Stage6
             var transport = new FakeTgfWebSocketTransport();
             var server = new ScriptedTgfServer(transport)
             {
-                NegotiatedProtocolVersion = TgfProtocolFacts.ProtocolVersion + 1,
+                NegotiatedProtocolVersion = (uint)TgfCompiledProtocol.Current.ProtocolVersion + 1,
             };
             using (var client = CreateClient(transport))
             {
@@ -408,9 +431,9 @@ namespace TGF.Game.Tests.EditMode.Stage6
                     Is.EqualTo(TgfRuntimeNetworkFactory.MaximumReconnectAttempts));
                 Assert.That(result.Options.MaximumFrameBytes, Is.EqualTo(TgfRuntimeNetworkFactory.MaximumFrameBytes));
                 Assert.That(result.Options.HeartbeatInterval, Is.EqualTo(
-                    TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatIntervalMilliseconds)));
+                    TimeSpan.FromMilliseconds(TgfCompiledProtocol.Current.HeartbeatIntervalMilliseconds)));
                 Assert.That(result.Options.HeartbeatTimeout, Is.EqualTo(
-                    TimeSpan.FromMilliseconds(TgfProtocolFacts.HeartbeatTimeoutMilliseconds)));
+                    TimeSpan.FromMilliseconds(TgfCompiledProtocol.Current.HeartbeatTimeoutMilliseconds)));
                 Assert.That(result.Service, Is.InstanceOf<ITgfHttpClient>());
             }
 
@@ -694,8 +717,8 @@ namespace TGF.Game.Tests.EditMode.Stage6
             public ScriptedTgfServer(FakeTgfWebSocketTransport transport)
             {
                 this.transport = transport;
-                ManifestSha256 = TgfProtocolFacts.ManifestSha256;
-                NegotiatedProtocolVersion = TgfProtocolFacts.ProtocolVersion;
+                ManifestSha256 = TgfCompiledProtocol.Current.ManifestSha256;
+                NegotiatedProtocolVersion = (uint)TgfCompiledProtocol.Current.ProtocolVersion;
                 RespondToHeartbeat = true;
                 transport.RequestReceived = HandleRequestAsync;
             }
@@ -764,12 +787,12 @@ namespace TGF.Game.Tests.EditMode.Stage6
                         {
                             Result = Ok(),
                             NegotiatedProtocolVersion = this.NegotiatedProtocolVersion,
-                            MinimumCompatibleProtocolVersion = TgfProtocolFacts.MinimumCompatibleProtocolVersion,
+                            MinimumCompatibleProtocolVersion = (uint)TgfCompiledProtocol.Current.MinimumCompatibleProtocolVersion,
                             ManifestSha256 = ManifestSha256,
-                            TgfVersion = TgfProtocolFacts.TgfVersion,
+                            TgfVersion = TgfCompiledProtocol.Current.TgfVersion,
                             ServerUnixMs = 123456789L,
-                            HeartbeatIntervalMs = TgfProtocolFacts.HeartbeatIntervalMilliseconds,
-                            HeartbeatTimeoutMs = TgfProtocolFacts.HeartbeatTimeoutMilliseconds,
+                            HeartbeatIntervalMs = (uint)TgfCompiledProtocol.Current.HeartbeatIntervalMilliseconds,
+                            HeartbeatTimeoutMs = (uint)TgfCompiledProtocol.Current.HeartbeatTimeoutMilliseconds,
                             ClientNonce = handshakeRequest.ClientNonce,
                         });
                         break;

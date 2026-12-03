@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Framework.Network.Protocol.Generated;
 using Google.Protobuf;
+using Google.Protobuf.Reflection;
 using TGF.Game.Network.Contracts;
 
 namespace TGF.Game.Network.Transport
@@ -239,10 +240,10 @@ namespace TGF.Game.Network.Transport
             }
             var handshakeRequest = new HandshakeRequest
             {
-                ProtocolVersion = TgfProtocolFacts.ProtocolVersion,
+                ProtocolVersion = checked((uint)TgfCompiledProtocol.Current.ProtocolVersion),
                 ClientBuild = options.ClientBuild,
                 Platform = options.Platform,
-                ManifestSha256 = TgfProtocolFacts.ManifestSha256,
+                ManifestSha256 = TgfCompiledProtocol.Current.ManifestSha256,
                 ClientNonce = ByteString.CopyFrom(nonce),
             };
             var handshake = await CallCoreAsync(
@@ -424,8 +425,19 @@ namespace TGF.Game.Network.Transport
             }
             if (frame.Code != 0)
             {
-                return TgfCallResult<TResponse>.Failed(
-                    TgfNetworkFailure.FromProtocolCode(frame.Code, string.IsNullOrEmpty(payloadMessage) ? "TGF 请求被服务器拒绝。" : payloadMessage));
+                var failure = TgfNetworkFailure.FromProtocolCode(
+                    frame.Code, string.IsNullOrEmpty(payloadMessage) ? "TGF 请求被服务器拒绝。" : payloadMessage);
+                if (!knownResult && frame.Code > 0)
+                {
+                    var code = response.Descriptor.FindFieldByName("code");
+                    if (code != null && !code.IsRepeated &&
+                        (code.FieldType == FieldType.Int32 || code.FieldType == FieldType.Enum) &&
+                        Convert.ToInt32(code.Accessor.GetValue(response)) == frame.Code)
+                    {
+                        return TgfCallResult<TResponse>.Failed(failure, response);
+                    }
+                }
+                return TgfCallResult<TResponse>.Failed(failure);
             }
 
             return TgfCallResult<TResponse>.Succeeded(response);
@@ -693,13 +705,13 @@ namespace TGF.Game.Network.Transport
 
         private void ValidateHandshake(HandshakeResponse response, byte[] nonce)
         {
-            if (response.NegotiatedProtocolVersion != TgfProtocolFacts.ProtocolVersion ||
-                response.MinimumCompatibleProtocolVersion > TgfProtocolFacts.ProtocolVersion ||
-                !string.Equals(response.ManifestSha256, TgfProtocolFacts.ManifestSha256, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(response.TgfVersion, TgfProtocolFacts.TgfVersion, StringComparison.Ordinal) ||
+            if (response.NegotiatedProtocolVersion != TgfCompiledProtocol.Current.ProtocolVersion ||
+                response.MinimumCompatibleProtocolVersion > TgfCompiledProtocol.Current.ProtocolVersion ||
+                !string.Equals(response.ManifestSha256, TgfCompiledProtocol.Current.ManifestSha256, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(response.TgfVersion, TgfCompiledProtocol.Current.TgfVersion, StringComparison.Ordinal) ||
                 !response.ClientNonce.Equals(ByteString.CopyFrom(nonce)) ||
-                response.HeartbeatIntervalMs != TgfProtocolFacts.HeartbeatIntervalMilliseconds ||
-                response.HeartbeatTimeoutMs != TgfProtocolFacts.HeartbeatTimeoutMilliseconds)
+                response.HeartbeatIntervalMs != TgfCompiledProtocol.Current.HeartbeatIntervalMilliseconds ||
+                response.HeartbeatTimeoutMs != TgfCompiledProtocol.Current.HeartbeatTimeoutMilliseconds)
             {
                 throw new TgfNetworkException(new TgfNetworkFailure(
                     TgfProtocolErrorCodes.ManifestMismatch,

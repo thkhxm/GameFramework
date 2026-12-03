@@ -747,8 +747,8 @@ namespace TGF.Game.Tests.EditMode.Stage9
                 codeVersion = version,
                 configVersion = "config-1",
                 configContentSha256 = new string('a', 64),
-                protocolVersion = TgfProtocolFacts.ProtocolVersion,
-                protocolManifestSha256 = TgfProtocolFacts.ManifestSha256,
+                protocolVersion = TgfCompiledProtocol.Current.ProtocolVersion,
+                protocolManifestSha256 = TgfCompiledProtocol.Current.ManifestSha256,
                 sourceRevision = string.IsNullOrWhiteSpace(
                     Environment.GetEnvironmentVariable("TGF_SOURCE_REVISION"))
                     ? "test-revision"
