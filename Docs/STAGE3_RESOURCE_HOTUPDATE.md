@@ -90,7 +90,7 @@ Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 
 
 ## 清单更新、稳定指针与回滚
 
-每包版本账本保存 `currentVersion` 和 `previousStableVersion`，采用临时文件写入后原子替换。加载时要求 schema 正确、恰好包含六个唯一包名，并对当前与上一版本执行统一安全契约；缺包、重复包或不安全版本均 fail closed。初次初始化会把真实内置清单登记为稳定基线。
+每包版本账本保存 `currentVersion` 和 `previousStableVersion`，采用临时文件写入后原子替换。加载时要求 schema 正确、恰好包含六个唯一包名，并对当前与上一版本执行统一安全契约；缺包、重复包或不安全版本均 fail closed。Host/Web 挂载内置清单时保留原账本。新增的 previousGroupVersion 字段记录上一次变更前六个包各自的活动版本。
 
 六包远端启动流程为：
 
@@ -98,13 +98,14 @@ Player 使用 `-stage3RemoteRoot <url>` 进入 Host 模式；WebGL 默认使用 
 请求每包最新版本
   → 逐包激活目标 Manifest
   → YooAsset 下载器校验文件
+  → 校验活动 CodePackage 的 Player 兼容性及文件摘要
   → 全部成功后一次提交六包稳定指针
   → 任一失败按逆序恢复每包运行中真实基线
 ```
 
-取消同样恢复已切换清单。单包显式版本下载只有在下载与校验成功后才提交稳定指针。启动远端失败时依次尝试当前稳定版本、上一稳定版本；代码描述、应用版本、CodePackage 清单版本、长度或 SHA-256 不一致时，在执行热更新代码前拒绝并回滚 CodePackage。
+取消同样恢复已切换清单。单包显式版本下载只有在下载与校验成功后才提交稳定指针。远端候选的代码描述、应用版本、活动清单版本、文件长度或 SHA-256 校验失败时，在装载任何 AOT 元数据和 DLL 前拒绝整组六包，再验证可用的缓存组合。
 
-Offline 与 Host/Web 的账本语义不同。Offline 文件系统只有本 Player 的内置内容：初始化先请求六包内置版本并要求它们与 BuildManifest 的 `resourceVersion` 精确相同，再激活该版本，最后通过 `ReplaceAuthoritative` 把六个 `currentVersion` 全部替换为内置版本并清空六个 `previousStableVersion`。写盘成功后才切换内存记录；写盘失败不会留下半更新内存。Offline 同时通过公开能力门禁拒绝下载、远端更新、回滚与历史 Manifest 激活，因而旧安装遗留账本不能把新 Player 引回旧内容。Host/Web 仍使用普通原子提交并保留上一稳定组合供回退。
+Offline 与 Host/Web 的账本语义不同。Offline 文件系统只有本 Player 的内置内容：初始化先请求六包内置版本并要求它们与 BuildManifest 的 `resourceVersion` 精确相同，再激活该版本，最后通过 `ReplaceAuthoritative` 把六个 `currentVersion` 全部替换为内置版本并清空六个 `previousStableVersion`。写盘成功后才切换内存记录；写盘失败不会留下半更新内存。Offline 同时通过公开能力门禁拒绝下载、远端更新、回滚与历史 Manifest 激活，因而旧安装遗留账本不能把新 Player 引回旧内容。Host/Web 在代码校验完成后提交，以账本中的当前完整组合、上一次完整快照和内置六包为启动回退候选。
 
 `PackageCacheRetentionPolicy` 是框架唯一允许的版本目录清理入口，当前与上一稳定版本永远不进入可删除集合。框架不调用会绕开保护的 YooAsset 全局缓存清理 API。
 

@@ -197,7 +197,9 @@ playerBuildCount=1
 
 ## 7. 运行时版本与回滚
 
-每包账本保存当前和上一稳定版本。六个远端 Manifest、所需文件下载与 YooAsset 校验全部成功后才整体提交；失败或取消会按逆序恢复切换前的真实活动 Manifest。
+Host/Web 启动挂载内置六包时保留磁盘账本。六个远端 Manifest、所需文件下载、YooAsset 校验与 CodePackage 兼容性及内容校验全部成功后，才一次提交整组六包。配置初始化读取所选组合，HybridCLR 随后装载同次校验所得的字节。取消会补偿已切换的 Manifest 并终止本次启动。
+
+远端不可达、下载中断或候选校验失败时，首先重新激活和校验账本中的当前完整组合，再尝试最近一次变更前保存的整组快照，最后尝试 Player 内置六包。旧版 schema 1 账本可直接以其当前六包恢复。若旧账本六个上一版本都指向同一发布，也可尝试该发布。首次变更时补记整组快照。逐包历史继续供显式回滚使用。Offline 仍以 Player 内置六包覆盖历史账本。
 
 ConfigPackage 与 ContentPackage 的远端业务更新还有额外门禁：
 
@@ -210,14 +212,14 @@ ConfigPackage 与 ContentPackage 的远端业务更新还有额外门禁：
 CodePackage 额外校验：
 
 - `descriptor.appVersion == Application.version`；
-- `descriptor.codeVersion == CodePackage 当前稳定清单版本`；
+- `descriptor.codeVersion == CodePackage 当前活动清单版本`；
 - 固定程序集、入口类型和依赖拓扑一致；
 - DLL、PDB、AOT Metadata 的类型、长度与 SHA-256 一致；
 - 依赖只指向本代码包，无重复、无缺失、无循环。
 - 不包含 DOTween、DemiLib、`UniTask.DOTween`、`TGF.Game.Presentation.AOT` 或
   `Assembly-CSharp-firstpass` 本机 AOT 元数据。
 
-任何一项失败都不会执行 Entry。存在上一稳定 CodePackage 时会激活、下载、验证并交换稳定指针；不存在可回滚版本时启动明确失败，坏包不会被标记为稳定。
+任何一项失败都会拒绝候选代码。Host/Web 在 AOT 元数据和 DLL 装载前完成整组回退，全部候选都失败时终止启动。
 
 回滚单位是 Player + 六包 + BuildManifest + config/protocol 组合，不允许只替换一个版本后绕过 `FrameworkReleaseCompatibilityValidator`。
 

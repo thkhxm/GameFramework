@@ -47,6 +47,8 @@ namespace TGF.Game.Resource
         public string packageName = string.Empty;
         public string currentVersion = string.Empty;
         public string previousStableVersion = string.Empty;
+        // 同一次版本切换前的六包快照。旧账本缺少此字段。
+        public string previousGroupVersion = string.Empty;
 
         public PackageVersionRecord Clone()
         {
@@ -55,6 +57,7 @@ namespace TGF.Game.Resource
                 packageName = packageName,
                 currentVersion = currentVersion,
                 previousStableVersion = previousStableVersion,
+                previousGroupVersion = previousGroupVersion,
             };
         }
     }
@@ -146,6 +149,7 @@ namespace TGF.Game.Resource
             lock (gate)
             {
                 var nextRecords = CloneRecordsUnsafe(records);
+                var changed = false;
                 foreach (var pair in versions)
                 {
                     ValidateVersion(pair.Value);
@@ -155,10 +159,17 @@ namespace TGF.Game.Resource
                         continue;
                     }
 
+                    changed = true;
                     record.previousStableVersion = record.currentVersion;
                     record.currentVersion = pair.Value;
                 }
 
+                if (!changed)
+                {
+                    return;
+                }
+
+                RememberPreviousGroup(nextRecords);
                 SaveToDisk(nextRecords);
                 records = nextRecords;
             }
@@ -185,6 +196,7 @@ namespace TGF.Game.Resource
                     var record = nextRecords[pair.Key];
                     record.currentVersion = pair.Value;
                     record.previousStableVersion = string.Empty;
+                    record.previousGroupVersion = string.Empty;
                 }
 
                 SaveToDisk(nextRecords);
@@ -218,6 +230,7 @@ namespace TGF.Game.Resource
                     throw new InvalidOperationException($"资源包 {record.packageName} 没有可回滚版本。");
                 }
 
+                RememberPreviousGroup(nextRecords);
                 var failedVersion = record.currentVersion;
                 record.currentVersion = record.previousStableVersion;
                 record.previousStableVersion = failedVersion;
@@ -237,7 +250,8 @@ namespace TGF.Game.Resource
             {
                 var record = records[id];
                 return string.Equals(record.currentVersion, version, StringComparison.Ordinal)
-                    || string.Equals(record.previousStableVersion, version, StringComparison.Ordinal);
+                    || string.Equals(record.previousStableVersion, version, StringComparison.Ordinal)
+                    || string.Equals(record.previousGroupVersion, version, StringComparison.Ordinal);
             }
         }
 
@@ -304,6 +318,14 @@ namespace TGF.Game.Resource
             }
         }
 
+        private void RememberPreviousGroup(Dictionary<ResourcePackageId, PackageVersionRecord> nextRecords)
+        {
+            foreach (var pair in records)
+            {
+                nextRecords[pair.Key].previousGroupVersion = pair.Value.currentVersion;
+            }
+        }
+
         private static void ValidateVersion(string version)
         {
             ResourcePackageVersionContract.RequireSafe(version, nameof(version));
@@ -345,6 +367,9 @@ namespace TGF.Game.Resource
                         previousStableVersion = ResourcePackageVersionContract.NormalizeOptional(
                             source.previousStableVersion,
                             nameof(source.previousStableVersion)),
+                        previousGroupVersion = ResourcePackageVersionContract.NormalizeOptional(
+                            source.previousGroupVersion,
+                            nameof(source.previousGroupVersion)),
                     };
                 }
             }

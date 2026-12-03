@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -19,6 +20,13 @@ namespace TGF.Game.Resource
         IResourceService,
         IConfigPackageActivationVerifier
     {
+        private enum AssetLoadScope
+        {
+            Public,
+            ConfigContentTransaction,
+            Startup,
+        }
+
         private readonly Dictionary<ResourcePackageId, ResourcePackage> packages =
             new Dictionary<ResourcePackageId, ResourcePackage>();
         private readonly Dictionary<ResourcePackageId, string> activePackageVersions =
@@ -40,6 +48,7 @@ namespace TGF.Game.Resource
         private readonly ConfigContentTransactionReentrancyGuard
             configContentTransactionReentrancyGuard =
                 new ConfigContentTransactionReentrancyGuard();
+        private VerifiedCodePackage startupCodePackage;
         private bool ownsYooAssets;
         private bool isShuttingDown;
         private bool isFaulted;
@@ -126,18 +135,18 @@ namespace TGF.Game.Resource
                     if (settings.Mode == ResourceRuntimeMode.EditorSimulate)
                     {
                         await ActivateEditorPackagesAsync(token);
+                        UpdateIdentityFromLedgerIfComplete();
                     }
                     else if (settings.Mode == ResourceRuntimeMode.Offline)
                     {
                         await ActivateOfflinePackagesAsync(token);
+                        UpdateIdentityFromLedgerIfComplete();
                     }
                     else
                     {
                         await ActivateBuiltInBaselineAsync(token);
                         await UpdateRemotePackagesWithFallbackAsync(token);
                     }
-
-                    UpdateIdentityFromLedgerIfComplete();
 
                     IsInitialized = true;
                     log.Information(
@@ -178,32 +187,37 @@ namespace TGF.Game.Resource
                     exception);
             }
 
-            return await LoadAssetCoreAsync<T>(id, location, token, false);
+            return await LoadAssetCoreAsync<T>(id, location, token, AssetLoadScope.Public);
         }
 
         private async UniTask<AssetLease<T>> LoadAssetCoreAsync<T>(
             AssetId id,
             ResourceLocation location,
             CancellationToken token,
-            bool packageMutationGateAlreadyHeld)
+            AssetLoadScope scope)
             where T : UnityEngine.Object
         {
             token.ThrowIfCancellationRequested();
             AssetHandle handle;
-            if (!packageMutationGateAlreadyHeld)
+            if (scope == AssetLoadScope.Public)
             {
                 await packageMutationGate.WaitAsync(token);
             }
 
             try
             {
-                EnsureInitialized("Resource.LoadAsset");
+                // 启动校验在生命周期门禁内读取，其余入口保留运行态和关闭检查。
+                if (scope != AssetLoadScope.Startup)
+                {
+                    EnsureInitialized("Resource.LoadAsset");
+                }
+
                 handle = packages[location.PackageId].LoadAssetAsync<T>(location.Address);
                 pendingHandleLoadCount++;
             }
             finally
             {
-                if (!packageMutationGateAlreadyHeld)
+                if (scope == AssetLoadScope.Public)
                 {
                     packageMutationGate.Release();
                 }
@@ -687,7 +701,7 @@ namespace TGF.Game.Resource
                 throw new InvalidOperationException("配置事务期间只允许读取 ConfigPackage。");
             }
 
-            return await LoadAssetCoreAsync<TextAsset>(id, location, token, true);
+            return await LoadAssetCoreAsync<TextAsset>(id, location, token, AssetLoadScope.ConfigContentTransaction);
         }
 
         private ConfigContentResourceTransactionContext
@@ -1085,39 +1099,128 @@ namespace TGF.Game.Resource
                     requests.Add(new PackageUpdateRequest(id, operation.PackageVersion));
                 }
 
-                var result = await updateCoordinator.UpdateAtomicAsync(requests, null, token);
-                if (!result.Succeeded)
-                {
-                    throw result.Failure ?? new InvalidOperationException("六包原子更新失败。");
-                }
-
+                await ActivateStartupGroupAsync(requests, token);
                 UpdateIdentityFromLedgerIfComplete();
-
                 log.Information(
                     "Resource",
                     "RemoteUpdate",
-                    "[STAGE3_REMOTE_ATOMIC_UPDATE_OK] 六包远端清单已完整下载、校验并原子提交版本指针。");
+                    "[STAGE3_REMOTE_ATOMIC_UPDATE_OK] 远端六包与代码兼容性已通过校验并提交。");
             }
             catch (OperationCanceledException)
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception remoteFailure)
             {
-                if (!await TryActivateCompleteFallbackAsync(CancellationToken.None))
+                try
+                {
+                    await ActivateStartupFallbackAsync(token);
+                }
+                catch (Exception fallbackFailure) when (!(fallbackFailure is OperationCanceledException))
                 {
                     throw ResourceFailure(
-                        "Resource.RemoteUpdate",
-                        FrameworkErrorCode.OperationFailed,
-                        "远端更新失败，且六个包无法完整回退到当前、上一稳定或内置清单。",
-                        exception);
+                        "Resource.RemoteUpdate", FrameworkErrorCode.OperationFailed,
+                        "远端候选、缓存与内置六包都无法通过启动校验。",
+                        new AggregateException(remoteFailure, fallbackFailure));
+                }
+
+                UpdateIdentityFromLedgerIfComplete();
+                if (remoteFailure is FrameworkOperationException codeFailure
+                    && codeFailure.Operation == "HotUpdate.Load")
+                {
+                    log.Warning(
+                        "HotUpdate",
+                        "CodePackageRollbackSucceeded",
+                        $"[STAGE3_CODE_HASH_ROLLBACK] 候选代码包校验失败，已重新校验整组六包。{codeFailure.Message}");
                 }
 
                 log.Warning(
                     "Resource",
                     "RemoteUpdateFallback",
-                    "[STAGE3_MANIFEST_FALLBACK] 远端更新失败，已恢复可用的稳定清单组合。");
+                    "[STAGE3_MANIFEST_FALLBACK] 远端更新失败，已恢复并校验完整启动组合。");
             }
+        }
+
+        private async UniTask ActivateStartupFallbackAsync(CancellationToken token)
+        {
+            foreach (var group in settings.GetStartupFallbackGroups())
+            {
+                try
+                {
+                    if (group.All(request => request.Version == settings.BuiltInResourceVersion))
+                    {
+                        await ActivateBuiltInStartupFallbackAsync(token);
+                    }
+                    else
+                    {
+                        await ActivateStartupGroupAsync(group, token);
+                    }
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    var operation = (exception as FrameworkOperationException)?.Operation ?? exception.GetType().Name;
+                    log.Warning("Resource", "CachedGroupRejected", $"缓存组合未通过启动校验，失败步骤为 {operation}。");
+                }
+            }
+
+            await ActivateBuiltInStartupFallbackAsync(token);
+        }
+
+        private async UniTask ActivateBuiltInStartupFallbackAsync(CancellationToken token)
+        {
+            // 内置语言包只随 Player 提供默认语言，首次离线启动不应请求其他语言。
+            await ActivateBuiltInBaselineAsync(token);
+            var verified = await ReadStartupCodeAsync(token);
+            token.ThrowIfCancellationRequested();
+            settings.CommitCompletePackageVersions(activePackageVersions);
+            startupCodePackage = verified;
+        }
+
+        private async UniTask ActivateStartupGroupAsync(
+            IReadOnlyList<PackageUpdateRequest> requests,
+            CancellationToken token)
+        {
+            VerifiedCodePackage verified = null;
+            var result = await updateCoordinator.UpdateAtomicAsync(
+                requests, null, token, async verificationToken =>
+                {
+                    verified = await ReadStartupCodeAsync(verificationToken);
+                });
+            if (!result.Succeeded)
+            {
+                throw result.Failure;
+            }
+
+            startupCodePackage = verified;
+        }
+
+        private UniTask<VerifiedCodePackage> ReadStartupCodeAsync(CancellationToken token)
+        {
+            return VerifiedCodePackage.ReadAsync(
+                (id, loadToken) => LoadAssetCoreAsync<TextAsset>(
+                    id, ResourcePackageCatalog.Route(id), loadToken,
+                    AssetLoadScope.Startup),
+                RequireActivePackageVersion(ResourcePackageId.Code),
+                token);
+        }
+
+        internal VerifiedCodePackage TakeStartupCodePackage()
+        {
+            if (!IsInitialized || isShuttingDown || isFaulted)
+            {
+                return null;
+            }
+
+            var prepared = startupCodePackage;
+            startupCodePackage = null;
+            return prepared?.Descriptor.codeVersion == GetActivePackageVersion(ResourcePackageId.Code)
+                ? prepared
+                : null;
         }
 
         private async UniTask<bool> TryActivateCompleteFallbackAsync(CancellationToken token)
@@ -1574,6 +1677,7 @@ namespace TGF.Game.Resource
                 YooAssets.RemovePackage(package);
             }
 
+            startupCodePackage = null;
             packages.Clear();
             activePackageVersions.Clear();
             ownedPackages.Clear();
