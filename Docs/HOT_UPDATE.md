@@ -133,7 +133,7 @@ Production Profile 必须在清单中携带合法 `ws://` 或 `wss://` TGF 端�
 pwsh -NoProfile -File Tools/HybridCLR/Invoke-HotUpdateDemo.ps1
 ```
 
-该入口固定使用 Unity CLI `1.0.0-beta.6`，不兼容更早版本，也不接受硬编码的 `Unity.exe`。可用 `-UnityCommand` 指向已安装的 CLI 命令，`-Port` 必须与本轮嵌入 Player 的本地 HTTP 根一致；`-SkipBuild` 只允许复跑同一端口、同一 Git HEAD 生成的完整产物。
+该入口支持 Unity CLI `1.0.0-beta.6` 和 `1.2.0` 两个精确版本。可用 `-UnityCommand` 指向已安装的 CLI 命令，`-Port` 必须与本轮嵌入 Player 的本地 HTTP 根一致；`-SkipBuild` 只允许复跑同一端口、同一 Git HEAD 生成的完整产物。
 
 演示不新建第七个全局 Build Profile。构建器先生成并静态校验六个正式 Profile，再在 `development-windows` 的 `BuildPlayerWithProfileOptions` 调用范围内，临时应用以下 Host 开发语义，且无论构建成功或失败都会恢复原 Profile、IL2CPP、裁剪和编译器设置：
 
